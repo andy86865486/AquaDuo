@@ -30,6 +30,8 @@ static void press(Composer& c, uint32_t vk, bool shift = false) { Key k; k.vk = 
 static void settle(Composer& c) { for (int i = 0; i < 100; i++) { c.pump(); Sleep(20); } c.refresh_preedit(); }
 static void classic(Composer& c) { Settings s; s.sentence_preedit = false; c.set_settings(s); }   // the bopomofo shown, picked from the panel (the default)
 static void sentence(Composer& c) { Settings s; s.sentence_preedit = true; c.set_settings(s); }   // 整句直出, an option
+static void windows(Composer& c) { Settings s; s.punctuation_style = 1; c.set_settings(s); }      // 標點符號習慣: Microsoft Bopomofo's
+static Key ctrl_key(uint32_t vk, bool shift = false) { Key k; k.vk = vk; k.ctrl = true; k.shift = shift; return k; }
 
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8); setvbuf(stdout, nullptr, _IONBF, 0);
@@ -86,6 +88,29 @@ int main(int argc, char** argv) {
     check("the bopomofo, last candidate", [](Composer& c, RecordingHost&) { Settings s; s.bopomofo_candidate = true; c.set_settings(s); type(c, "cl3"); settle(c); press(c, VK_END); press(c, VK_RETURN); }, L"ㄏㄠˇ");
     check("CapsLock ignored when chosen", [](Composer& c, RecordingHost&) { Settings s; s.caps_english = false; c.set_settings(s); for (char ch : std::string("cl3")) { Key k; k.vk = vk_of(ch); k.caps = true; c.key(k); } settle(c); press(c, VK_RETURN); }, L"好");
     check("CapsLock: English", [](Composer& c, RecordingHost&) { Key k; k.vk = 'C'; k.caps = true; if (c.wants(k) || c.key(k) != Result::Pass) throw 1; }, L"");
+    // 標點符號習慣 Windows (spec §2)
+    check("Windows: Ctrl+' types 、", [](Composer& c, RecordingHost&) { windows(c); const Key k = ctrl_key(VK_OEM_7); if (!c.wants(k) || c.key(k) != Result::Eaten) throw 1; }, L"、");
+    check("Windows: Ctrl+, after a sentence", [](Composer& c, RecordingHost&) { windows(c); type(c, "rup wu0 "); if (c.key(ctrl_key(VK_OEM_COMMA)) != Result::Eaten) throw 1; }, L"今天，");
+    check("Windows: Ctrl and Ctrl+Shift symbols", [](Composer& c, RecordingHost&) { windows(c);
+        for (auto [vk, sh] : {std::pair<uint32_t, bool>{VK_OEM_4, false}, {VK_OEM_6, false}, {VK_OEM_PERIOD, false}, {VK_OEM_1, false}, {'1', true}, {VK_OEM_1, true}, {VK_OEM_2, true}, {VK_OEM_4, true}, {VK_OEM_6, true}})
+            if (c.key(ctrl_key(vk, sh)) != Result::Eaten) throw 1; }, L"【】。；！：？｛｝");
+    check("Windows: half width goes to the app", [](Composer& c, RecordingHost&) { windows(c); Key k; k.vk = '1'; k.shift = true; Key b; b.vk = VK_OEM_4;
+        if (c.wants(k) || c.wants(b) || c.key(k) != Result::Pass) throw 1;
+        Key m = ctrl_key(VK_OEM_2); if (c.wants(m)) throw 2; }, L"");   // Ctrl+/ with nothing composed: the app's
+    check("Windows: [ after a sentence", [](Composer& c, RecordingHost&) { windows(c); type(c, "rup wu0 "); press(c, VK_OEM_4); }, L"今天[");
+    check("Windows: Ctrl+/ keeps the composition", [](Composer& c, RecordingHost&) { windows(c); type(c, "rup wu0 ");
+        if (c.wants(ctrl_key(VK_CONTROL)) || c.key(ctrl_key(VK_LCONTROL)) != Result::Pass) throw 2;   // Ctrl itself comes first, and is nothing yet
+        if (c.key(ctrl_key(VK_OEM_2)) != Result::Eaten || c.key(ctrl_key('5', true)) != Result::Eaten || !c.composing()) throw 1; press(c, VK_RETURN); }, L"今天");
+    check("Windows: Ctrl+A commits and goes on", [](Composer& c, RecordingHost&) { windows(c); type(c, "rup wu0 "); if (c.key(ctrl_key('A')) != Result::Pass || c.composing()) throw 1; }, L"今天");
+    check("Windows: English mode keeps Ctrl+'", [](Composer& c, RecordingHost&) { windows(c); c.set_ascii(true); const Key k = ctrl_key(VK_OEM_7); if (c.wants(k) || c.key(k) != Result::Pass) throw 1; }, L"");
+    check("Mac: Ctrl+' goes to the app", [](Composer& c, RecordingHost&) { const Key k = ctrl_key(VK_OEM_7); if (c.wants(k)) throw 1; type(c, "rup wu0 "); if (c.key(k) != Result::Pass) throw 2; }, L"今天");
+    check("整句直出 keeps the Mac keys", [](Composer& c, RecordingHost&) { Settings s; s.sentence_preedit = true; s.punctuation_style = 1; c.set_settings(s);
+        if (c.wants(ctrl_key(VK_OEM_7))) throw 1; type(c, "rup wu0 "); settle(c); press(c, VK_OEM_COMMA, true); }, L"今天，");
+    check("空白鍵翻頁: Space turns the page", [](Composer& c, RecordingHost& h) { Settings s; s.space_paging = true; c.set_settings(s); type(c, "cl3"); settle(c);
+        const PanelView before = c.panel(); if (before.highlighted != 0) throw 1;
+        Key k; k.vk = VK_SPACE; if (c.key(k) != Result::Eaten || !c.composing()) throw 2;
+        const PanelView after = c.panel(); h.committed = after.highlighted == before.rows.size() ? L"ok" : L"highlighted " + std::to_wstring(after.highlighted); press(c, VK_ESCAPE); }, L"ok");
+
     // 整句直出 (an option)
     check("sentence shown in the composition", [](Composer& c, RecordingHost& h) { sentence(c); type(c, "rup wu0 wu0 fu4cp3cl3"); settle(c); if (h.preedit != L"今天天氣很好") { h.committed = L"preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天天氣很好");
     check("go back and pick 妳", [](Composer& c, RecordingHost& h) { sentence(c);

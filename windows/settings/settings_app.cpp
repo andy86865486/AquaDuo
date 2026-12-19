@@ -19,7 +19,10 @@
 namespace {
 using aqtip::Settings;
 
-enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme };
+enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme,
+          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct };
+// The controls 整句直出 does not use (spec §6: it keeps its own punctuation and Space): greyed out while it is ticked.
+const int kNotInSentence[] = {kPunctStyle, 204, kPunctCommit, kSpacePaging, kRememberPunct};
 
 struct Item { int id; const wchar_t* text; bool Settings::*field; };
 // A drop-down list and its label; the list's index is the setting.
@@ -29,9 +32,14 @@ const std::vector<Section> kSections = {
     {L"輸入方式", {{kStartMode, 202, L"預設輸入模式", {L"中文", L"英文"},
                    [](const Settings& s) { return s.start_english ? 1 : 0; }, [](Settings& s, int i) { s.start_english = i == 1; }}},
                  {{kSentence, L"整句直出（直接顯示整句；← → 回到某個字，↓ 改選）", &Settings::sentence_preedit}}},
+    {L"標點符號", {{kPunctStyle, 204, L"標點符號習慣", {L"Mac", L"Windows（微軟注音）"},
+                    [](const Settings& s) { return s.punctuation_style; }, [](Settings& s, int i) { s.punctuation_style = i; }}},
+                 {{kPunctCommit, L"打標點時自動送出（只有，。？！；送出，其他標點留在組字裡）", &Settings::punctuation_commit},
+                  {kRememberPunct, L"記住上次選的標點（從清單選過的，下次按同一個鍵直接打出）", &Settings::remember_punctuation}}},
     {L"按鍵", {}, {{kShiftLeft, L"單按左 Shift 切換中／英", &Settings::shift_left},
                    {kShiftRight, L"單按右 Shift 切換中／英", &Settings::shift_right},
-                   {kCaps, L"CapsLock 開著時打英文（不勾：CapsLock 不影響注音）", &Settings::caps_english}}},
+                   {kCaps, L"CapsLock 開著時打英文（不勾：CapsLock 不影響注音）", &Settings::caps_english},
+                   {kSpacePaging, L"空白鍵翻頁（打完音調後按空白鍵換下一頁）", &Settings::space_paging}}},
     {L"注音", {}, {{kInitial, L"聲母加空白鍵直接打出注音符號（ㄅ 空白 → ㄅ）", &Settings::initial_symbol},
                    {kBopomofo, L"候選字最後附上注音本身（「注」）", &Settings::bopomofo_candidate}}},
     {L"發音容錯與選字", {}, {{kEnEng, L"ㄣ／ㄥ 不分（因該 → 應該）", &Settings::fuzzy_en_eng},
@@ -121,7 +129,8 @@ void write_controls(const Settings& s) {
 }
 void update_apply() { const Settings s = read_controls();
     const bool changed = !(s == g_saved);
-    EnableWindow(GetDlgItem(g_wnd, kApply), changed); }
+    EnableWindow(GetDlgItem(g_wnd, kApply), changed);
+    for (int id : kNotInSentence) EnableWindow(GetDlgItem(g_wnd, id), !s.sentence_preedit); }
 
 // ---- the engine: stopped (only the one installed next to this program) and started again with its logon command
 void stop_engine() {
@@ -177,7 +186,7 @@ int layout() {
         MoveWindow(g_heads[h++], S(kMargin), S(y), S(kW - 2 * kMargin), S(22), FALSE); y += 26;
         for (auto& c : sec.choices) {
             MoveWindow(GetDlgItem(g_wnd, c.label_id), S(kMargin + 8), S(y + 3), S(120), S(22), FALSE);
-            MoveWindow(GetDlgItem(g_wnd, c.id), S(kMargin + 132), S(y), S(120), S(200), FALSE); y += 30;
+            MoveWindow(GetDlgItem(g_wnd, c.id), S(kMargin + 132), S(y), S(160), S(200), FALSE); y += 30;
         }
         for (auto& it : sec.items) { MoveWindow(GetDlgItem(g_wnd, it.id), S(kMargin + 8), S(y), S(kW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
         y += kHeadGap;
@@ -225,7 +234,8 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         case WM_CREATE: g_wnd = w; g_dpi = GetDpiForWindow(w); make_fonts(); create_controls(w); apply_theme(); write_controls(g_saved); fit_window(layout(), nullptr); update_apply(); return 0;
         case WM_DPICHANGED: g_dpi = HIWORD(wp); make_fonts(); fit_window(layout(), (RECT*)lp); return 0;
         case WM_SETTINGCHANGE: if (lp && lstrcmpW((LPCWSTR)lp, L"ImmersiveColorSet") == 0 && g_force_theme < 0) apply_theme(); break;   // Windows' mode changed
-        case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT); SetTextColor(dc, text_color()); return (LRESULT)g_back; }
+        case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT);   // a greyed-out label (整句直出 ticked) in the disabled color
+            SetTextColor(dc, IsWindowEnabled((HWND)lp) ? text_color() : g_dark ? kDarkDisabled : GetSysColor(COLOR_GRAYTEXT)); return (LRESULT)g_back; }
         case WM_CTLCOLORBTN: return (LRESULT)g_back;
         case WM_CTLCOLORLISTBOX: if (g_dark) {           // a list's drop-down
             static HBRUSH list = CreateSolidBrush(kDarkList); HDC dc = (HDC)wp; SetTextColor(dc, kDarkText); SetBkColor(dc, kDarkList); return (LRESULT)list; }

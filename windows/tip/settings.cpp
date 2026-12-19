@@ -24,6 +24,8 @@ Settings Settings::load() {
     get_bool(L"LexiconPriority", &s.lexicon_priority);
     DWORD v; if (get(L"CandidateSize", &v) && v <= 2) s.candidate_size = (int)v;
     if (get(L"CandidateTheme", &v) && v <= 2) s.candidate_theme = (int)v;
+    if (get(L"PunctuationStyle", &v) && v <= 1) s.punctuation_style = (int)v;
+    get_bool(L"PunctuationCommit", &s.punctuation_commit); get_bool(L"SpacePaging", &s.space_paging); get_bool(L"RememberPunctuation", &s.remember_punctuation);
     return s;
 }
 
@@ -38,6 +40,8 @@ bool Settings::save() const {
     put(L"InitialSymbol", initial_symbol); put(L"BopomofoCandidate", bopomofo_candidate);
     put(L"FuzzyEnEng", fuzzy_en_eng); put(L"FuzzyAnAng", fuzzy_an_ang); put(L"FuzzyRetroflex", fuzzy_retroflex);
     put(L"LexiconPriority", lexicon_priority); put(L"CandidateSize", (DWORD)candidate_size); put(L"CandidateTheme", (DWORD)candidate_theme);
+    put(L"PunctuationStyle", (DWORD)punctuation_style); put(L"PunctuationCommit", punctuation_commit); put(L"SpacePaging", space_paging);
+    put(L"RememberPunctuation", remember_punctuation);
     RegCloseKey(k); return ok;
 }
 

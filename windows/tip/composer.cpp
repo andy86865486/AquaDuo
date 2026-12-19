@@ -116,15 +116,22 @@ Composer::Composer(Host& host, EngineLink& engine) : host_(host), engine_(engine
 void Composer::begin_seq() { seq_++; }
 
 // ---------------------------------------------------------------- keys
+// Ctrl itself, pressed before the key it goes with: nothing yet.  (Taken as a shortcut, it committed the composition
+// before Microsoft Bopomofo's Ctrl+/ or Ctrl+` could leave it alone.)
+static bool is_ctrl_itself(uint32_t vk) { return vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL; }
+
 bool Composer::wants(const Key& k) const {
     const bool comp = composing(); const char c = key_char(k.vk);
-    if (k.ctrl || k.alt) return comp;                                     // commit (or edit) the composition before the chord reaches the app
+    if (is_ctrl_itself(k.vk)) return false;
+    if (k.ctrl || k.alt)                                                  // commit (or edit) the composition before the chord reaches the app
+        return comp || (k.ctrl && !k.alt && !ascii_mode() && windows_punctuation() && windows_ctrl_symbol(k));   // ... or type Microsoft Bopomofo's punctuation
     if (ascii_mode()) return false;
     if (comp) return true;                                                // while composing every key is ours to route
     if (k.vk == VK_RETURN && !k.shift && pressed_while_waiting(k)) return true;
     if (k.caps && settings_.caps_english) return false;
     if (!c || c == ' ') return false;                                    // a space with nothing composed is a space
     if (k.shift && k.vk >= 'A' && k.vk <= 'Z') return false;
+    if (windows_punctuation()) return !k.shift && is_raw_key(c);         // the plain [ ] \ ' = ` and Shift+symbols are half width: the app types them itself
     if (k.shift) return true;                                             // shifted punctuation
     return is_raw_key(c) || c == '`' || c == '=' || c == '[' || c == ']' || c == '\\' || c == '\'';
 }
@@ -132,7 +139,12 @@ bool Composer::wants(const Key& k) const {
 Result Composer::key(const Key& k) {
     pump();
     const bool comp = composing(); const char c = key_char(k.vk);
+    if (is_ctrl_itself(k.vk)) return Result::Pass;
     if (k.ctrl || k.alt) {
+        if (k.ctrl && !k.alt && !ascii_mode() && windows_punctuation()) {     // Microsoft Bopomofo's Ctrl keys (spec §2)
+            if (const wchar_t* sym = windows_ctrl_symbol(k)) return type_punctuation(sym);
+            if (comp && windows_ctrl_swallowed(k)) return Result::Eaten;       // nothing happens, the composition stays
+        }
         if (!comp) return Result::Pass;
         if (k.alt && !k.ctrl && k.vk == VK_BACK) { clear_composition(); return Result::Eaten; }
         if (k.ctrl && !k.alt && (k.vk == VK_BACK || k.vk == 'H')) { backspace(); return Result::Eaten; }
@@ -176,8 +188,8 @@ Result Composer::key(const Key& k) {
         if (c == ' ' && is_tone(raw_.back())) {
             // The syllable already has its tone.  AquaType swallows the Space (an extra syllable would turn 注意 into 注意阿,
             // and confirming would commit a first sentence that is often not the one meant); 整句直出 confirms, as
-            // Microsoft Bopomofo does.
-            if (!sentence_mode()) return Result::Eaten;
+            // Microsoft Bopomofo does.  空白鍵翻頁: the next page, as in Microsoft Bopomofo's list.
+            if (!sentence_mode()) { if (settings_.space_paging) page(true); return Result::Eaten; }
             if (waiting_for_current()) wait_for_answer(commit_wait_ms(raw_.size()));
             commit_whole();
             return Result::Eaten;
@@ -190,8 +202,31 @@ Result Composer::key(const Key& k) {
     return Result::Pass;
 }
 
+const wchar_t* Composer::windows_ctrl_symbol(const Key& k) {
+    switch (key_char(k.vk)) {
+        case '\'': return k.shift ? nullptr : L"、";
+        case ',': return k.shift ? nullptr : L"，";
+        case '.': return k.shift ? nullptr : L"。";
+        case ';': return k.shift ? L"：" : L"；";
+        case '[': return k.shift ? L"｛" : L"【";
+        case ']': return k.shift ? L"｝" : L"】";
+        case '/': return k.shift ? L"？" : nullptr;
+        case '1': return k.shift ? L"！" : nullptr;
+        default: return nullptr;
+    }
+}
+bool Composer::windows_ctrl_swallowed(const Key& k) {
+    const char c = key_char(k.vk);
+    if (!k.shift) return c == '`' || c == '/';
+    return c == '`' || c == '=' || c == '\\' || c == '\'' || c == ',' || c == '.' || (c >= '2' && c <= '8') || c == '0';
+}
+
 Result Composer::punctuation(const Key& k, char c) {
     const char p = k.shift ? shifted(c) : c; std::wstring sym;
+    if (windows_punctuation()) {                                          // half width, the key's own character (spec §2)
+        if (!composing() || p < 0x21 || p > 0x7E) { if (composing()) commit_whole(); return Result::Pass; }
+        return type_punctuation(std::wstring(1, (wchar_t)p));
+    }
     switch (p) {
         case '`': sym = L"·"; break; case '=': sym = L"＝"; break; case '[': sym = L"「"; break; case ']': sym = L"」"; break; case '\\': sym = L"、"; break;
         case '{': sym = L"『"; break; case '}': sym = L"』"; break; case '<': sym = L"，"; break; case '>': sym = L"。"; break;
@@ -199,6 +234,9 @@ Result Composer::punctuation(const Key& k, char c) {
         case '"': sym = double_quote_open_ ? L"”" : L"“"; double_quote_open_ = !double_quote_open_; break;
         default: if (p >= 0x21 && p <= 0x7E) sym = std::wstring(1, (wchar_t)(p + 0xFEE0)); break;      // full width
     }
+    return type_punctuation(sym);
+}
+Result Composer::type_punctuation(const std::wstring& sym) {
     if (composing()) commit_whole();
     if (sym.empty()) return Result::Pass;
     host_.commit(sym); return Result::Eaten;

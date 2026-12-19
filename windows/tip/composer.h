@@ -101,6 +101,12 @@ public:
     // 整句直出 (the default): the composition shows the sentence itself, as Microsoft Bopomofo does; ← → move inside it
     // and ↓ opens the candidates for the character at the caret.  Off: the bopomofo is shown and picked from the panel.
     bool sentence_mode() const { return settings_.sentence_preedit; }
+    // 標點符號習慣 Windows (Microsoft Bopomofo's keys); 整句直出 keeps the Mac's (spec §6)
+    bool windows_punctuation() const { return settings_.punctuation_style == 1 && !sentence_mode(); }
+    // Microsoft Bopomofo's Ctrl punctuation (Ctrl+' → 、, Ctrl+[ → 【, Ctrl+Shift+1 → ！ ...); nullptr for a key that has none
+    static const wchar_t* windows_ctrl_symbol(const Key& k);
+    // Ctrl keys Microsoft Bopomofo swallows while composing, the composition staying (Ctrl+`, Ctrl+/, most Ctrl+Shift+symbols)
+    static bool windows_ctrl_swallowed(const Key& k);
     // The character the candidates are for, in UTF-16 units from the composition's start (the panel lines up with it).
     bool target_span(int* offset, int* length) const;
     // Shows the composition again (an answer arrived while no key was being handled).
@@ -149,6 +155,7 @@ private:
     Result sentence_key(const Key& k, char c, bool* handled);
     void handle_pick_line(const std::string& line);
     Result punctuation(const Key& k, char c);
+    Result type_punctuation(const std::wstring& sym);
 
     Host& host_; EngineLink& engine_;
     Settings settings_;
