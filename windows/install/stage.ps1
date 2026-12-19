@@ -1,10 +1,13 @@
 ﻿# Assembles the install folder (dist\AquaType-win) from the build and the restored payload:
 #   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\terra_pinyin.dict.yaml
 #   install.ps1  uninstall.ps1  licenses\*
-#   powershell -File windows\install\stage.ps1
+#   powershell -File windows\install\stage.ps1 [-Build <build folder>]
+# -Build: the 64-bit build to take the binaries from (default windows\build), e.g. windows\build-ort for one configured
+# with -DAQ_WITH_ORT=ON, which also ships onnxruntime.dll and data\decoder\syl.onnx.
+param([string]$Build = "")
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
-$build = "$repo\windows\build"
+$build = if ($Build) { (Resolve-Path $Build).Path } else { "$repo\windows\build" }
 $out = "$repo\dist\AquaType-win"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force "$out\data\decoder", "$out\data\dict_store", "$out\licenses" | Out-Null
