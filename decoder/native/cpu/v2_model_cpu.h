@@ -71,7 +71,9 @@ private:
     // AQ_WITH_ORT builds: with syl.onnx in the model folder (or AQ_SYL_ONNX=<path>; AQ_SYL_ONNX=0 for none) the syllable
     // pass runs as that ONNX graph (packaging/export_syllable_onnx.py) through ONNX Runtime - the same API Windows ML
     // exposes - instead of the kernels below; the heads and the character model stay here.  Without the runtime or the
-    // graph the kernels run, as in builds without AQ_WITH_ORT.
+    // graph the kernels run, as in builds without AQ_WITH_ORT.  AQ_SYL_GPU=1 adds a second session of the graph on the
+    // GPU (WebGPU, the plugin execution provider Windows ML installs) and sends a key there while the GPU is awake (see
+    // OrtSyl in v2_model_cpu.cpp); AQ_SYL_GPU=always sends every key there.
     struct OrtSyl; std::shared_ptr<OrtSyl> ort_;
 };
 }  // namespace aq

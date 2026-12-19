@@ -10,6 +10,8 @@
 #include "aquadecoder.h"
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <ctime>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -326,12 +328,37 @@ int main(int argc, char** argv) {
     if (argc > 3 && std::strcmp(argv[3], "--abort") == 0) { int r = abort_run(d, rows); aq_close(d); return r; }
     if (argc > 3 && std::strcmp(argv[3], "--backspace") == 0) { int r = backspace_run(d, rows); aq_close(d); return r; }
     if (const char* ac = std::getenv("AQ_COMMIT")) { int r = commit_run(d, rows, std::atoi(ac)); aq_close(d); return r; }
+    // AQ_TYPE_MS=a-b: keys at a typing pace instead of back to back.  Before each key the decoder sits idle a..b ms
+    // (uniform, a fixed seed), and AQ_PAUSE_MS (default 2000) before the first key of a sentence and before every
+    // AQ_PAUSE_EVERY-th key (default 0: never), the way someone stops to think.  The idle time is not timed.  The keys
+    // after a pause and the rest are summarised apart, with the process's CPU time: an idle GPU drops its clocks, and
+    // back-to-back keys never let it.
+    int type_a = 0, type_b = 0, pause_ms = 2000, pause_every = 0;
+    if (const char* e = std::getenv("AQ_TYPE_MS")) { std::sscanf(e, "%d-%d", &type_a, &type_b); type_b = std::max(type_a, type_b); }
+    if (const char* e = std::getenv("AQ_PAUSE_MS")) pause_ms = std::atoi(e);
+    if (const char* e = std::getenv("AQ_PAUSE_EVERY")) pause_every = std::atoi(e);
+    unsigned type_seed = 7153; std::vector<char> after_pause;
+    auto cpu_seconds = [] {
+#ifdef _WIN32
+        FILETIME c, x, k, u; GetProcessTimes(GetCurrentProcess(), &c, &x, &k, &u);
+        return ((double)(((uint64_t)k.dwHighDateTime << 32) | k.dwLowDateTime) + (double)(((uint64_t)u.dwHighDateTime << 32) | u.dwLowDateTime)) * 1e-7;
+#else
+        return (double)std::clock() / CLOCKS_PER_SEC;
+#endif
+    };
+    const double cpu0 = cpu_seconds();
     std::vector<double> times; int top1 = 0, top3 = 0; std::vector<std::string> missed;
     std::vector<std::vector<std::u32string>> firsts;              // per sentence, the first candidate after each key
     std::vector<std::u32string> truths;
     for (auto& [keys, sentence] : rows) {
         aq_reset(d); std::vector<std::string> last; firsts.emplace_back(); truths.push_back(u32(sentence));
         for (size_t n = 1; n <= keys.size(); n++) {
+            if (type_a > 0) {
+                const bool pause = n == 1 || (pause_every > 0 && n % pause_every == 0);
+                type_seed = type_seed * 1103515245u + 12345u;
+                const int ms = pause ? pause_ms : type_a + (int)((type_seed >> 16) % (unsigned)(type_b - type_a + 1));
+                after_pause.push_back(pause); std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+            }
             auto t = std::chrono::steady_clock::now(); char* js = aq_decode(d, keys.substr(0, n).c_str(), nullptr);
             times.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count());
             if (!js) { std::fprintf(stderr, "aq_decode(%s): %s\n", keys.substr(0, n).c_str(), aq_last_error()); return 1; }
@@ -348,6 +375,13 @@ int main(int argc, char** argv) {
     std::vector<double> s = times; std::sort(s.begin(), s.end());
     std::printf("%zu sentences, %zu keys: first %d, in the first three %d; per key p50 %.0f ms, p95 %.0f ms, max %.0f ms\n",
                 rows.size(), s.size(), top1, top3, s[s.size() / 2], s[(size_t)(s.size() * 0.95)], s.back());
+    if (type_a > 0) {
+        std::vector<double> ap, ty; for (size_t i = 0; i < times.size(); i++) (after_pause[i] ? ap : ty).push_back(times[i]);
+        std::sort(ap.begin(), ap.end()); std::sort(ty.begin(), ty.end());
+        auto at = [](const std::vector<double>& v, double p) { return v.empty() ? 0.0 : v[std::min(v.size() - 1, (size_t)(v.size() * p))]; };
+        std::printf("typing %d-%d ms, pauses %d ms: after a pause %zu keys p50 %.0f p95 %.0f max %.0f ms; typing %zu keys p50 %.0f p95 %.0f max %.0f ms; process CPU %.1f s\n",
+                    type_a, type_b, pause_ms, ap.size(), at(ap, 0.5), at(ap, 0.95), at(ap, 1.0), ty.size(), at(ty, 0.5), at(ty, 0.95), at(ty, 1.0), cpu_seconds() - cpu0);
+    }
     if (std::getenv("AQ_SETTLE")) settle(firsts, truths);
     if (std::getenv("AQ_SEGMENTS")) segments(times, firsts);
     aq_close(d); return 0;

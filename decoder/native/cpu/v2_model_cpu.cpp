@@ -17,15 +17,34 @@
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <appmodel.h>
 #endif
 // nothing calls into onnxruntime until the constructor has checked it loads (on Windows it is delay-loaded)
 #define ORT_API_MANUAL_INIT
 #include <onnxruntime_cxx_api.h>
 #include <mutex>
+#include <thread>
 namespace aq {
 // run: one RunOptions for every run, so interrupt() can raise its terminate flag from another thread; m orders that
-// against syl_hidden clearing the flag and checking *stop before it starts a run, so an abort is never lost between them
-struct V2Model::OrtSyl { Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype"}; std::unique_ptr<Ort::Session> session; Ort::RunOptions run; std::mutex m; };
+// against syl_hidden clearing the flag and checking *stop before it starts a run, so an abort is never lost between them.
+// gpu (AQ_SYL_GPU): the same graph on the GPU (WebGPU).  The GPU drops its clocks when it sits idle (P8 on an RTX 3080
+// after ~1 s: 80-180 ms a pass instead of ~22), so in hybrid mode a key goes to the GPU only when the GPU finished a
+// pass less than gpu_idle ago; otherwise it goes to the CPU session, and the same input runs on the GPU in the background
+// (wake) to bring the clocks up.  Keys that come while that is still running go to the CPU too.  Both sessions give the
+// same output (min cos 1.0000 against the exact pass), so where a key runs never changes a candidate.
+struct V2Model::OrtSyl {
+    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype"}; std::unique_ptr<Ort::Session> session; Ort::RunOptions run; std::mutex m;
+    std::unique_ptr<Ort::Session> gpu; int gpu_mode = 0;          // 1 hybrid, 2 every key on the GPU
+    std::chrono::milliseconds gpu_idle{500};
+    Ort::RunOptions wake_run; std::thread wake; bool waking = false; std::chrono::steady_clock::time_point gpu_last{};   // under m
+    bool gpu_failed = false;                                      // under m: a GPU run threw (a lost device); CPU from then on
+    long n_cpu = 0, n_gpu = 0; double ms_cpu = 0, ms_gpu = 0;    // passes each session answered, and their time (AQ_PROF)
+    ~OrtSyl() {
+        if (wake.joinable()) { wake_run.SetTerminate(); wake.join(); }
+        if (std::getenv("AQ_PROF")) std::fprintf(stderr, "[aq] syllable passes: %ld on the CPU (%.1f ms each), %ld on the GPU (%.1f ms each)\n",
+                                                        n_cpu, n_cpu ? ms_cpu / n_cpu : 0.0, n_gpu, n_gpu ? ms_gpu / n_gpu : 0.0);
+    }
+};
 }
 
 namespace {
@@ -48,6 +67,32 @@ const OrtApi* ort_api() {
     if (!LoadLibraryExW(p.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) return nullptr;   // the delay-load stub then finds it by name
 #endif
     return OrtGetApiBase()->GetApi(ORT_API_VERSION);
+}
+// AQ_SYL_GPU: unset or 0 off, 1 / hybrid the hybrid above, always every key on the GPU (to measure the GPU alone)
+int syl_gpu_mode() {
+    const char* e = std::getenv("AQ_SYL_GPU"); if (!e || !*e || std::string(e) == "0") return 0;
+    return std::string(e) == "always" ? 2 : 1;
+}
+// The WebGPU execution provider library: AQ_SYL_GPU_EP=<dll>, or on Windows the one Windows ML installs on demand
+// (package family Microsoft.WinML.ONNX.WebGPU.EP.2; Windows ML's ExecutionProviderCatalog downloads it), found by family
+// name.  It is a plugin EP, so this ONNX Runtime loads it as it is.  Empty when there is none.
+std::filesystem::path webgpu_ep_path() {
+    if (const char* p = std::getenv("AQ_SYL_GPU_EP"); p && *p) return std::filesystem::u8path(p);
+#ifdef _WIN32
+    const wchar_t* fam = L"Microsoft.WinML.ONNX.WebGPU.EP.2_8wekyb3d8bbwe";
+    UINT32 n = 0, len = 0;
+    GetPackagesByPackageFamily(fam, &n, nullptr, &len, nullptr);
+    if (n == 0) return {};
+    std::vector<PWSTR> names(n); std::vector<wchar_t> buf(len);
+    if (GetPackagesByPackageFamily(fam, &n, names.data(), &len, buf.data()) != ERROR_SUCCESS) return {};
+    for (UINT32 i = n; i-- > 0;) {
+        UINT32 pl = 0; GetPackagePathByFullName(names[i], &pl, nullptr); if (pl == 0) continue;
+        std::vector<wchar_t> path(pl); if (GetPackagePathByFullName(names[i], &pl, path.data()) != ERROR_SUCCESS) continue;
+        std::filesystem::path dll = std::filesystem::path(path.data()) / L"ExecutionProvider" / L"onnxruntime_providers_webgpu.dll";
+        std::error_code ec; if (std::filesystem::exists(dll, ec)) return dll;
+    }
+#endif
+    return {};
 }
 }  // namespace
 #else
@@ -131,8 +176,30 @@ V2Model::V2Model(const std::string& dir) {
                 // (the same trap as OMP_WAIT_POLICY in aq_dispatch.cpp)
                 so.AddConfigEntry("session.intra_op.allow_spinning", "0");
                 o->session = std::make_unique<Ort::Session>(o->env, std::filesystem::u8path(p).c_str(), so);   // wide on Windows
-                ort_ = std::move(o);
                 std::fprintf(stderr, "[aq] syllable pass on ONNX Runtime %s: %s\n", OrtGetApiBase()->GetVersionString(), p.c_str());
+                if (const int mode = syl_gpu_mode()) {
+                    const std::filesystem::path ep = webgpu_ep_path();
+                    try {
+                        if (ep.empty()) throw std::runtime_error("no WebGPU execution provider (Windows ML installs it on demand; or AQ_SYL_GPU_EP=<dll>)");
+                        std::string reg_err;                          // also when another decoder in this process registered it
+                        try { o->env.RegisterExecutionProviderLibrary("aq_webgpu", ep.native()); } catch (const Ort::Exception& e) { reg_err = e.what(); }
+                        std::vector<Ort::ConstEpDevice> pick;
+                        for (const auto& dev : o->env.GetEpDevices()) if (std::strcmp(dev.EpName(), "WebGpuExecutionProvider") == 0) { pick.push_back(dev); break; }
+                        if (pick.empty()) throw std::runtime_error(reg_err.empty() ? "the WebGPU execution provider found no GPU" : reg_err);
+                        Ort::SessionOptions g; g.SetIntraOpNumThreads(1); g.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+                        g.AddConfigEntry("session.intra_op.allow_spinning", "0");
+                        g.AppendExecutionProvider_V2(o->env, pick, std::unordered_map<std::string, std::string>{});
+                        o->gpu = std::make_unique<Ort::Session>(o->env, std::filesystem::u8path(p).c_str(), g);
+                        o->gpu_mode = mode;
+                        if (const char* e = std::getenv("AQ_SYL_GPU_IDLE_MS"); e && std::atoi(e) > 0) o->gpu_idle = std::chrono::milliseconds(std::atoi(e));
+                        std::fprintf(stderr, "[aq] syllable pass on the GPU too (%s, %s): %s\n", pick[0].Device().Vendor(),
+                                     mode == 2 ? "every key" : "hybrid", ep.u8string().c_str());
+                    } catch (const std::exception& e) {
+                        o->gpu.reset();
+                        std::fprintf(stderr, "[aq] AQ_SYL_GPU: %s; the syllable pass stays on the CPU\n", e.what());
+                    }
+                }
+                ort_ = std::move(o);
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "[aq] %s does not open (%s); the syllable pass stays on the CPU kernels\n", p.c_str(), e.what());
             }
@@ -208,10 +275,47 @@ array V2Model::syl_hidden(const std::vector<int32_t>& key_ids) const {
         const char* in_names[] = {"key_ids"}; const char* out_names[] = {"hidden"};
         array hm(Dtype::f32, {L, d}); const int64_t oshape[2] = {L, d};
         Ort::Value out = Ort::Value::CreateTensor<float>(mi, hm.data<float>(), (size_t)L * d, oshape, 2);   // written in place
+        Ort::Session* s = ort_->session.get();
+        if (ort_->gpu) {
+            OrtSyl* o = ort_.get(); std::lock_guard<std::mutex> lk(o->m);
+            if (o->gpu_failed) {}
+            else if (o->gpu_mode == 2) s = o->gpu.get();
+            else if (!o->waking) {
+                if (std::chrono::steady_clock::now() - o->gpu_last <= o->gpu_idle) s = o->gpu.get();
+                else {                  // this key on the CPU; the same input wakes the GPU up in the background
+                    if (o->wake.joinable()) o->wake.join();          // done: it cleared waking, under m, as its last step
+                    o->waking = true;
+                    o->wake = std::thread([o, ids, L] {
+                        try {
+                            const int64_t sh[1] = {L};
+                            Ort::MemoryInfo wm = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+                            Ort::Value wi = Ort::Value::CreateTensor<int64_t>(wm, const_cast<int64_t*>(ids.data()), ids.size(), sh, 1);
+                            const char* wn[] = {"key_ids"}; const char* wo[] = {"hidden"};
+                            o->gpu->Run(o->wake_run, wn, &wi, 1, wo, 1);
+                        } catch (...) {}
+                        std::lock_guard<std::mutex> g(o->m); o->waking = false; o->gpu_last = std::chrono::steady_clock::now();
+                    });
+                }
+            }
+        }
+        const auto t_run = std::chrono::steady_clock::now();
         // interrupt() (aq_abort) ends the run between two nodes with an error; that is the stopped pass, as between two
         // layers below
-        try { ort_->session->Run(ort_->run, in_names, &in, 1, out_names, &out, 1); }
-        catch (const Ort::Exception&) { if (stopped()) return array(Dtype::f32, {0, d}); throw; }
+        try { s->Run(ort_->run, in_names, &in, 1, out_names, &out, 1); }
+        catch (const Ort::Exception& e) {
+            if (stopped()) return array(Dtype::f32, {0, d});
+            if (s == ort_->session.get()) throw;
+            { std::lock_guard<std::mutex> lk(ort_->m); ort_->gpu_failed = true; }
+            std::fprintf(stderr, "[aq] the syllable pass failed on the GPU (%s); it runs on the CPU from here on\n", e.what());
+            try { ort_->session->Run(ort_->run, in_names, &in, 1, out_names, &out, 1); }
+            catch (const Ort::Exception&) { if (stopped()) return array(Dtype::f32, {0, d}); throw; }
+            return hm;
+        }
+        {
+            const auto now = std::chrono::steady_clock::now(); const double ms = std::chrono::duration<double, std::milli>(now - t_run).count();
+            std::lock_guard<std::mutex> lk(ort_->m);
+            if (ort_->gpu && s == ort_->gpu.get()) { ort_->gpu_last = now; ort_->n_gpu++; ort_->ms_gpu += ms; } else { ort_->n_cpu++; ort_->ms_cpu += ms; }
+        }
         return hm;
     }
 #endif
