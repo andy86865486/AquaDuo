@@ -569,6 +569,15 @@ static int run(int argc, char** argv) {
     // The pipe engine is the installed one: the person's settings (AquaTypeSettings.exe) choose the pronunciation pairs and
     // the dictionary weight, unless the environment already does (evaluation runs).
     if (a.get("--command") && std::string(a.get("--command")) == "serve-pipe") {
+        // One engine per pipe, decided before the model is loaded: the engine started at logon and one an app starts
+        // for its first key (or two apps') can overlap, and each used to load the model (seconds, ~200 MB, on a cold
+        // disk after a reboot) only to find the pipe taken.  The claim is held for the life of the process.
+        const std::wstring pipe = a.get("--pipe") ? widen(a.get("--pipe")) : default_pipe_name();
+        const std::wstring claim = L"Local\\" + pipe.substr(pipe.find_last_of(L'\\') + 1);
+        const HANDLE held = CreateMutexW(nullptr, FALSE, claim.c_str());
+        if ((held && GetLastError() == ERROR_ALREADY_EXISTS) || (!held && GetLastError() == ERROR_ACCESS_DENIED)) {   // denied: an elevated engine holds it
+            log("[engine] another engine already serves or is starting for " + narrow(pipe)); return 0;
+        }
         const aqtip::Settings s = aqtip::Settings::load();
         if (!std::getenv("AQ_FUZZY")) _putenv_s("AQ_FUZZY", s.fuzzy_pairs().c_str());
         if (!std::getenv("AQ_LEXICON_WEIGHT")) _putenv_s("AQ_LEXICON_WEIGHT", s.lexicon_priority ? "4" : "0");

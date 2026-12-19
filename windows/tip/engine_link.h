@@ -1,7 +1,13 @@
 // The text service's connection to the engine: the per-user named pipe of AquaTypeEngine --command serve-pipe.  The
 // engine is started (windowless, detached) when the pipe is not there; replies are read on a thread of their own and
 // handed to the composer through a queue, with an optional window message to say one has arrived.
+//
+// Starting the engine takes seconds (the model, the dictionaries, a warm-up decode), so nothing here waits for it: the
+// text service starts it when the input method comes on (prestart, as the Mac input method does in activateServer),
+// a key that finds no engine is answered without one, and a watcher thread says when the pipe has appeared, so the
+// keys typed meanwhile are asked for at once rather than at the next key.
 #pragma once
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -26,16 +32,24 @@ public:
     void set_notify(HWND hwnd, UINT msg) { std::lock_guard<std::mutex> g(m_); notify_hwnd_ = hwnd; notify_msg_ = msg; }
     bool send(const std::string& line) override;
     bool next_line(std::string* line, uint32_t wait_ms) override;
+    bool came_up() override { return came_up_.exchange(false); }
+    // Starts the engine if it is not running, without waiting for it (and without connecting: an app that never types
+    // costs the engine nothing).  Called when the input method comes on in an app.
+    void prestart();
     static std::wstring default_pipe_name();
 private:
-    bool connect(uint32_t wait_ms);
+    bool connect();
+    void launch();                   // at most once every ten seconds
+    void watch();                    // the watcher thread, unless it is already looking
     void reader(HANDLE pipe);
     std::wstring pipe_name_; EngineLaunch launch_;
     std::mutex m_; std::condition_variable cv_; std::deque<std::string> lines_;
     HANDLE pipe_ = INVALID_HANDLE_VALUE; std::thread reader_;
     HANDLE stop_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);   // set: the reader cancels its read and ends
+    HANDLE quit_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);   // set: the watcher ends
+    std::thread watcher_; std::atomic<bool> watching_{false}, came_up_{false};
     HWND notify_hwnd_ = nullptr; UINT notify_msg_ = 0;
-    ULONGLONG last_launch_ = 0, last_failed_ = 0; bool closing_ = false;
+    ULONGLONG last_launch_ = 0; bool closing_ = false;
 };
 
 }  // namespace aqtip

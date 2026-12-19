@@ -102,6 +102,31 @@ int main(int argc, char** argv) {
     check("Backspace inside the sentence", [](Composer& c, RecordingHost&) { sentence(c); type(c, "su3cl3"); settle(c); press(c, VK_LEFT); press(c, VK_BACK); settle(c); press(c, VK_RETURN); }, L"好");
     check("Esc closes the list, Enter commits", [](Composer& c, RecordingHost&) { sentence(c); type(c, "rup wu0 "); settle(c); press(c, VK_DOWN); press(c, VK_ESCAPE); if (c.panel_visible()) throw 1; press(c, VK_RETURN); }, L"今天");   // (你好 is 妳好 by now: the earlier cases taught the memory)
     check("整句直出: Space after a tone commits", [](Composer& c, RecordingHost&) { sentence(c); type(c, "cl3"); settle(c); Key k; k.vk = VK_SPACE; c.key(k); if (c.composing()) throw 1; }, L"好");
+
+    {   // a second engine for the same pipe leaves at once instead of loading the model to find the pipe taken
+        STARTUPINFOW si2{}; si2.cb = sizeof si2; PROCESS_INFORMATION p2{}; std::wstring again = cmd; const ULONGLONG t0 = GetTickCount64();
+        const bool started = CreateProcessW(nullptr, &again[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si2, &p2) != 0;
+        const bool gone = started && WaitForSingleObject(p2.hProcess, 1500) == WAIT_OBJECT_0;
+        if (started && !gone) TerminateProcess(p2.hProcess, 0);
+        if (started) { CloseHandle(p2.hProcess); CloseHandle(p2.hThread); }
+        std::printf("%s %-34s (%llu ms)\n", gone ? "ok  " : "FAIL", "a second engine leaves at once", GetTickCount64() - t0); failed += !gone;
+    }
+    {   // cold start: the input method comes on with no engine running, and the person types at once.  The keys are
+        // answered without waiting (bopomofo), and the candidates come by themselves once the engine is up.
+        const std::wstring pipe2 = pipe + L"-cold", state2 = state + L"-cold"; CreateDirectoryW(state2.c_str(), nullptr);
+        EngineLaunch l; l.exe = w(argv[1]);
+        l.args = L"--command serve-pipe --pipe " + pipe2 + L" --decoder-dir \"" + P + L"\\decoder\" --char-to-keys \"" + w(argv[3]) + L"\" --state-dir \"" + state2 +
+                 L"\" --fallback-aqds \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds\" --fallback-manifest \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds.manifest.json\"";
+        RecordingHost host; PipeEngine engine(pipe2, l); Composer c(host, engine);
+        const ULONGLONG t0 = GetTickCount64(); engine.prestart(); type(c, "rup wu0 "); const ULONGLONG typed = GetTickCount64() - t0;
+        while (c.panel_raw() != "rup wu0 " && GetTickCount64() - t0 < 30000) { c.pump(); Sleep(20); }
+        const ULONGLONG shown = GetTickCount64() - t0; const bool answered = c.panel_raw() == "rup wu0 ";
+        press(c, VK_RETURN);
+        const bool ok = typed < 300 && answered && host.committed == L"今天"; failed += !ok;
+        std::printf("%s %-34s keys %llu ms, candidates at %llu ms, committed \"%s\"\n", ok ? "ok  " : "FAIL", "cold start: keys never wait", typed, shown, u8(host.committed).c_str());
+        HANDLE h = CreateFileW(pipe2.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr); ULONG pid = 0;   // the engine it started, by its pipe
+        if (h != INVALID_HANDLE_VALUE) { if (GetNamedPipeServerProcessId(h, &pid)) if (HANDLE e = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid)) { TerminateProcess(e, 0); WaitForSingleObject(e, 5000); CloseHandle(e); } CloseHandle(h); }
+    }
     TerminateProcess(pi.hProcess, 0); WaitForSingleObject(pi.hProcess, 5000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
     std::printf("%s\n", failed ? "FAILED" : "all passed");
     return failed ? 1 : 0;

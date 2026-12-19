@@ -17,6 +17,14 @@ std::string narrow(const std::wstring& w) {
     std::string s(n, '\0'); WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], n, nullptr, nullptr); return s;
 }
 
+// An app whose engine would be of no use to the others: an AppContainer one (its pipe would be in the container's own
+// namespace, where no other app finds it).
+bool in_app_container() {
+    HANDLE tok = nullptr; if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return true;
+    DWORD ac = 0, n = 0; const bool ok = GetTokenInformation(tok, TokenIsAppContainer, &ac, sizeof ac, &n) != 0; CloseHandle(tok);
+    return !ok || ac != 0;
+}
+
 // The composer runs inside other people's apps: an exception (a malformed reply, an allocation failure) must end
 // at the TSF boundary, never unwind into the app.
 template <class F> void guard(F&& f) { try { f(); } catch (...) {} }
@@ -139,6 +147,11 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     msg_hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW, kMsgClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_module, this);
     engine_ = std::make_unique<aqtip::PipeEngine>(aqtip::PipeEngine::default_pipe_name(), aqtip::default_launch(g_module));
     engine_->set_notify(msg_hwnd_, WM_ENGINE);
+    // The engine takes seconds to start; the moment between choosing the input method and typing is where that wait
+    // belongs (the Mac input method's warmUp in activateServer), not the first key.  Usually it is already running,
+    // started at logon, and this only looks for its pipe.  Not from the secure desktop or an AppContainer app: their
+    // first key still starts one, as before, but merely passing through them does not.
+    if (!(flags & TF_TMAE_SECUREMODE) && !in_app_container()) engine_->prestart();
     host_ = std::make_unique<HostImpl>(); host_->ts = this; host_->secure = (flags & TF_TMAE_SECUREMODE) != 0;
     composer_ = std::make_unique<aqtip::Composer>(*host_, *engine_);
     settings_msg_ = RegisterWindowMessageW(aqtip::kSettingsChangedMessage);

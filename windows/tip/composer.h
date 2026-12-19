@@ -61,6 +61,7 @@ public:
     virtual ~EngineLink() = default;
     virtual bool send(const std::string& line) = 0;             // false when there is no engine
     virtual bool next_line(std::string* line, uint32_t wait_ms) = 0;   // the next reply line, waiting at most wait_ms
+    virtual bool came_up() { return false; }                    // once, after an engine that was not there has appeared
 };
 
 enum class Result { Eaten, Pass };
@@ -76,7 +77,8 @@ public:
     // Shift alone: down then up with nothing in between, under 0.5 s.  The text service tracks the tap and calls this.
     void shift_tapped();
     void note_other_key() {}
-    // Replies that arrived while nothing was waiting for them; returns true when the panel changed.
+    // Replies that arrived while nothing was waiting for them; returns true when the panel changed.  An engine that has
+    // just come up is asked for the keys typed while it was starting.
     bool pump();
     // A click on a candidate row.
     void select(int index);

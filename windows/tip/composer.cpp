@@ -322,6 +322,9 @@ void Composer::handle_line(const std::string& line) {
 }
 
 bool Composer::pump() {
+    // The engine was starting when these keys were typed (they show as bopomofo): ask now that it is there, rather than
+    // leaving the candidates to the next key.
+    if (engine_.came_up() && composing() && engine_unavailable_ && !in_flight_) { TR("[engine] up, asking for %s\n", raw_.c_str()); engine_unavailable_ = false; send_request(raw_); }
     const size_t before = cands_.size(); const std::string praw = panel_raw_; const uint64_t pub = published_seq_, pv = panel_version_; std::string line; bool any = false;
     while (engine_.next_line(&line, 0)) { handle_line(line); any = true; }
     return any && (cands_.size() != before || panel_raw_ != praw || published_seq_ != pub || panel_version_ != pv);
