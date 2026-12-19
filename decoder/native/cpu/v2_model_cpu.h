@@ -5,6 +5,7 @@
 // each half scaled by its absmax / 127.
 #pragma once
 #include <atomic>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -63,5 +64,10 @@ private:
     static constexpr int NORM_TOP = 2048;
     std::vector<int32_t> norm_ids_; std::vector<char> norm_in_; cpu::Packed norm_pk_;
     bool has_char_head_ = false; int n_char_ = 0; int pos_rows_ = 0;
+    // AQ_WITH_ORT builds: with syl.onnx in the model folder (or AQ_SYL_ONNX=<path>; AQ_SYL_ONNX=0 for none) the syllable
+    // pass runs as that ONNX graph (packaging/export_syllable_onnx.py) through ONNX Runtime - the same API Windows ML
+    // exposes - instead of the kernels below; the heads and the character model stay here.  Without the runtime or the
+    // graph the kernels run, as in builds without AQ_WITH_ORT.
+    struct OrtSyl; std::shared_ptr<OrtSyl> ort_;
 };
 }  // namespace aq

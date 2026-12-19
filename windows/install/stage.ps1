@@ -14,6 +14,20 @@ New-Item -ItemType Directory -Force "$out\x86" | Out-Null
 Copy-Item "$repo\windows\build32\AquaTypeTSF.dll" "$out\x86"
 $dec = "$repo\packaging\payload\decoder"
 Copy-Item "$dec\model.json", "$dec\model.safetensors", "$dec\norm_rank.bin", "$dec\tables.json", "$dec\tables.safetensors" "$out\data\decoder"
+# A build with ONNX Runtime (cmake -DAQ_WITH_ORT=ON -DAQ_ORT_DIR=<package>) runs the syllable pass as syl.onnx from the
+# model folder: the runtime goes beside the decoder, the graph (made from model.safetensors) into data\decoder.
+if (Test-Path "$build\onnxruntime.dll") {
+    if (-not (Test-Path "$dec\syl.onnx")) {
+        throw "this build has ONNX Runtime but $dec\syl.onnx is missing: python packaging\export_syllable_onnx.py packaging\payload\decoder packaging\payload\decoder\syl.onnx"
+    }
+    Copy-Item "$build\onnxruntime.dll" $out
+    Copy-Item "$dec\syl.onnx" "$out\data\decoder"
+    $ortDir = Select-String -Path "$build\CMakeCache.txt" -Pattern '^AQ_ORT_DIR:PATH=(.+)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+    if ($ortDir -and (Test-Path "$ortDir\LICENSE")) {
+        Copy-Item "$ortDir\LICENSE" "$out\licenses\LICENSE-onnxruntime.txt"
+        if (Test-Path "$ortDir\ThirdPartyNotices.txt") { Copy-Item "$ortDir\ThirdPartyNotices.txt" "$out\licenses\ThirdPartyNotices-onnxruntime.txt" }
+    }
+}
 $ds = "$repo\packaging\payload\dict_store"
 Copy-Item "$ds\dictionary_fallback.v1.aqds", "$ds\dictionary_fallback.v1.aqds.manifest.json" "$out\data\dict_store"
 Copy-Item "$repo\data\char_to_keys.json" "$out\data"

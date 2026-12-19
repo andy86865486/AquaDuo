@@ -10,6 +10,44 @@
 #include <sstream>
 #include <immintrin.h>
 #include <omp.h>
+#ifdef AQ_WITH_ORT
+#include <filesystem>
+#include <system_error>
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+// nothing calls into onnxruntime until the constructor has checked it loads (on Windows it is delay-loaded)
+#define ORT_API_MANUAL_INIT
+#include <onnxruntime_cxx_api.h>
+namespace aq { struct V2Model::OrtSyl { Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype"}; std::unique_ptr<Ort::Session> session; }; }
+
+namespace {
+// The syllable pass's ONNX graph: AQ_SYL_ONNX=<path> names it (AQ_SYL_ONNX=0: none); otherwise syl.onnx beside
+// model.safetensors when it is there.  "" runs the hand-written kernels.
+std::string syl_onnx_path(const std::string& dir) {
+    if (const char* p = std::getenv("AQ_SYL_ONNX"); p && *p) return std::string(p) == "0" ? std::string() : std::string(p);
+    const std::string p = dir + "/syl.onnx"; std::error_code ec;
+    return std::filesystem::exists(std::filesystem::u8path(p), ec) ? p : std::string();
+}
+// The runtime's API, or null when it cannot be had: on Windows onnxruntime.dll is delay-loaded, so it is loaded here from
+// this module's own folder first - System32 has an older onnxruntime.dll of its own (Windows ML), and a missing one
+// must mean the hand-written pass, not a crash at the first call.  Null too when the runtime is older than the headers.
+const OrtApi* ort_api() {
+#ifdef _WIN32
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&ort_api, &self);
+    wchar_t buf[2048]; const DWORD n = GetModuleFileNameW(self, buf, 2048); std::wstring p(buf, n);
+    p = p.substr(0, p.find_last_of(L"\\/") + 1) + L"onnxruntime.dll";
+    if (!LoadLibraryExW(p.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) return nullptr;   // the delay-load stub then finds it by name
+#endif
+    return OrtGetApiBase()->GetApi(ORT_API_VERSION);
+}
+}  // namespace
+#else
+namespace aq { struct V2Model::OrtSyl {}; }
+#endif
 
 namespace aq {
 using namespace cpu;
@@ -77,6 +115,27 @@ V2Model::V2Model(const std::string& dir) {
     mlm_dense_ = lin("syl.mlm_dense"); mlm_lng_ = F("syl.mlm_ln.weight"); mlm_lnb_ = F("syl.mlm_ln.bias");
     { std::vector<float> sw = F("syl.span.weight"); span_b_ = F("syl.span.bias"); span_pk_ = pack_nt(sw.data(), (int)span_b_.size(), (int)(sw.size() / span_b_.size())); }
     if (has_char_head_) char_head_ = lin("syl.char_head");
+#ifdef AQ_WITH_ORT
+    if (const std::string p = syl_onnx_path(dir); !p.empty()) {
+        if (const OrtApi* api = ort_api()) {
+            Ort::InitApi(api);
+            try {
+                auto o = std::make_shared<OrtSyl>();
+                Ort::SessionOptions so; so.SetIntraOpNumThreads(num_threads()); so.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+                // ORT's workers spin after a run by default, on the cores the character model's OpenMP threads need next
+                // (the same trap as OMP_WAIT_POLICY in aq_dispatch.cpp)
+                so.AddConfigEntry("session.intra_op.allow_spinning", "0");
+                o->session = std::make_unique<Ort::Session>(o->env, std::filesystem::u8path(p).c_str(), so);   // wide on Windows
+                ort_ = std::move(o);
+                std::fprintf(stderr, "[aq] syllable pass on ONNX Runtime %s: %s\n", OrtGetApiBase()->GetVersionString(), p.c_str());
+            } catch (const std::exception& e) {
+                std::fprintf(stderr, "[aq] %s does not open (%s); the syllable pass stays on the CPU kernels\n", p.c_str(), e.what());
+            }
+        } else {
+            std::fprintf(stderr, "[aq] onnxruntime is missing or too old for %s; the syllable pass stays on the CPU kernels\n", p.c_str());
+        }
+    }
+#endif
     for (int i = 0; i < cfg_.chr_layers; i++) { std::string p = "chr.layers." + std::to_string(i) + "."; ChrLayer L;
         L.in_proj = lin(p + "in_proj"); L.out = lin(p + "out"); L.l1 = lin(p + "l1"); L.l2 = lin(p + "l2");
         L.n1g = F(p + "norm1.weight"); L.n1b = F(p + "norm1.bias"); L.n2g = F(p + "norm2.weight"); L.n2b = F(p + "norm2.bias");
@@ -112,6 +171,19 @@ static void full_attention(const float* q, const float* k, const float* v, int L
 array V2Model::syl_hidden(const std::vector<int32_t>& key_ids) const {
     const int L = (int)key_ids.size(), d = cfg_.syl_d, h = cfg_.syl_heads, hd = d / h, ff = syl_.empty() ? 0 : syl_[0].ff1.out;
     if (L > (int)(syl_pos_.size() / d)) throw std::runtime_error("v2: key string longer than the syllable model's position table");
+#ifdef AQ_WITH_ORT
+    if (ort_) {
+        if (stop && stop->load(std::memory_order_relaxed)) return array(Dtype::f32, {0, d});
+        std::vector<int64_t> ids(key_ids.begin(), key_ids.end()); const int64_t shape[1] = {L};
+        Ort::MemoryInfo mi = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+        Ort::Value in = Ort::Value::CreateTensor<int64_t>(mi, ids.data(), ids.size(), shape, 1);
+        const char* in_names[] = {"key_ids"}; const char* out_names[] = {"hidden"};
+        array hm(Dtype::f32, {L, d}); const int64_t oshape[2] = {L, d};
+        Ort::Value out = Ort::Value::CreateTensor<float>(mi, hm.data<float>(), (size_t)L * d, oshape, 2);   // written in place
+        ort_->session->Run(Ort::RunOptions{nullptr}, in_names, &in, 1, out_names, &out, 1);
+        return hm;
+    }
+#endif
     std::vector<float> x((size_t)L * d), q(x.size()), k(x.size()), v(x.size()), a(x.size()), t(x.size()), f((size_t)L * ff);
     for (int i = 0; i < L; i++) { const int id = key_ids[i]; if (id < 0 || (size_t)(id + 1) * d > key_emb_.size()) throw std::runtime_error("v2: key id out of range");
         for (int c = 0; c < d; c++) x[(size_t)i * d + c] = key_emb_[(size_t)id * d + c] + syl_pos_[(size_t)i * d + c] + tok0_[c]; }

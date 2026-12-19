@@ -6,6 +6,7 @@
 # build/: third_party/squirrel/build, xcodebuild's derived data)
 .build/
 build/
+build-*/
 
 # Python caches and local environments
 __pycache__/
@@ -29,6 +30,7 @@ dist/
 *.tar.gz
 *.zip
 *.mlpackage/
+*.onnx
 
 # Local state and secrets
 .aquatype/
