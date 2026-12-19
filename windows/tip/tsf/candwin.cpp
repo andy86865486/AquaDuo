@@ -15,8 +15,13 @@ const wchar_t kClass[] = L"AquaTypeCandidateWindow";
 constexpr float kEdgeH = 11, kEdgeTop = 11, kEdgeBottom = 14, kRowPadV = 2.5f, kCapsuleOut = 3.5f, kCapsuleR = 16, kRowPadL = 4, kRowPadR = 16,
                 kNumW = 14, kNumGap = 5, kNoteGap = 12, kMinW = 120;
 D2D1_COLOR_F hex(UINT32 v, float a = 1.f) { return D2D1::ColorF(((v >> 16) & 255) / 255.f, ((v >> 8) & 255) / 255.f, (v & 255) / 255.f, a); }
-// One scheme for light and dark, as on the Mac: white, near-black text, grey numbers, Apple's blue capsule with white text.
-const D2D1_COLOR_F kBack = hex(0xFFFFFF), kText = hex(0x1D1D1F), kLabel = hex(0x8E8E93), kHilite = hex(0x007AFF), kHiliteText = hex(0xFFFFFF), kInterim = hex(0xB0B0B5);
+// Light, the Mac's one scheme: white, near-black text, grey numbers, Apple's blue capsule with white text.  Dark, a
+// choice in the settings (or Windows' mode for apps): the same in Apple's dark colors - a dark grey, near-white text,
+// the same grey numbers, dark mode's brighter blue.
+struct Scheme { D2D1_COLOR_F back, text, label, hilite, hilite_text, interim; COLORREF border; };
+const Scheme kLight = {hex(0xFFFFFF), hex(0x1D1D1F), hex(0x8E8E93), hex(0x007AFF), hex(0xFFFFFF), hex(0xB0B0B5), RGB(0xD8, 0xD8, 0xDC)};
+const Scheme kDark = {hex(0x2C2C2E), hex(0xF5F5F7), hex(0x8E8E93), hex(0x0A84FF), hex(0xFFFFFF), hex(0x636366), RGB(0x48, 0x48, 0x4A)};
+D2D1_COLOR_F colorref(COLORREF c) { return D2D1::ColorF(GetRValue(c) / 255.f, GetGValue(c) / 255.f, GetBValue(c) / 255.f); }
 D2D1_COLOR_F sys(int idx) { COLORREF c = GetSysColor(idx); return D2D1::ColorF(GetRValue(c) / 255.f, GetGValue(c) / 255.f, GetBValue(c) / 255.f); }
 bool high_contrast() { HIGHCONTRASTW hc{sizeof hc}; return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON); }
 template <class T> void release(T*& p) { if (p) { p->Release(); p = nullptr; } }
@@ -135,6 +140,7 @@ void CandidateWindow::measure() {
 void CandidateWindow::layout() {
     HMONITOR mon = MonitorFromRect(&anchor_, MONITOR_DEFAULTTONEAREST);
     dpi_ = monitor_dpi(mon); high_contrast_ = high_contrast(); text_max_w_ = text_max_width(anchor_, text_size_);
+    dark_ = theme_ == 1 || (theme_ == 2 && aqtip::apps_dark_mode());   // looked at each time it shows: Windows' mode can change meanwhile
     measure();
     // position: the candidates' left edge under the composition's start, below it (or above when there is no room); the
     // side is chosen when the composition starts and kept, so the panel does not jump while it grows
@@ -146,7 +152,7 @@ void CandidateWindow::layout() {
     int top = side_ > 0 ? below : above;
     if (side_ > 0 && top + H > wa.bottom) top = above; else if (side_ < 0 && top < wa.top) top = below;
     x = std::max((int)wa.left, std::min(x, (int)wa.right - W)); top = std::max((int)wa.top, std::min(top, (int)wa.bottom - H));
-    if (dwm_border_) { COLORREF bc = high_contrast_ ? GetSysColor(COLOR_WINDOWTEXT) : RGB(0xD8, 0xD8, 0xDC); DwmSetWindowAttribute(hwnd_, 34 /* DWMWA_BORDER_COLOR */, &bc, sizeof bc); }
+    if (dwm_border_) { COLORREF bc = high_contrast_ ? GetSysColor(COLOR_WINDOWTEXT) : (dark_ ? kDark : kLight).border; DwmSetWindowAttribute(hwnd_, 34 /* DWMWA_BORDER_COLOR */, &bc, sizeof bc); }
     SetWindowPos(hwnd_, HWND_TOPMOST, x, top, W, H, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     if (!rt_) d2d_->CreateHwndRenderTarget(D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(), (float)dpi_, (float)dpi_),
                                            D2D1::HwndRenderTargetProperties(hwnd_, D2D1::SizeU(W, H)), &rt_);
@@ -171,19 +177,20 @@ void CandidateWindow::paint() {
 }
 void CandidateWindow::draw(ID2D1RenderTarget* rt_) {
     const auto& C = *view_.cands;
-    D2D1_COLOR_F bg = kBack, text = kText, label = kLabel, hi = kHilite, hi_text = kHiliteText;
+    const Scheme& sc = dark_ ? kDark : kLight;
+    D2D1_COLOR_F bg = sc.back, text = sc.text, label = sc.label, hi = sc.hilite, hi_text = sc.hilite_text;
     if (high_contrast_) { bg = sys(COLOR_WINDOW); text = label = sys(COLOR_WINDOWTEXT); hi = sys(COLOR_HIGHLIGHT); hi_text = sys(COLOR_HIGHLIGHTTEXT); }
     rt_->BeginDraw(); rt_->Clear(bg);
     ID2D1SolidColorBrush* b = nullptr; rt_->CreateSolidColorBrush(text, &b); if (!b) { rt_->EndDraw(); return; }
     auto color = [&](D2D1_COLOR_F c) { b->SetColor(c); return b; };
-    if (!dwm_border_) rt_->DrawRectangle(D2D1::RectF(0.5f, 0.5f, width_ - 0.5f, height_ - 0.5f), color(hex(0xD8D8DC)));   // before Windows 11
+    if (!dwm_border_) rt_->DrawRectangle(D2D1::RectF(0.5f, 0.5f, width_ - 0.5f, height_ - 0.5f), color(colorref(sc.border)));   // before Windows 11
     const float left = kEdgeH, right = width_ - kEdgeH;
     for (const Row& r : rows_) {
         const auto& c = C[r.index]; const bool cur = r.index == view_.highlighted && !view_.interim;
         if (cur) { const float top = r.top - kCapsuleOut, bottom = r.top + r.height + kCapsuleOut, rad = std::min(kCapsuleR, (bottom - top) / 2);
                    rt_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left, top, right, bottom), rad, rad), color(hi)); }
         // an answer for fewer keys than typed is shown greyed and cannot be picked
-        const D2D1_COLOR_F tc = view_.interim ? kInterim : cur ? hi_text : text, nc = view_.interim ? kInterim : cur ? hi_text : label;
+        const D2D1_COLOR_F tc = view_.interim ? sc.interim : cur ? hi_text : text, nc = view_.interim ? sc.interim : cur ? hi_text : label;
         const float line_top = r.top + kRowPadV, num_l = left + kRowPadL, text_l = num_l + kNumW + kNumGap;
         const std::wstring num = std::to_wstring(r.index + 1);
         rt_->DrawText(num.c_str(), (UINT32)num.size(), num_fmt_, D2D1::RectF(num_l, line_top, num_l + kNumW, line_top + line_h()), color(nc));
@@ -195,9 +202,9 @@ void CandidateWindow::draw(ID2D1RenderTarget* rt_) {
 }
 
 bool CandidateWindow::render_png(const aqtip::PanelView& v, const wchar_t* path, UINT dpi, bool dark, int hover) {
-    (void)dark; (void)hover;                                  // one scheme for both; the highlight follows the pointer itself
+    (void)hover;                                              // the highlight follows the pointer itself
     view_ = v; if (!view_.cands || view_.rows.empty() || !ensure_resources()) return false;
-    dpi_ = dpi; high_contrast_ = false; dwm_border_ = false;
+    dpi_ = dpi; high_contrast_ = false; dwm_border_ = false; dark_ = dark;
     RECT screen{0, 0, 1920, 1080}; text_max_w_ = text_max_width(screen, text_size_); measure();
     const float s = dpi / 96.f; const UINT W = (UINT)std::ceil(width_ * s), H = (UINT)std::ceil(height_ * s);
     IWICImagingFactory* wic = nullptr; IWICBitmap* bmp = nullptr; ID2D1RenderTarget* rt = nullptr; bool ok = false;

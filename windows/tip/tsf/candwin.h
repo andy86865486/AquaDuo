@@ -1,6 +1,7 @@
 // The candidate window, as AquaType draws it on the Mac (packaging/payload/rime/squirrel.custom.yaml): one white column
-// in light and dark mode alike, grey numbers kept in the background (digits are bopomofo keys, so they never select), the
-// highlighted candidate on a blue capsule, the 「記憶」 note; no group lines, no page footer.  The highlight follows the
+// (the Mac's in light and dark mode alike; here also dark, or Windows' mode for apps, as the settings choose), grey
+// numbers kept in the background (digits are bopomofo keys, so they never select), the highlighted candidate on a blue
+// capsule, the 「記憶」 note; no group lines, no page footer.  The highlight follows the
 // pointer, a click picks, the wheel turns pages.  Candidates wrap at the Mac's share of the screen.  A topmost popup
 // that never takes focus, placed so the candidates line up with the composition, above it when there is no room below.
 // Drawn with Direct2D and DirectWrite.
@@ -29,6 +30,8 @@ public:
     // The candidates' text size in DIPs (15 by default, the Mac's; the settings offer 13 / 15 / 18).  Lines are 4/3 of it.
     void set_text_size(float size);
     float text_size() const { return text_size_; }
+    // Light or dark: Settings::candidate_theme (0 light, 1 dark, 2 Windows' mode for apps, looked at each time it shows).
+    void set_theme(int theme) { theme_ = theme; }
     // How wide candidates may be before they wrap, and how many full-width characters that is (the composer pages by
     // it), for a composition at `anchor`.
     static float text_max_width(const RECT& anchor, float text_size);
@@ -57,7 +60,7 @@ private:
     std::vector<Row> rows_;
     float width_ = 0, height_ = 0, text_w_ = 0, note_w_ = 0, text_max_w_ = 360;
     float text_size_ = 15;
-    UINT dpi_ = 96; bool high_contrast_ = false, dwm_border_ = false;
+    UINT dpi_ = 96; bool high_contrast_ = false, dwm_border_ = false, dark_ = false; int theme_ = 0;
     int side_ = 0, wheel_ = 0;                   // side: 1 below the composition, -1 above, 0 not chosen yet
 };
 

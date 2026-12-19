@@ -26,12 +26,13 @@ struct Settings {
     bool fuzzy_retroflex = false;        // ㄓㄗ ㄔㄘ ㄕㄙ
     bool lexicon_priority = false;       // dictionary words before the model's guesses for 2-4 characters (the Mac keeps the model's order)
     int candidate_size = 1;              // 0 small, 1 medium, 2 large
+    int candidate_theme = 0;             // the candidate window: 0 light (the Mac's one scheme), 1 dark, 2 the apps' light or dark mode in Windows
 
     bool operator==(const Settings& o) const {
         return sentence_preedit == o.sentence_preedit && start_english == o.start_english && shift_left == o.shift_left && shift_right == o.shift_right
             && caps_english == o.caps_english && initial_symbol == o.initial_symbol && bopomofo_candidate == o.bopomofo_candidate
             && fuzzy_en_eng == o.fuzzy_en_eng && fuzzy_an_ang == o.fuzzy_an_ang && fuzzy_retroflex == o.fuzzy_retroflex && lexicon_priority == o.lexicon_priority
-            && candidate_size == o.candidate_size;
+            && candidate_size == o.candidate_size && candidate_theme == o.candidate_theme;
     }
     static Settings load();
     bool save() const;
@@ -41,5 +42,9 @@ struct Settings {
     }
     float candidate_text_size() const { return candidate_size == 0 ? 13.f : candidate_size == 2 ? 18.f : 15.f; }   // medium: the Mac's 15 pt
 };
+
+// Windows' light or dark mode for apps (Settings > Personalization > Colors, 「應用程式模式」): the settings window follows
+// it, and so does the candidate window when its theme says so.  False under high contrast, which has colors of its own.
+bool apps_dark_mode();
 
 }  // namespace aqtip

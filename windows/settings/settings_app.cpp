@@ -6,6 +6,9 @@
 #define NOMINMAX
 #include <windows.h>
 #include <commctrl.h>
+#include <dwmapi.h>
+#include <uxtheme.h>
+#include <vssym32.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <tlhelp32.h>
@@ -16,7 +19,7 @@
 namespace {
 using aqtip::Settings;
 
-enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight };
+enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme };
 
 struct Item { int id; const wchar_t* text; bool Settings::*field; };
 // A drop-down list and its label; the list's index is the setting.
@@ -36,7 +39,9 @@ const std::vector<Section> kSections = {
                             {kRetroflex, L"捲舌不分（ㄓㄗ、ㄔㄘ、ㄕㄙ）", &Settings::fuzzy_retroflex},
                             {kLexicon, L"常用詞優先", &Settings::lexicon_priority}}},
     {L"外觀", {{kSize, 200, L"候選字大小", {L"小", L"中（預設）", L"大"},
-               [](const Settings& s) { return s.candidate_size; }, [](Settings& s, int i) { s.candidate_size = i; }}}, {}},
+               [](const Settings& s) { return s.candidate_size; }, [](Settings& s, int i) { s.candidate_size = i; }},
+              {kTheme, 203, L"候選字配色", {L"淺色（預設）", L"深色", L"跟隨系統"},
+               [](const Settings& s) { return s.candidate_theme; }, [](Settings& s, int i) { s.candidate_theme = i; }}}, {}},
 };
 
 HWND g_wnd = nullptr; HFONT g_font = nullptr, g_head = nullptr; UINT g_dpi = 96;
@@ -44,6 +49,60 @@ Settings g_saved;
 std::vector<HWND> g_heads;
 
 int S(int v) { return MulDiv(v, (int)g_dpi, 96); }
+
+// ---- light or dark, as Windows' mode for apps (and back when it changes).  Dark: the title bar from DWM, the window
+// and its text in dark colors, buttons and lists in Windows' own dark control styles (the ones Explorer's dark dialogs
+// use; an older Windows without them keeps the light controls), the check boxes drawn here, since a themed check box
+// ignores the text color it is given.
+int g_force_theme = -1;                          // --bmp ... light|dark: drawn that way whatever Windows is set to
+bool g_dark = false; HBRUSH g_back = nullptr;
+constexpr COLORREF kDarkBack = RGB(0x20, 0x20, 0x20), kDarkText = RGB(0xFF, 0xFF, 0xFF), kDarkDisabled = RGB(0x78, 0x78, 0x78), kDarkList = RGB(0x2B, 0x2B, 0x2B);
+COLORREF back_color() { return g_dark ? kDarkBack : GetSysColor(COLOR_WINDOW); }
+COLORREF text_color() { return g_dark ? kDarkText : GetSysColor(COLOR_WINDOWTEXT); }
+bool is_checkbox(HWND h) {
+    wchar_t cls[16]; return GetClassNameW(h, cls, 16) && lstrcmpiW(cls, L"BUTTON") == 0 && (GetWindowLongW(h, GWL_STYLE) & BS_TYPEMASK) == BS_AUTOCHECKBOX;
+}
+void apply_theme() {
+    g_dark = g_force_theme >= 0 ? g_force_theme == 1 : aqtip::apps_dark_mode();
+    HBRUSH old = g_back; g_back = CreateSolidBrush(back_color());
+    SetClassLongPtrW(g_wnd, GCLP_HBRBACKGROUND, (LONG_PTR)g_back);   // what the window and the buttons' corners are painted with
+    if (old) DeleteObject(old);
+    const BOOL dark = g_dark; DwmSetWindowAttribute(g_wnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
+    EnumChildWindows(g_wnd, [](HWND c, LPARAM) -> BOOL {
+        wchar_t cls[16]; GetClassNameW(c, cls, 16);
+        if (lstrcmpiW(cls, L"COMBOBOX") == 0) SetWindowTheme(c, g_dark ? L"DarkMode_CFD" : nullptr, nullptr);
+        else if (lstrcmpiW(cls, L"BUTTON") == 0) SetWindowTheme(c, g_dark ? L"DarkMode_Explorer" : nullptr, nullptr);
+        return TRUE; }, 0);
+    RedrawWindow(g_wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+}
+// A check box in the dark: its box from the button's theme, its text in the dark text color.
+LRESULT draw_checkbox(const NMCUSTOMDRAW* cd) {
+    if (cd->dwDrawStage != CDDS_PREPAINT) return CDRF_DODEFAULT;
+    HWND h = cd->hdr.hwndFrom; HDC dc = cd->hdc; const RECT r = cd->rc;
+    FillRect(dc, &r, g_back);
+    const bool checked = SendMessageW(h, BM_GETCHECK, 0, 0) == BST_CHECKED, disabled = (cd->uItemState & CDIS_DISABLED) != 0,
+               pressed = (cd->uItemState & CDIS_SELECTED) != 0, hot = (cd->uItemState & CDIS_HOT) != 0;
+    const int state = checked ? (disabled ? CBS_CHECKEDDISABLED : pressed ? CBS_CHECKEDPRESSED : hot ? CBS_CHECKEDHOT : CBS_CHECKEDNORMAL)
+                              : (disabled ? CBS_UNCHECKEDDISABLED : pressed ? CBS_UNCHECKEDPRESSED : hot ? CBS_UNCHECKEDHOT : CBS_UNCHECKEDNORMAL);
+    SIZE box{S(13), S(13)}; HTHEME th = OpenThemeData(h, L"Button");
+    if (th) GetThemePartSize(th, dc, BP_CHECKBOX, state, nullptr, TS_DRAW, &box);
+    RECT br{r.left, r.top + (r.bottom - r.top - box.cy) / 2, r.left + box.cx, 0}; br.bottom = br.top + box.cy;
+    if (th) { DrawThemeBackground(th, dc, BP_CHECKBOX, state, &br, nullptr); CloseThemeData(th); }
+    else DrawFrameControl(dc, &br, DFC_BUTTON, DFCS_BUTTONCHECK | (checked ? DFCS_CHECKED : 0) | (disabled ? DFCS_INACTIVE : 0));
+    wchar_t text[256] = L""; GetWindowTextW(h, text, 256);
+    RECT tr = r; tr.left = br.right + S(4);
+    SetBkMode(dc, TRANSPARENT); SetTextColor(dc, disabled ? kDarkDisabled : kDarkText);
+    HGDIOBJ of = SelectObject(dc, (HFONT)SendMessageW(h, WM_GETFONT, 0, 0));
+    DrawTextW(dc, text, -1, &tr, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+    if ((cd->uItemState & CDIS_FOCUS) && !(SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS)) {   // the keyboard's focus, as the box would show it
+        RECT fr = tr; DrawTextW(dc, text, -1, &fr, DT_SINGLELINE | DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
+        const int hgt = fr.bottom - fr.top; fr.top = r.top + (r.bottom - r.top - hgt) / 2; fr.bottom = fr.top + hgt; InflateRect(&fr, S(1), 0);
+        DrawFocusRect(dc, &fr);
+    }
+    SelectObject(dc, of);
+    return CDRF_SKIPDEFAULT;
+}
+
 std::wstring exe_dir() { wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH); std::wstring d = p; return d.substr(0, d.find_last_of(L'\\')); }
 
 Settings read_controls() {
@@ -163,9 +222,16 @@ void create_controls(HWND w) {
 
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
-        case WM_CREATE: g_wnd = w; g_dpi = GetDpiForWindow(w); make_fonts(); create_controls(w); write_controls(g_saved); fit_window(layout(), nullptr); update_apply(); return 0;
+        case WM_CREATE: g_wnd = w; g_dpi = GetDpiForWindow(w); make_fonts(); create_controls(w); apply_theme(); write_controls(g_saved); fit_window(layout(), nullptr); update_apply(); return 0;
         case WM_DPICHANGED: g_dpi = HIWORD(wp); make_fonts(); fit_window(layout(), (RECT*)lp); return 0;
-        case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT); return (LRESULT)GetSysColorBrush(COLOR_WINDOW); }
+        case WM_SETTINGCHANGE: if (lp && lstrcmpW((LPCWSTR)lp, L"ImmersiveColorSet") == 0 && g_force_theme < 0) apply_theme(); break;   // Windows' mode changed
+        case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT); SetTextColor(dc, text_color()); return (LRESULT)g_back; }
+        case WM_CTLCOLORBTN: return (LRESULT)g_back;
+        case WM_CTLCOLORLISTBOX: if (g_dark) {           // a list's drop-down
+            static HBRUSH list = CreateSolidBrush(kDarkList); HDC dc = (HDC)wp; SetTextColor(dc, kDarkText); SetBkColor(dc, kDarkList); return (LRESULT)list; }
+            break;
+        case WM_NOTIFY: if (g_dark && ((NMHDR*)lp)->code == NM_CUSTOMDRAW && is_checkbox(((NMHDR*)lp)->hwndFrom)) return draw_checkbox((NMCUSTOMDRAW*)lp);
+            break;
         case WM_COMMAND:
             switch (LOWORD(wp)) {
                 case kOk: if (apply()) DestroyWindow(w); return 0;
@@ -182,10 +248,11 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
-    // --bmp FILE: draw the window into a bitmap, shown off screen without taking focus (checking the layout without a
-    // window on anyone's desktop)
+    // --bmp FILE [light|dark]: draw the window into a bitmap, shown off screen without taking focus (checking the layout
+    // without a window on anyone's desktop), as Windows is set or in the mode given
     int argc = 0; LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     const wchar_t* bmp_path = argc >= 3 && lstrcmpW(argv[1], L"--bmp") == 0 ? argv[2] : nullptr;
+    if (bmp_path && argc >= 4) g_force_theme = lstrcmpW(argv[3], L"dark") == 0 ? 1 : lstrcmpW(argv[3], L"light") == 0 ? 0 : -1;
     // one window: a second launch brings the first forward
     HANDLE once = bmp_path ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\AquaTypeSettings");
     if (once && GetLastError() == ERROR_ALREADY_EXISTS) { if (HWND h = FindWindowW(L"AquaTypeSettings", nullptr)) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); } return 0; }

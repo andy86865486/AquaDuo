@@ -23,6 +23,7 @@ Settings Settings::load() {
     get_bool(L"FuzzyEnEng", &s.fuzzy_en_eng); get_bool(L"FuzzyAnAng", &s.fuzzy_an_ang); get_bool(L"FuzzyRetroflex", &s.fuzzy_retroflex);
     get_bool(L"LexiconPriority", &s.lexicon_priority);
     DWORD v; if (get(L"CandidateSize", &v) && v <= 2) s.candidate_size = (int)v;
+    if (get(L"CandidateTheme", &v) && v <= 2) s.candidate_theme = (int)v;
     return s;
 }
 
@@ -36,8 +37,15 @@ bool Settings::save() const {
     put(L"ShiftToggle", shift_left || shift_right);   // for an older build reading the same key: it has one switch for both
     put(L"InitialSymbol", initial_symbol); put(L"BopomofoCandidate", bopomofo_candidate);
     put(L"FuzzyEnEng", fuzzy_en_eng); put(L"FuzzyAnAng", fuzzy_an_ang); put(L"FuzzyRetroflex", fuzzy_retroflex);
-    put(L"LexiconPriority", lexicon_priority); put(L"CandidateSize", (DWORD)candidate_size);
+    put(L"LexiconPriority", lexicon_priority); put(L"CandidateSize", (DWORD)candidate_size); put(L"CandidateTheme", (DWORD)candidate_theme);
     RegCloseKey(k); return ok;
+}
+
+bool apps_dark_mode() {
+    HIGHCONTRASTW hc{sizeof hc};
+    if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON)) return false;
+    DWORD v = 1, n = sizeof v;
+    return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &n) == ERROR_SUCCESS && v == 0;
 }
 
 std::string Settings::fuzzy_pairs() const {

@@ -8,12 +8,12 @@ namespace {
 // GUID_LBI_INPUTMODE: the item Windows shows as the input mode on the taskbar (as SampleIME defines it)
 constexpr GUID kLbiInputMode = {0x2c77a81e, 0x41cc, 0x4178, {0xa3, 0xa7, 0x5f, 0x8a, 0x98, 0x75, 0x68, 0xe6}};
 constexpr DWORD kSinkCookie = 1;
-// the taskbar's theme, which is the system theme (not the apps' theme)
+}  // namespace
+
 bool taskbar_dark() {
     DWORD v = 1, n = sizeof v;
     return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &n) == ERROR_SUCCESS && v == 0;
 }
-}  // namespace
 
 InputModeButton::InputModeButton() { lock_module(); }
 InputModeButton::~InputModeButton() { if (sink_) sink_->Release(); unlock_module(); }

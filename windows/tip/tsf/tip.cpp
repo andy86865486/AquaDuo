@@ -1,4 +1,5 @@
 #include "tip.h"
+#include "modemenu.h"
 #include <cstdarg>
 #include <cstdio>
 #include <inputscope.h>
@@ -190,7 +191,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
 void TextService::reload_settings() {
     const aqtip::Settings s = aqtip::Settings::load();
     if (composer_) composer_->set_settings(s);
-    panel_.set_text_size(s.candidate_text_size());
+    panel_.set_text_size(s.candidate_text_size()); panel_.set_theme(s.candidate_theme);
 }
 
 // as a Shift tap: going to English commits what is being composed first
@@ -203,16 +204,30 @@ void TextService::toggle_mode() {
     else { guard([&] { composer_->set_ascii(!composer_->ascii_mode()); }); sync_input_mode(); }
 }
 
+// Where the indicator's menu goes: beside the taskbar, never over it.  The menu is a window of the app being typed in
+// (the indicator calls in here), and the taskbar is drawn above other processes' windows whenever it stays foreground,
+// so a menu bottom-aligned at the click, which is inside the taskbar, lost its lower half (「設定…」 behind the taskbar).
+// Not on a taskbar (the floating language bar): at the click, as before.
+static UINT place_menu(POINT* at) {
+    HWND bar = GetAncestor(WindowFromPoint(*at), GA_ROOT); wchar_t cls[32] = L"";
+    if (!bar || !GetClassNameW(bar, cls, 32) || (wcscmp(cls, L"Shell_TrayWnd") != 0 && wcscmp(cls, L"Shell_SecondaryTrayWnd") != 0)) return TPM_LEFTALIGN | TPM_BOTTOMALIGN;
+    RECT r; MONITORINFO mi{sizeof mi};
+    if (!GetWindowRect(bar, &r) || !GetMonitorInfoW(MonitorFromWindow(bar, MONITOR_DEFAULTTONEAREST), &mi)) return TPM_LEFTALIGN | TPM_BOTTOMALIGN;
+    const RECT& m = mi.rcMonitor;
+    if (r.right - r.left >= r.bottom - r.top) {                                   // along the bottom (Windows 11's only place) or the top
+        if (r.top + r.bottom >= m.top + m.bottom) { at->y = r.top; return TPM_LEFTALIGN | TPM_BOTTOMALIGN; }
+        at->y = r.bottom; return TPM_LEFTALIGN | TPM_TOPALIGN;
+    }
+    if (r.left + r.right >= m.left + m.right) { at->x = r.left; return TPM_RIGHTALIGN | TPM_BOTTOMALIGN; }   // on the right (Windows 10)
+    at->x = r.right; return TPM_LEFTALIGN | TPM_BOTTOMALIGN;                       // on the left
+}
+
 void TextService::show_menu(POINT at) {
     if (!msg_hwnd_ || !composer_) return;
-    HMENU m = CreatePopupMenu(); if (!m) return;
-    enum { kToggle = 1, kSettings = 2 };
-    AppendMenuW(m, MF_STRING, kToggle, (composer_->ascii_mode() || !keyboard_open()) ? L"切換到中文" : L"切換到英文");
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, kSettings, L"設定…");
-    SetForegroundWindow(msg_hwnd_);                  // so the menu closes when the person clicks elsewhere
-    const int cmd = TrackPopupMenuEx(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, at.x, at.y, msg_hwnd_, nullptr);
-    DestroyMenu(m);
+    enum : UINT { kToggle = 1, kSettings = 2 };
+    const std::vector<MenuEntry> entries = {{kToggle, (composer_->ascii_mode() || !keyboard_open()) ? L"切換到中文" : L"切換到英文"}, {0, nullptr}, {kSettings, L"設定…"}};
+    const UINT align = place_menu(&at);
+    const UINT cmd = show_mode_menu(entries, at, align, taskbar_dark());   // in the Windows mode's colors, whatever app this is
     if (cmd == kToggle) toggle_mode();
     else if (cmd == kSettings) open_settings_app();
 }

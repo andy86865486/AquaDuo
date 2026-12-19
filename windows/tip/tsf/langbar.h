@@ -37,6 +37,10 @@ private:
     LONG refs_ = 1; ITfLangBarItemSink* sink_ = nullptr;
 };
 
+// The Windows mode (Settings > Personalization > Colors), which is the taskbar's theme, not the apps' one: the icon
+// above and the indicator's menu (modemenu.h) follow it.
+bool taskbar_dark();
+
 // icon resources (AquaTypeTSF.rc)
 enum : int { IDI_APP = 1, IDI_ZH_LIGHT = 2, IDI_EN_LIGHT = 3, IDI_ZH_DARK = 4, IDI_EN_DARK = 5 };
 
