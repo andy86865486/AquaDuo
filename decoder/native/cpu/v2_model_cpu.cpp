@@ -21,7 +21,12 @@
 // nothing calls into onnxruntime until the constructor has checked it loads (on Windows it is delay-loaded)
 #define ORT_API_MANUAL_INIT
 #include <onnxruntime_cxx_api.h>
-namespace aq { struct V2Model::OrtSyl { Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype"}; std::unique_ptr<Ort::Session> session; }; }
+#include <mutex>
+namespace aq {
+// run: one RunOptions for every run, so interrupt() can raise its terminate flag from another thread; m orders that
+// against syl_hidden clearing the flag and checking *stop before it starts a run, so an abort is never lost between them
+struct V2Model::OrtSyl { Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype"}; std::unique_ptr<Ort::Session> session; Ort::RunOptions run; std::mutex m; };
+}
 
 namespace {
 // The syllable pass's ONNX graph: AQ_SYL_ONNX=<path> names it (AQ_SYL_ONNX=0: none); otherwise syl.onnx beside
@@ -111,7 +116,7 @@ V2Model::V2Model(const std::string& dir) {
     for (int i = 0; i < cfg_.syl_layers; i++) { std::string p = "syl.layers." + std::to_string(i) + "."; SylLayer L;
         L.q = lin(p + "q"); L.k = lin(p + "k"); L.v = lin(p + "v"); L.o = lin(p + "o"); L.ff1 = lin(p + "ff1"); L.ff2 = lin(p + "ff2");
         L.ln1g = F(p + "ln1.weight"); L.ln1b = F(p + "ln1.bias"); L.ln2g = F(p + "ln2.weight"); L.ln2b = F(p + "ln2.bias"); syl_.push_back(std::move(L)); }
-    key_emb_ = F("syl.key_emb"); syl_pos_ = F("syl.pos"); tok0_ = F("syl.tok0"); emb_lng_ = F("syl.emb_ln.weight"); emb_lnb_ = F("syl.emb_ln.bias");
+    key_emb_ = F("syl.key_emb"); syl_pos_ = F("syl.pos"); syl_pos_rows_ = (int)(syl_pos_.size() / cfg_.syl_d); tok0_ = F("syl.tok0"); emb_lng_ = F("syl.emb_ln.weight"); emb_lnb_ = F("syl.emb_ln.bias");
     mlm_dense_ = lin("syl.mlm_dense"); mlm_lng_ = F("syl.mlm_ln.weight"); mlm_lnb_ = F("syl.mlm_ln.bias");
     { std::vector<float> sw = F("syl.span.weight"); span_b_ = F("syl.span.bias"); span_pk_ = pack_nt(sw.data(), (int)span_b_.size(), (int)(sw.size() / span_b_.size())); }
     if (has_char_head_) char_head_ = lin("syl.char_head");
@@ -153,6 +158,28 @@ V2Model::V2Model(const std::string& dir) {
         norm_pk_ = pack_nt(ne.data(), (int)norm_ids_.size(), d); }
     // Only the packed 4-bit weights are read from the file's buffer from here on; the fp16 tensors were widened.
     for (auto it = w_.begin(); it != w_.end();) { if (it->first.size() > 2 && it->first.compare(it->first.size() - 2, 2, ".q") == 0) ++it; else it = w_.erase(it); }
+#ifdef AQ_WITH_ORT
+    // The syllable pass runs on ONNX Runtime, which holds its own copy of these weights: drop the kernels' copy, and with
+    // it the file's buffer the packed 4-bit weights pointed into - the character head's packed weight, the one still
+    // read here, gets a buffer of its own first.  Working set after open 338 -> 198 MB (the kernels alone: 211 MB); the
+    // peak while opening stays near 335 MB, both copies being alive until the session has opened.
+    if (ort_) {
+        std::vector<SylLayer>().swap(syl_); mlm_dense_ = Lin();
+        for (std::vector<float>* v : {&key_emb_, &syl_pos_, &tok0_, &emb_lng_, &emb_lnb_, &mlm_lng_, &mlm_lnb_}) std::vector<float>().swap(*v);
+        if (char_head_.quant) {
+            const array& src = char_head_.q.keep; array own(src.dtype(), src.shape());
+            std::memcpy(own.data<uint8_t>(), src.data<uint8_t>(), src.size() * dtype_size(src.dtype()));
+            char_head_.q.keep = own; char_head_.q.q = char_head_.q.keep.data<uint32_t>();
+        }
+        w_.clear();
+    }
+#endif
+}
+
+void V2Model::interrupt() const {
+#ifdef AQ_WITH_ORT
+    if (ort_) { std::lock_guard<std::mutex> lk(ort_->m); ort_->run.SetTerminate(); }
+#endif
 }
 
 // ---------------------------------------------------------------- syllable model
@@ -170,17 +197,21 @@ static void full_attention(const float* q, const float* k, const float* v, int L
 
 array V2Model::syl_hidden(const std::vector<int32_t>& key_ids) const {
     const int L = (int)key_ids.size(), d = cfg_.syl_d, h = cfg_.syl_heads, hd = d / h, ff = syl_.empty() ? 0 : syl_[0].ff1.out;
-    if (L > (int)(syl_pos_.size() / d)) throw std::runtime_error("v2: key string longer than the syllable model's position table");
+    if (L > syl_pos_rows_) throw std::runtime_error("v2: key string longer than the syllable model's position table");
 #ifdef AQ_WITH_ORT
     if (ort_) {
-        if (stop && stop->load(std::memory_order_relaxed)) return array(Dtype::f32, {0, d});
+        const auto stopped = [&] { return stop && stop->load(std::memory_order_relaxed); };
+        { std::lock_guard<std::mutex> lk(ort_->m); ort_->run.UnsetTerminate(); if (stopped()) return array(Dtype::f32, {0, d}); }
         std::vector<int64_t> ids(key_ids.begin(), key_ids.end()); const int64_t shape[1] = {L};
         Ort::MemoryInfo mi = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
         Ort::Value in = Ort::Value::CreateTensor<int64_t>(mi, ids.data(), ids.size(), shape, 1);
         const char* in_names[] = {"key_ids"}; const char* out_names[] = {"hidden"};
         array hm(Dtype::f32, {L, d}); const int64_t oshape[2] = {L, d};
         Ort::Value out = Ort::Value::CreateTensor<float>(mi, hm.data<float>(), (size_t)L * d, oshape, 2);   // written in place
-        ort_->session->Run(Ort::RunOptions{nullptr}, in_names, &in, 1, out_names, &out, 1);
+        // interrupt() (aq_abort) ends the run between two nodes with an error; that is the stopped pass, as between two
+        // layers below
+        try { ort_->session->Run(ort_->run, in_names, &in, 1, out_names, &out, 1); }
+        catch (const Ort::Exception&) { if (stopped()) return array(Dtype::f32, {0, d}); throw; }
         return hm;
     }
 #endif

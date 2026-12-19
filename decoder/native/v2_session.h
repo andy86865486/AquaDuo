@@ -45,7 +45,12 @@ public:
     // it added are keyed by text and valid; the beam positions it completed past its frozen line replace prev_ (the next
     // keystroke recomputes from there), and if it completed none, prev_ stays and a table it compacted for its own window
     // is dropped.  Each decode_json clears the flag when it starts.
-    void abort() { abort_.store(true, std::memory_order_relaxed); }
+    void abort() {
+        abort_.store(true, std::memory_order_relaxed);
+#ifdef AQ_CPU
+        model_->interrupt();   // a syllable pass on ONNX Runtime does not look at abort_ while it runs
+#endif
+    }
     struct Aborted {};
     bool tier_fast() const { return tier_fast_; }
     void restore_tier(bool fast) { if (tier_auto_) { set_tier(fast); key_ms_.clear(); } }

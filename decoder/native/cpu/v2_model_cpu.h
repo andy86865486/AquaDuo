@@ -28,6 +28,10 @@ public:
     // session's abort: the pass is most of a long input's decode, and a stale one should not run to its end)
     cpu::array syl_hidden(const std::vector<int32_t>& key_ids) const;
     const std::atomic<bool>* stop = nullptr;
+    // The session's abort, for a syllable pass on ONNX Runtime (which does not look at *stop while it runs): the run in
+    // progress ends at its next node.  Any thread; a no-op when the pass runs on the kernels here.  A later syl_hidden
+    // clears it first and goes by *stop alone, so an abort between decodes does not reach the next one.
+    void interrupt() const;
     bool has_char_head() const { return has_char_head_; }
     int n_char() const { return n_char_; }
     std::vector<float> char_head_logits(const cpu::array& hfull, const std::vector<int32_t>& rows, const std::vector<int32_t>& cols) const;
@@ -63,7 +67,7 @@ private:
     std::vector<ChrLayer> chr_; std::vector<float> chr_emb_, chr_pos_, chr_lng_, chr_lnb_;
     static constexpr int NORM_TOP = 2048;
     std::vector<int32_t> norm_ids_; std::vector<char> norm_in_; cpu::Packed norm_pk_;
-    bool has_char_head_ = false; int n_char_ = 0; int pos_rows_ = 0;
+    bool has_char_head_ = false; int n_char_ = 0; int pos_rows_ = 0, syl_pos_rows_ = 0;
     // AQ_WITH_ORT builds: with syl.onnx in the model folder (or AQ_SYL_ONNX=<path>; AQ_SYL_ONNX=0 for none) the syllable
     // pass runs as that ONNX graph (packaging/export_syllable_onnx.py) through ONNX Runtime - the same API Windows ML
     // exposes - instead of the kernels below; the heads and the character model stay here.  Without the runtime or the
