@@ -11,6 +11,7 @@ public:
     std::function<bool()> is_ascii;              // the current mode
     std::function<void()> on_click;              // switch it
     std::function<void(POINT)> on_menu;          // right click: the menu (switch, 設定…), at the click's screen point
+    std::function<const wchar_t*()> shift_hint;  // the tooltip's key: "Shift", "左 Shift", "右 Shift", or null when no Shift switches
     InputModeButton();
     // IUnknown
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override;

@@ -34,6 +34,12 @@ static void sentence(Composer& c) { Settings s; s.sentence_preedit = true; c.set
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8); setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc < 4) { std::fprintf(stderr, "usage: composer_test <engine.exe> <payload dir> <char_to_keys.json>\n"); return 2; }
+    {   // which Shift switches 中/英: each side on its own; one that does not say which, if either would
+        Settings s; s.shift_left = false; s.shift_right = true;
+        const bool ok = !s.shift_toggles(ShiftSide::Left) && s.shift_toggles(ShiftSide::Right) && s.shift_toggles(ShiftSide::Either)
+            && (s.shift_right = false, !s.shift_toggles(ShiftSide::Either)) && Settings{}.shift_toggles(ShiftSide::Left) && !Settings{}.start_english;
+        std::printf("%s Shift sides and defaults\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
+    }
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring state = std::wstring(tmp) + L"aq-composer-test-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(state.c_str(), nullptr); DeleteFileW((state + L"\\personal_memory.v2.tsv").c_str());
     // a pipe and a state folder of this run's own: two sessions running the test at once must not share an engine

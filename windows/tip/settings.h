@@ -10,9 +10,14 @@ namespace aqtip {
 inline constexpr wchar_t kSettingsKey[] = L"Software\\AquaType";
 inline constexpr wchar_t kSettingsChangedMessage[] = L"AquaTypeSettingsChanged";   // RegisterWindowMessage name
 
+// Which Shift was tapped.  Either: a key that came without saying (sent by software with no scan code).
+enum class ShiftSide { Either, Left, Right };
+
 struct Settings {
     bool sentence_preedit = false;       // 整句直出: the composition shows the sentence; ← → ↓ to go back and pick (Microsoft Bopomofo's way).  Off, as AquaType: the bopomofo, and the list of sentences to pick from
-    bool shift_toggle = true;            // a Shift tap switches 中/英
+    bool start_english = false;          // 預設輸入模式: the mode the input method starts in, in each app (Chinese, as on the Mac; English, a choice Microsoft Bopomofo offers)
+    bool shift_left = true;              // a tap on the left Shift switches 中/英 (both, as on the Mac; one of them, as Microsoft Bopomofo lets you choose)
+    bool shift_right = true;             // a tap on the right Shift switches 中/英
     bool caps_english = true;            // CapsLock on types English (AquaType's and Microsoft Bopomofo's way); off: CapsLock is ignored
     bool initial_symbol = false;         // an initial alone then Space types the symbol itself (ㄅ␣ → ㄅ)
     bool bopomofo_candidate = false;     // the bopomofo itself, last in the list (the 「注」 group)
@@ -23,13 +28,17 @@ struct Settings {
     int candidate_size = 1;              // 0 small, 1 medium, 2 large
 
     bool operator==(const Settings& o) const {
-        return sentence_preedit == o.sentence_preedit && shift_toggle == o.shift_toggle && caps_english == o.caps_english && initial_symbol == o.initial_symbol && bopomofo_candidate == o.bopomofo_candidate
+        return sentence_preedit == o.sentence_preedit && start_english == o.start_english && shift_left == o.shift_left && shift_right == o.shift_right
+            && caps_english == o.caps_english && initial_symbol == o.initial_symbol && bopomofo_candidate == o.bopomofo_candidate
             && fuzzy_en_eng == o.fuzzy_en_eng && fuzzy_an_ang == o.fuzzy_an_ang && fuzzy_retroflex == o.fuzzy_retroflex && lexicon_priority == o.lexicon_priority
             && candidate_size == o.candidate_size;
     }
     static Settings load();
     bool save() const;
     std::string fuzzy_pairs() const;     // the decoder's AQ_FUZZY: key pairs separated by spaces, "0" for none
+    bool shift_toggles(ShiftSide side) const {   // does a tap on this Shift switch 中/英?  One that does not say which: if either would
+        return side == ShiftSide::Left ? shift_left : side == ShiftSide::Right ? shift_right : (shift_left || shift_right);
+    }
     float candidate_text_size() const { return candidate_size == 0 ? 13.f : candidate_size == 2 ? 18.f : 15.f; }   // medium: the Mac's 15 pt
 };
 

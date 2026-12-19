@@ -16,20 +16,27 @@
 namespace {
 using aqtip::Settings;
 
-enum Id { kSentence = 99, kShift = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply };
+enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight };
 
 struct Item { int id; const wchar_t* text; bool Settings::*field; };
-struct Section { const wchar_t* title; std::vector<Item> items; };
+// A drop-down list and its label; the list's index is the setting.
+struct Choice { int id, label_id; const wchar_t* label; std::vector<const wchar_t*> options; int (*get)(const Settings&); void (*set)(Settings&, int); };
+struct Section { const wchar_t* title; std::vector<Choice> choices; std::vector<Item> items; };
 const std::vector<Section> kSections = {
-    {L"輸入方式", {{kSentence, L"整句直出（直接顯示整句；← → 回到某個字，↓ 改選）", &Settings::sentence_preedit}}},
-    {L"按鍵", {{kShift, L"單按 Shift 切換中／英", &Settings::shift_toggle},
-               {kCaps, L"CapsLock 開著時打英文（不勾：CapsLock 不影響注音）", &Settings::caps_english}}},
-    {L"注音", {{kInitial, L"聲母加空白鍵直接打出注音符號（ㄅ 空白 → ㄅ）", &Settings::initial_symbol},
-               {kBopomofo, L"候選字最後附上注音本身（「注」）", &Settings::bopomofo_candidate}}},
-    {L"發音容錯與選字", {{kEnEng, L"ㄣ／ㄥ 不分（因該 → 應該）", &Settings::fuzzy_en_eng},
-                        {kAnAng, L"ㄢ／ㄤ 不分", &Settings::fuzzy_an_ang},
-                        {kRetroflex, L"捲舌不分（ㄓㄗ、ㄔㄘ、ㄕㄙ）", &Settings::fuzzy_retroflex},
-                        {kLexicon, L"常用詞優先", &Settings::lexicon_priority}}},
+    {L"輸入方式", {{kStartMode, 202, L"預設輸入模式", {L"中文", L"英文"},
+                   [](const Settings& s) { return s.start_english ? 1 : 0; }, [](Settings& s, int i) { s.start_english = i == 1; }}},
+                 {{kSentence, L"整句直出（直接顯示整句；← → 回到某個字，↓ 改選）", &Settings::sentence_preedit}}},
+    {L"按鍵", {}, {{kShiftLeft, L"單按左 Shift 切換中／英", &Settings::shift_left},
+                   {kShiftRight, L"單按右 Shift 切換中／英", &Settings::shift_right},
+                   {kCaps, L"CapsLock 開著時打英文（不勾：CapsLock 不影響注音）", &Settings::caps_english}}},
+    {L"注音", {}, {{kInitial, L"聲母加空白鍵直接打出注音符號（ㄅ 空白 → ㄅ）", &Settings::initial_symbol},
+                   {kBopomofo, L"候選字最後附上注音本身（「注」）", &Settings::bopomofo_candidate}}},
+    {L"發音容錯與選字", {}, {{kEnEng, L"ㄣ／ㄥ 不分（因該 → 應該）", &Settings::fuzzy_en_eng},
+                            {kAnAng, L"ㄢ／ㄤ 不分", &Settings::fuzzy_an_ang},
+                            {kRetroflex, L"捲舌不分（ㄓㄗ、ㄔㄘ、ㄕㄙ）", &Settings::fuzzy_retroflex},
+                            {kLexicon, L"常用詞優先", &Settings::lexicon_priority}}},
+    {L"外觀", {{kSize, 200, L"候選字大小", {L"小", L"中（預設）", L"大"},
+               [](const Settings& s) { return s.candidate_size; }, [](Settings& s, int i) { s.candidate_size = i; }}}, {}},
 };
 
 HWND g_wnd = nullptr; HFONT g_font = nullptr, g_head = nullptr; UINT g_dpi = 96;
@@ -41,13 +48,17 @@ std::wstring exe_dir() { wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX
 
 Settings read_controls() {
     Settings s = g_saved;
-    for (auto& sec : kSections) for (auto& it : sec.items) s.*it.field = IsDlgButtonChecked(g_wnd, it.id) == BST_CHECKED;
-    const LRESULT i = SendDlgItemMessageW(g_wnd, kSize, CB_GETCURSEL, 0, 0); if (i >= 0 && i <= 2) s.candidate_size = (int)i;
+    for (auto& sec : kSections) {
+        for (auto& it : sec.items) s.*it.field = IsDlgButtonChecked(g_wnd, it.id) == BST_CHECKED;
+        for (auto& c : sec.choices) { const LRESULT i = SendDlgItemMessageW(g_wnd, c.id, CB_GETCURSEL, 0, 0); if (i >= 0 && i < (LRESULT)c.options.size()) c.set(s, (int)i); }
+    }
     return s;
 }
 void write_controls(const Settings& s) {
-    for (auto& sec : kSections) for (auto& it : sec.items) CheckDlgButton(g_wnd, it.id, s.*it.field ? BST_CHECKED : BST_UNCHECKED);
-    SendDlgItemMessageW(g_wnd, kSize, CB_SETCURSEL, s.candidate_size, 0);
+    for (auto& sec : kSections) {
+        for (auto& it : sec.items) CheckDlgButton(g_wnd, it.id, s.*it.field ? BST_CHECKED : BST_UNCHECKED);
+        for (auto& c : sec.choices) SendDlgItemMessageW(g_wnd, c.id, CB_SETCURSEL, c.get(s), 0);
+    }
 }
 void update_apply() { const Settings s = read_controls();
     const bool changed = !(s == g_saved);
@@ -105,12 +116,13 @@ int layout() {
     int y = kMargin; size_t h = 0;
     for (auto& sec : kSections) {
         MoveWindow(g_heads[h++], S(kMargin), S(y), S(kW - 2 * kMargin), S(22), FALSE); y += 26;
+        for (auto& c : sec.choices) {
+            MoveWindow(GetDlgItem(g_wnd, c.label_id), S(kMargin + 8), S(y + 3), S(120), S(22), FALSE);
+            MoveWindow(GetDlgItem(g_wnd, c.id), S(kMargin + 132), S(y), S(120), S(200), FALSE); y += 30;
+        }
         for (auto& it : sec.items) { MoveWindow(GetDlgItem(g_wnd, it.id), S(kMargin + 8), S(y), S(kW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
         y += kHeadGap;
     }
-    MoveWindow(g_heads[h++], S(kMargin), S(y), S(kW - 2 * kMargin), S(22), FALSE); y += 28;
-    MoveWindow(GetDlgItem(g_wnd, 200), S(kMargin + 8), S(y + 3), S(120), S(22), FALSE);
-    MoveWindow(GetDlgItem(g_wnd, kSize), S(kMargin + 132), S(y), S(120), S(200), FALSE); y += 30 + kHeadGap;
     MoveWindow(g_heads[h++], S(kMargin), S(y), S(kW - 2 * kMargin), S(22), FALSE); y += 28;
     MoveWindow(GetDlgItem(g_wnd, kClear), S(kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
     MoveWindow(GetDlgItem(g_wnd, 201), S(kMargin + 158), S(y + 5), S(kW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 24;
@@ -134,12 +146,13 @@ void create_controls(HWND w) {
     auto make = [&](const wchar_t* cls, const wchar_t* text, DWORD style, int id) { return CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, w, (HMENU)(INT_PTR)id, nullptr, nullptr); };
     for (auto& sec : kSections) {
         g_heads.push_back(make(L"STATIC", sec.title, SS_LEFT, -1));
+        for (auto& c : sec.choices) {
+            make(L"STATIC", c.label, SS_LEFT, c.label_id);
+            HWND cb = make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, c.id);
+            for (const wchar_t* t : c.options) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t);
+        }
         for (auto& it : sec.items) make(L"BUTTON", it.text, BS_AUTOCHECKBOX | WS_TABSTOP, it.id);
     }
-    g_heads.push_back(make(L"STATIC", L"外觀", SS_LEFT, -1));
-    make(L"STATIC", L"候選字大小", SS_LEFT, 200);
-    HWND cb = make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, kSize);
-    for (const wchar_t* t : {L"小", L"中（預設）", L"大"}) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t);
     g_heads.push_back(make(L"STATIC", L"個人記憶", SS_LEFT, -1));
     make(L"BUTTON", L"清除個人記憶…", BS_PUSHBUTTON | WS_TABSTOP, kClear);
     make(L"STATIC", L"忘記輸入法記住的選字", SS_LEFT, 201);
@@ -159,8 +172,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
                 case kCancel: DestroyWindow(w); return 0;
                 case kApply: apply(); return 0;
                 case kClear: clear_memory(); return 0;
-                case kSize: if (HIWORD(wp) == CBN_SELCHANGE) update_apply(); return 0;
-                default: if (HIWORD(wp) == BN_CLICKED) update_apply(); return 0;
+                default: if (HIWORD(wp) == BN_CLICKED || HIWORD(wp) == CBN_SELCHANGE) update_apply(); return 0;   // a box ticked or a list changed
             }
         case WM_CLOSE: DestroyWindow(w); return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;

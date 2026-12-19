@@ -15,7 +15,10 @@ void get_bool(const wchar_t* name, bool* b) { DWORD v; if (get(name, &v)) *b = v
 
 Settings Settings::load() {
     Settings s;
-    get_bool(L"SentencePreedit", &s.sentence_preedit); get_bool(L"ShiftToggle", &s.shift_toggle); get_bool(L"CapsLockEnglish", &s.caps_english);
+    get_bool(L"SentencePreedit", &s.sentence_preedit); get_bool(L"StartEnglish", &s.start_english); get_bool(L"CapsLockEnglish", &s.caps_english);
+    // the Shift keys: one value for each side; before there were two, one for both (kept, so a choice made then holds)
+    bool both = true; get_bool(L"ShiftToggle", &both); s.shift_left = s.shift_right = both;
+    get_bool(L"ShiftLeftToggle", &s.shift_left); get_bool(L"ShiftRightToggle", &s.shift_right);
     get_bool(L"InitialSymbol", &s.initial_symbol); get_bool(L"BopomofoCandidate", &s.bopomofo_candidate);
     get_bool(L"FuzzyEnEng", &s.fuzzy_en_eng); get_bool(L"FuzzyAnAng", &s.fuzzy_an_ang); get_bool(L"FuzzyRetroflex", &s.fuzzy_retroflex);
     get_bool(L"LexiconPriority", &s.lexicon_priority);
@@ -28,7 +31,9 @@ bool Settings::save() const {
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kSettingsKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) return false;
     bool ok = true;
     auto put = [&](const wchar_t* name, DWORD v) { ok = RegSetValueExW(k, name, 0, REG_DWORD, (const BYTE*)&v, sizeof v) == ERROR_SUCCESS && ok; };
-    put(L"SentencePreedit", sentence_preedit); put(L"ShiftToggle", shift_toggle); put(L"CapsLockEnglish", caps_english);
+    put(L"SentencePreedit", sentence_preedit); put(L"StartEnglish", start_english); put(L"CapsLockEnglish", caps_english);
+    put(L"ShiftLeftToggle", shift_left); put(L"ShiftRightToggle", shift_right);
+    put(L"ShiftToggle", shift_left || shift_right);   // for an older build reading the same key: it has one switch for both
     put(L"InitialSymbol", initial_symbol); put(L"BopomofoCandidate", bopomofo_candidate);
     put(L"FuzzyEnEng", fuzzy_en_eng); put(L"FuzzyAnAng", fuzzy_an_ang); put(L"FuzzyRetroflex", fuzzy_retroflex);
     put(L"LexiconPriority", lexicon_priority); put(L"CandidateSize", (DWORD)candidate_size);

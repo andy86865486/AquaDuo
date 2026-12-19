@@ -144,6 +144,9 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     settings_msg_ = RegisterWindowMessageW(aqtip::kSettingsChangedMessage);
     if (settings_msg_) ChangeWindowMessageFilterEx(msg_hwnd_, settings_msg_, MSGFLT_ALLOW, nullptr);   // the settings app may run at a higher integrity than this app
     reload_settings();
+    // 預設輸入模式: the mode to start in.  Only here, when the input method comes on in this app (or is switched back to):
+    // a change in the settings window leaves the mode of apps already typing alone.
+    composer_->set_ascii(composer_->settings().start_english);
     panel_.on_select = [this](int i) { on_select(i); };
     panel_.on_page = [this](bool d) { on_page(d); };
     panel_.on_hover = [this](int i) { if (composer_) guard([&] { if (composer_->hover(i)) panel_.update(composer_->panel()); }); };
@@ -163,6 +166,8 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     mode_button_->is_ascii = [this] { return composer_ && (composer_->ascii_mode() || !keyboard_open()); };   // off types English too
     mode_button_->on_click = [this] { toggle_mode(); };
     mode_button_->on_menu = [this](POINT p) { show_menu(p); };
+    mode_button_->shift_hint = [this]() -> const wchar_t* { if (!composer_) return nullptr; const aqtip::Settings& s = composer_->settings();
+        return s.shift_left && s.shift_right ? L"Shift" : s.shift_left ? L"左 Shift" : s.shift_right ? L"右 Shift" : nullptr; };
     ITfLangBarItemMgr* lbm = nullptr;
     if (SUCCEEDED(tm_->QueryInterface(IID_ITfLangBarItemMgr, (void**)&lbm))) { lbm->AddItem(mode_button_); lbm->Release(); }
     sync_input_mode();
@@ -286,9 +291,22 @@ HRESULT TextService::run(ITfContext* ctx, const std::function<void(TfEditCookie)
     s->Release(); return hr;
 }
 
-STDMETHODIMP TextService::OnTestKeyDown(ITfContext* ctx, WPARAM w, LPARAM, BOOL* eaten) {
+// Which Shift a key event is: its scan code says (left 0x2A, right 0x36; the key event sink reports VK_SHIFT for both).
+// Software that sends Shift without a scan code: the key state, and failing that, either.
+static aqtip::ShiftSide shift_side_of(WPARAM w, LPARAM l) {
+    if (w == VK_LSHIFT) return aqtip::ShiftSide::Left;
+    if (w == VK_RSHIFT) return aqtip::ShiftSide::Right;
+    switch (MapVirtualKeyW((UINT)(l >> 16) & 0xFF, MAPVK_VSC_TO_VK_EX)) {
+        case VK_LSHIFT: return aqtip::ShiftSide::Left;
+        case VK_RSHIFT: return aqtip::ShiftSide::Right;
+    }
+    const bool left = GetKeyState(VK_LSHIFT) < 0, right = GetKeyState(VK_RSHIFT) < 0;
+    return left == right ? aqtip::ShiftSide::Either : left ? aqtip::ShiftSide::Left : aqtip::ShiftSide::Right;
+}
+
+STDMETHODIMP TextService::OnTestKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* eaten) {
     *eaten = FALSE;
-    if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(); return S_OK; }
+    if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(shift_side_of(w, l)); return S_OK; }
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;          // Shift+something: not a Shift tap
     if (!composer_ || !keyboard_open()) return S_OK;
     guard([&] { composer_->pump(); *eaten = composer_->wants(make_key(w)) ? TRUE : FALSE; });
@@ -296,7 +314,7 @@ STDMETHODIMP TextService::OnTestKeyDown(ITfContext* ctx, WPARAM w, LPARAM, BOOL*
 }
 STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* eaten) {
     *eaten = FALSE;
-    if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(); return S_OK; }   // apps that skip OnTestKeyDown
+    if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(shift_side_of(w, l)); return S_OK; }   // apps that skip OnTestKeyDown
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;
     if (!composer_ || !keyboard_open()) return S_OK;
     const aqtip::Key k = make_key(w);
@@ -314,17 +332,20 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* e
     return S_OK;
 }
 // Shift down then up with nothing in between, within half a second: a tap, which switches 中/英 (going to English commits
-// the composition first, as on the Mac).  Shift used with another key - a capital, a symbol, Shift+click - is not.
+// the composition first, as on the Mac) when the settings let that Shift do it.  Shift used with another key - a
+// capital, a symbol, Shift+click, the other Shift - is not.
 // Apps differ in which of the test / real key calls they make, so both report here and a tap is taken once.
-void TextService::shift_down() {
-    if (shift_held_) return;                                  // auto-repeat
-    shift_held_ = true; shift_down_at_ = GetTickCount64(); other_key_with_shift_ = false;
+void TextService::shift_down(aqtip::ShiftSide side) {
+    if (shift_held_) {                                        // auto-repeat; or the other Shift as well, which is not a tap
+        if (side != shift_side_ && side != aqtip::ShiftSide::Either && shift_side_ != aqtip::ShiftSide::Either) other_key_with_shift_ = true;
+        return; }
+    shift_held_ = true; shift_down_at_ = GetTickCount64(); other_key_with_shift_ = false; shift_side_ = side;
 }
 bool TextService::shift_up(ITfContext* ctx) {
     if (!shift_held_) return false;
     shift_held_ = false;
     const ULONGLONG held = GetTickCount64() - shift_down_at_;
-    const bool tap = composer_ && composer_->settings().shift_toggle && !other_key_with_shift_ && held < 500 && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_LBUTTON) >= 0;
+    const bool tap = composer_ && composer_->settings().shift_toggles(shift_side_) && !other_key_with_shift_ && held < 500 && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_LBUTTON) >= 0;
     if (!tap || !composer_) return false;
     if (!keyboard_open()) { open_keyboard(); return true; }
     ITfContext* c = ctx ? ctx : comp_ctx_;
