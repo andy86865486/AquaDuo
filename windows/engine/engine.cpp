@@ -951,7 +951,9 @@ int main(int argc, char** argv) {
     // --log FILE: stderr to a file, for an engine started without a console (the text service starts it detached)
     // The decoder's own messages ([aq] ..., such as which GPU it runs on) come from its DLL's C runtime, which takes the
     // process's stderr handle when it loads (after this): it is pointed at the file too, or they would be lost.
-    for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--log") { FILE* f = nullptr;
-        if (_wfreopen_s(&f, widen(argv[i + 1]).c_str(), L"a", stderr) == 0) { std::setvbuf(stderr, nullptr, _IONBF, 0); SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(_fileno(stderr))); } }
+    // _wfreopen, not _wfreopen_s: a file _wfreopen_s opens for writing no one else can open while the engine runs, not
+    // even to read it; this one others can read (or follow) meanwhile, as on the Mac.
+    for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--log") {
+        if (_wfreopen(widen(argv[i + 1]).c_str(), L"a", stderr)) { std::setvbuf(stderr, nullptr, _IONBF, 0); SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(_fileno(stderr))); } }
     try { return run(argc, argv); } catch (const std::exception& e) { log(std::string("AquaTypeEngine failed: ") + e.what()); return 1; }
 }

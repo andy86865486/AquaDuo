@@ -15,6 +15,7 @@
 #include <shlobj.h>
 #include <tlhelp32.h>
 #include <algorithm>
+#include <cwchar>
 #include <string>
 #include <thread>
 #include <vector>
@@ -74,7 +75,7 @@ const wchar_t* compute_description(int i) {
         case aqtip::kComputeGpu:
             return L"優點：幾乎不佔 CPU，舊電腦也打得順；同樣的運算比較省電。\n"
                    L"缺點：在新電腦上比 CPU 慢一點（每鍵約多 20～30 毫秒）；筆電每次打字都會叫醒獨立顯示卡，比較耗電；玩重度遊戲時要跟遊戲共用顯示卡。\n"
-                   L"適合：CPU 較舊、但有獨立顯示卡的桌機（例如 i5-3570 加 RX 6500 XT）。\n"
+                   L"適合：CPU 較舊、但有獨立顯示卡的桌機（例如 i5-3570 加 RX\u00A06500\u00A0XT）。\n"
                    L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
         default:
             return L"照量測到的這台電腦速度決定。CPU 夠快就用 CPU，候選字最快；不夠快而且有顯示卡，就改用顯示卡。"
@@ -196,16 +197,56 @@ void write_controls(const Settings& s) {
         for (auto& c : sec.choices) SendDlgItemMessageW(g_wnd, c.id, CB_SETCURSEL, c.get(s), 0);
     }
 }
+// ---- 效能's texts are broken into lines here.  A static control breaks Chinese text anywhere, before a closing bracket
+// or a full stop too: 「）。」 stood alone on a line under 「…加 RX 6500 XT」.  Here a line is cut where it is full, then
+// moved back so that it never starts with closing punctuation, never ends with an opening bracket, and a run of Latin
+// letters and digits (CPU, i5-3570, 6500) stays whole.
+bool no_line_start(wchar_t c) { return c && std::wcschr(L"，。、；：！？）」』》〉】〕…～,.;:!?)]}%", c); }
+bool no_line_end(wchar_t c) { return c && std::wcschr(L"（「『《〈【〔([{", c); }
+bool word_char(wchar_t c) { return c < 0x2000 && c != L' ' && c != L'\t'; }   // a no-break space (U+00A0) joins a name: RX 6500 XT
+bool can_break(const std::wstring& p, size_t at) {        // between p[at - 1] and p[at]
+    const wchar_t a = p[at - 1], b = p[at];
+    return !no_line_start(b) && !no_line_end(a) && !(word_char(a) && word_char(b));
+}
+std::wstring wrap_text(const std::wstring& text, int px) {
+    if (px <= 0) return text;
+    HDC dc = GetDC(g_wnd); HGDIOBJ of = SelectObject(dc, g_font);
+    std::wstring out;
+    for (size_t start = 0;;) {
+        const size_t nl = text.find(L'\n', start);
+        const std::wstring p = text.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
+        for (size_t i = 0; i < p.size();) {
+            int fit = 0; SIZE sz{};
+            GetTextExtentExPointW(dc, p.c_str() + i, (int)(p.size() - i), px, &fit, nullptr, &sz);
+            if ((size_t)fit >= p.size() - i) { out += p.substr(i); break; }
+            const size_t full = i + std::max(fit, 1); size_t at = full;
+            while (at > i + 1 && !can_break(p, at)) at--;
+            if (!can_break(p, at)) at = full;                  // nowhere on this line: cut where it is full
+            size_t end = at; while (end > i && p[end - 1] == L' ') end--;
+            out += p.substr(i, end - i); out += L'\n';
+            i = at; while (i < p.size() && p[i] == L' ') i++;
+        }
+        if (nl == std::wstring::npos) break;
+        out += L'\n'; start = nl + 1;
+    }
+    SelectObject(dc, of); ReleaseDC(g_wnd, dc);
+    return out;
+}
+// Set a static control's text, broken into lines for its width; unchanged text is not set again (no flicker).
+void set_wrapped(int id, const std::wstring& t) {
+    HWND c = GetDlgItem(g_wnd, id); RECT r{}; GetClientRect(c, &r);
+    const std::wstring w = wrap_text(t, r.right - 1);
+    wchar_t old[1024] = L""; GetWindowTextW(c, old, 1024); if (w != old) SetWindowTextW(c, w.c_str());
+}
 // 「效能」's description follows the list; its status follows the engine (asked again every 2 s, for an engine that is
 // starting after 「套用」 or a measurement)
 void refresh_compute() {
     const LRESULT i = SendDlgItemMessageW(g_wnd, kCompute, CB_GETCURSEL, 0, 0);
     const int sel = i >= 0 && i <= 2 ? (int)i : g_saved.compute_device;
-    SetDlgItemTextW(g_wnd, kComputeDesc, compute_description(sel));
+    set_wrapped(kComputeDesc, compute_description(sel));
     if (g_measuring) return;
-    auto set = [](int id, const std::wstring& t) { wchar_t old[512] = L""; GetDlgItemTextW(g_wnd, id, old, 512); if (t != old) SetDlgItemTextW(g_wnd, id, t.c_str()); };
-    set(kComputeStatus, compute_status(sel, g_saved.compute_device));
-    set(kMeasureHint, measure_hint());
+    set_wrapped(kComputeStatus, compute_status(sel, g_saved.compute_device));
+    set_wrapped(kMeasureHint, measure_hint());
 }
 void update_apply() { const Settings s = read_controls();
     const bool changed = !(s == g_saved);
@@ -303,10 +344,11 @@ void make_fonts() {
 }
 // Two columns of kColW: 輸入方式, 標點符號, 按鍵 and 注音 on the left; 發音容錯與選字, 外觀, 效能 and 個人記憶 on the right.
 constexpr int kColW = 440, kW = 2 * kColW, kMargin = 20, kRow = 26, kHeadGap = 14, kButtonW = 88, kButtonH = 28;
-// The description's height: the tallest of the three, so the window does not change size with the choice.
+// The description's height: the tallest of the three (broken into lines as set_wrapped does), so the window does not
+// change size with the choice.
 int compute_desc_height(int w) {
     HDC dc = GetDC(g_wnd); HGDIOBJ of = SelectObject(dc, g_font); int h = 0;
-    for (int i = 0; i <= 2; i++) { RECT r{0, 0, S(w), 0}; DrawTextW(dc, compute_description(i), -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX); h = std::max(h, (int)r.bottom); }
+    for (int i = 0; i <= 2; i++) { const std::wstring t = wrap_text(compute_description(i), S(w) - 1); RECT r{0, 0, S(w), 0}; DrawTextW(dc, t.c_str(), -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX); h = std::max(h, (int)r.bottom); }
     SelectObject(dc, of); ReleaseDC(g_wnd, dc);
     return MulDiv(h, 96, (int)g_dpi) + 4;
 }
@@ -382,7 +424,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
             SetTimer(w, 1, 2000, nullptr); return 0;
         case WM_TIMER: if (wp == 1) refresh_compute(); return 0;
         case kMeasuredMessage: measured((DWORD)wp); return 0;
-        case WM_DPICHANGED: g_dpi = HIWORD(wp); make_fonts(); fit_window(layout(), (RECT*)lp); return 0;
+        case WM_DPICHANGED: g_dpi = HIWORD(wp); make_fonts(); fit_window(layout(), (RECT*)lp); refresh_compute(); return 0;
         case WM_SETTINGCHANGE: if (lp && lstrcmpW((LPCWSTR)lp, L"ImmersiveColorSet") == 0 && g_force_theme < 0) apply_theme(); break;   // Windows' mode changed
         case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT);   // a greyed-out label (整句直出 ticked) in the disabled color
             SetTextColor(dc, IsWindowEnabled((HWND)lp) ? text_color() : g_dark ? kDarkDisabled : GetSysColor(COLOR_GRAYTEXT)); return (LRESULT)g_back; }
