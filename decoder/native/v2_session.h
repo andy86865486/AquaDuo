@@ -52,8 +52,14 @@ public:
 #endif
     }
     struct Aborted {};
-    bool tier_fast() const { return tier_fast_; }
-    void restore_tier(bool fast) { if (tier_auto_) { set_tier(fast); key_ms_.clear(); } }
+    bool tier_fast() const { return low_ ? own_fast_ : tier_fast_; }
+    void restore_tier(bool fast) { if (tier_auto_) { if (low_) own_fast_ = fast; else set_tier(fast); key_ms_.clear(); } }
+    // The host's low-impact mode (windows/docs/compute-device-spec.md §5.4: a full-screen program, a game, in front): at
+    // most two threads at once, and the fast tier from the next sentence (a tier changes only between sentences, or now
+    // when no sentence is under way), held while it lasts; off gives both back.  tier_fast() still reports the tier the
+    // machine needs on its own, which is what the host keeps.  A fixed tier (AQ_TIER, AQ_BEAM_U, AQ_FINAL_U) stays.
+    // From the decode's own thread, between decodes.
+    void set_low_impact(bool on);
 private:
     std::vector<V2Candidate> decode_once(const std::string& keys, const std::vector<V2CtxToken>& ctx, V2Timing* timing);   // may throw V2Model::Overflow
     bool compact_for_window(int q0, int extra = 0, int back = 0);
@@ -152,6 +158,8 @@ private:
     std::vector<float> key_ms_;                                // the latest decode times, at most 32
     void set_tier(bool fast);
     void note_key_ms(double ms);
+    bool low_want_ = false, low_ = false, own_fast_ = false;  // low-impact mode asked for / in force; the tier held aside meanwhile
+    void apply_low();
     std::atomic<bool> abort_{false};
     struct PrevBeam { std::vector<char> nodes; std::vector<std::vector<int>> at; std::string keys, ctx; int nk = 0; } prev_;
     // maintain() compacts the K/V table once it holds more than this many rows.  A decode adds 2-5k with the window;

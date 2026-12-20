@@ -33,6 +33,10 @@ char* aq_readings(aq_decoder* d, const char* keys);
 // tier the machine needed last time.  aq_set_tier is ignored when the tier is fixed by AQ_TIER / AQ_BEAM_U / AQ_FINAL_U.
 int aq_tier(aq_decoder* d);
 void aq_set_tier(aq_decoder* d, int fast);
+// Low-impact mode (CPU builds), while a full-screen program such as a game is in front: at most two threads from now on,
+// and the fast tier from the next sentence; 0 gives both back.  aq_tier still reports the tier the machine needs on its
+// own.  Call it between decodes, from the thread that decodes.  A no-op on the GPU (MLX) build.
+void aq_set_low_impact(aq_decoder* d, int on);
 void aq_free(char* p);
 const char* aq_last_error(void);
 const char* aq_version(void);

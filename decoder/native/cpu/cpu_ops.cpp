@@ -1,5 +1,6 @@
 #include "cpu_ops.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -7,6 +8,11 @@
 #include <thread>
 #include <immintrin.h>
 #include <omp.h>
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 namespace aq {
 namespace cpu {
@@ -185,12 +191,44 @@ static void block(const float* x, int K, const float* w, int i0, int i1, int j0,
         for (; j < j1; j++) micro<1, 1>(x + (size_t)i * K, K, w + (size_t)j * K, y + (size_t)i * ldy + j, ldy, bias ? bias + j : nullptr, acc); }
 }
 
-int num_threads() {
-    static const int n = [] { const char* e = std::getenv("AQ_THREADS"); if (e && std::atoi(e) > 0) return std::atoi(e);
-        // physical cores, at most 8: an input method shares the machine.  At least 2 where there are 2: on a dual-core
-        // laptop one thread left p50 at 180-270 ms against 125-155 with two, busy or not (workers sleep while they wait).
-        int hw = (int)std::thread::hardware_concurrency(); return std::max(std::min(2, std::max(1, hw)), std::min(8, hw / 2)); }();
+// The performance cores: physical cores (not the second thread of a hyper-threaded core), and on a CPU with two kinds of
+// core only the fastest kind (the highest EfficiencyClass: Intel's P-cores, not its E-cores).  0 when it cannot be told.
+static int performance_cores() {
+#ifdef _WIN32
+    DWORD len = 0; GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &len);
+    if (len == 0) return 0;
+    std::vector<uint8_t> buf(len);
+    if (!GetLogicalProcessorInformationEx(RelationProcessorCore, reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buf.data()), &len)) return 0;
+    int best = -1, n = 0;
+    for (DWORD off = 0; off + sizeof(DWORD) * 2 <= len;) {
+        const auto* p = reinterpret_cast<const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*>(buf.data() + off);
+        if (p->Size == 0) break;
+        if (p->Relationship == RelationProcessorCore) { const int ec = p->Processor.EfficiencyClass; if (ec > best) { best = ec; n = 0; } if (ec == best) n++; }
+        off += p->Size;
+    }
     return n;
+#else
+    return 0;
+#endif
+}
+// The performance cores less one, at least 2 and at most 8: an input method shares the machine, and one core stays free
+// for whatever else runs (a game).  i5-3570 (4 cores, no hyper-threading): 3; a 16-core Xeon: 8; i7-12700 (8 P-cores
+// + 4 E-cores): 7.  It used to be half the logical processors, which took every CPU to be hyper-threaded and gave a
+// 4-core CPU without it 2.  At least 2 where there are 2: on a dual-core laptop one thread left p50 at 180-270 ms
+// against 125-155 with two, busy or not (workers sleep while they wait).  AQ_THREADS=<n> sets it.
+int default_threads() {
+    static const int n = [] {
+        if (const char* e = std::getenv("AQ_THREADS"); e && std::atoi(e) > 0) return std::atoi(e);
+        const int hw = std::max(1, (int)std::thread::hardware_concurrency());
+        int cores = performance_cores(); if (cores <= 0) cores = std::max(1, hw / 2);
+        return std::max(std::min(2, hw), std::min(8, cores - 1)); }();
+    return n;
+}
+static std::atomic<int> g_thread_limit{0};
+void set_thread_limit(int n) { g_thread_limit.store(std::max(0, n), std::memory_order_relaxed); }
+int num_threads() {
+    const int n = default_threads(), lim = g_thread_limit.load(std::memory_order_relaxed);
+    return lim > 0 && lim < n ? lim : n;
 }
 
 void gemm_nt(const float* x, int n, int K, const float* w, int m, float* y, const float* bias, bool acc) {

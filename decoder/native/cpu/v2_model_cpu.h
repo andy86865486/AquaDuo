@@ -32,6 +32,10 @@ public:
     // progress ends at its next node.  Any thread; a no-op when the pass runs on the kernels here.  A later syl_hidden
     // clears it first and goes by *stop alone, so an abort between decodes does not reach the next one.
     void interrupt() const;
+    // At most `limit` threads from now on (0: the machine's own count, cpu::default_threads).  The OpenMP regions follow
+    // at once; a syllable pass on ONNX Runtime, whose session has its thread count fixed when it opens, gets a session
+    // with the new count opened in the background and keeps the old one until that is ready.  Any thread.
+    void set_threads(int limit) const;
     bool has_char_head() const { return has_char_head_; }
     int n_char() const { return n_char_; }
     std::vector<float> char_head_logits(const cpu::array& hfull, const std::vector<int32_t>& rows, const std::vector<int32_t>& cols) const;

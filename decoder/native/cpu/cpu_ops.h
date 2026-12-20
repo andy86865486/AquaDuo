@@ -81,6 +81,11 @@ float dot_f32_i8(const float* q, const int8_t* k, int n);
 void scale_add_i8(float* acc, float c, float w, const int8_t* v, int n);
 void log_softmax_rows(float* x, int n, int d);
 
+// The threads a decode uses, in its OpenMP regions and for the syllable pass on ONNX Runtime: the machine's own count
+// (default_threads, windows/docs/compute-device-spec.md §5.3), or fewer while set_thread_limit holds (the host's low-impact
+// mode, §5.4; 0 lifts it).  Any thread.
 int num_threads();
+int default_threads();
+void set_thread_limit(int n);
 }  // namespace cpu
 }  // namespace aq

@@ -9,6 +9,7 @@
 //   AquaTypeEngine --selftest [--raw K] --decoder-dir D ...
 //   AquaTypeEngine --version
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <climits>
 #include <cstdio>
@@ -37,6 +38,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <sddl.h>
+#include <shellapi.h>
 
 using namespace aqw;
 using json = nlohmann::json;
@@ -424,6 +426,22 @@ struct Engine {
     std::unique_ptr<AQDSFallbackStore> fallback; std::unique_ptr<CharKeyIndex> char_index; std::unique_ptr<DecoderSession> decoder;
     std::unique_ptr<CharFrequency> freq; std::unique_ptr<PersonalMemoryStore> memory;
     std::unique_ptr<SharedState> shared;                                  // 中/英 and remembered punctuation, for every app
+    bool installed = false;                                               // serve-pipe: the engine every app talks to, which follows the machine's state
+
+    // Low impact (windows/docs/compute-device-spec.md §5.4): while a full-screen program is in front - a game in exclusive
+    // full screen (QUNS_RUNNING_D3D_FULL_SCREEN), or a full-screen app or presentation mode (QUNS_BUSY) - the decoder
+    // uses two threads and the fast tier; it gets them back once that program is gone.  Asked before a decode, at most
+    // once a second; the dispatcher's worker, the thread that decodes, is the only caller.
+    bool low_impact = false; ULONGLONG low_checked = 0;
+    void check_low_impact() {
+        if (!installed || !decoder) return;
+        const ULONGLONG now = GetTickCount64(); if (low_checked && now - low_checked < 1000) return; low_checked = now;
+        QUERY_USER_NOTIFICATION_STATE st{};
+        const bool full = SUCCEEDED(SHQueryUserNotificationState(&st)) && (st == QUNS_RUNNING_D3D_FULL_SCREEN || st == QUNS_BUSY);
+        if (full == low_impact) return;
+        low_impact = full; aq_set_low_impact(decoder->handle, full ? 1 : 0);
+        log(full ? "[engine] a full-screen program is in front: two threads and the fast tier" : "[engine] no full-screen program in front: threads and tier as before");
+    }
 
     ojson respond(const contract::Request& req) {
         using namespace contract;
@@ -609,6 +627,10 @@ static std::optional<ojson> handle_line(Engine& engine, const std::string& line)
 // next step and its answer is dropped), and a request with a newer one from the same client already waiting is skipped:
 // the person stopped typing on the newest keys, and that answer should not wait behind answers nobody will look at.
 // Commits and other lines are never skipped.  The between-keystroke housekeeping runs after each answer is written.
+// A machine slower than the typing (windows/docs/compute-device-spec.md §5.5): once a client's decode has been stopped by
+// its next key, its next request waits until the keys have paused for kTypingPause (counted from its arrival) before it
+// starts; a newer key in that time takes its place, so the key in between, which would be stopped anyway, is never
+// decoded.  It ends with the first decode that runs to its end; a machine that keeps up never waits.
 class Dispatcher {
 public:
     using Reply = std::function<void(const std::string&)>;
@@ -622,16 +644,20 @@ public:
             request = schema == contract::request_schema; client = j.value("client_id", std::string()); } catch (...) {}
         std::lock_guard<std::mutex> g(m_);
         if (request && running_request_ && running_client_ == client && engine_.decoder) aq_abort(engine_.decoder->handle);
-        q_.push_back({std::move(line), std::move(reply), std::move(client), request}); cv_.notify_one();
+        q_.push_back({std::move(line), std::move(reply), std::move(client), request, std::chrono::steady_clock::now()}); cv_.notify_one();
     }
     void run() {                                   // the worker; returns once stopped and drained
         for (;;) {
             Job job;
             {   std::unique_lock<std::mutex> l(m_); cv_.wait(l, [&] { return !q_.empty() || stop_; }); if (q_.empty()) return;
                 job = std::move(q_.front()); q_.pop_front();
-                if (job.request && std::any_of(q_.begin(), q_.end(), [&](const Job& o) { return o.request && o.client == job.client; })) continue;
+                auto newer = [&] { return std::any_of(q_.begin(), q_.end(), [&](const Job& o) { return o.request && o.client == job.client; }); };
+                if (job.request && newer()) continue;
+                if (job.request && behind_.count(job.client) && cv_.wait_until(l, job.at + kTypingPause, [&] { return stop_ || newer(); }) && newer()) continue;
                 running_request_ = job.request; running_client_ = job.client; }
+            if (job.request) engine_.check_low_impact();
             g_decode_aborted = false; std::optional<ojson> reply = handle_line(engine_, job.line); const bool aborted = g_decode_aborted;
+            if (job.request) { if (aborted) behind_.insert(job.client); else behind_.erase(job.client); }
             { std::lock_guard<std::mutex> g(m_); running_request_ = false; running_client_.clear(); }
             if (reply && !aborted) { try { job.reply(reply->dump() + "\n"); } catch (...) {} }
             if (!aborted && g_maintain) aq_maintain(g_maintain);
@@ -639,9 +665,11 @@ public:
     }
     void stop() { std::lock_guard<std::mutex> g(m_); stop_ = true; cv_.notify_all(); }
 private:
-    struct Job { std::string line; Reply reply; std::string client; bool request = false; };
+    struct Job { std::string line; Reply reply; std::string client; bool request = false; std::chrono::steady_clock::time_point at; };
+    static constexpr std::chrono::milliseconds kTypingPause{40};
     Engine& engine_; std::mutex m_; std::condition_variable cv_; std::deque<Job> q_;
     bool stop_ = false, running_request_ = false; std::string running_client_;
+    std::set<std::string> behind_;                 // clients whose last decode was stopped by a newer key (the worker's own)
 };
 
 // ---- serve-pipe: one engine for every input method instance of this user.  Each app that loads the text service
@@ -747,7 +775,8 @@ static int run(int argc, char** argv) {
         std::printf("{\"chars\":%zu,\"missing\":%zu,\"ok\":%s}\n", idx.count, gaps.size(), gaps.empty() ? "true" : "false"); return gaps.empty() ? 0 : 1; }
     // The pipe engine is the installed one: the person's settings (AquaTypeSettings.exe) choose the pronunciation pairs and
     // the dictionary weight, unless the environment already does (evaluation runs).
-    if (a.get("--command") && std::string(a.get("--command")) == "serve-pipe") {
+    const bool command_is_pipe = a.get("--command") && std::string(a.get("--command")) == "serve-pipe";
+    if (command_is_pipe) {
         // One engine per pipe, decided before the model is loaded: the engine started at logon and one an app starts
         // for its first key (or two apps') can overlap, and each used to load the model (seconds, ~200 MB, on a cold
         // disk after a reboot) only to find the pipe taken.  The claim is held for the life of the process.
@@ -762,12 +791,15 @@ static int run(int argc, char** argv) {
         if (!std::getenv("AQ_LEXICON_WEIGHT")) _putenv_s("AQ_LEXICON_WEIGHT", s.lexicon_priority ? "4" : "0");
     }
     Engine engine = make_engine(a);
+    engine.installed = command_is_pipe;
     if (a.flags.count("--selftest")) { contract::Request r; r.client_id = "selftest"; r.generation = 1; r.raw_keys = a.get("--raw") ? a.get("--raw") : "ji3"; r.raw_identity = contract::identity(r.raw_keys);
         r.context_identity = contract::context_identity(""); r.max_candidates = 9; emit(engine.respond(r)); return 0; }
     const std::string command = a.get("--command") ? a.get("--command") : "serve-ui-jsonl";
     if (command != "serve-ui-jsonl" && command != "serve-pipe") throw contract::invalid("unknown --command");
-    // The engine answers a user who is waiting: above-normal priority, the counterpart of the Mac engine's user-interactive QoS.
-    SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+    // Below normal (windows/docs/compute-device-spec.md §5.2): a game or whatever else the person is doing gets the CPU
+    // first, and a busy machine shows the candidates a little later.  The Mac's engine runs at user-interactive QoS, but
+    // there the heavy work is on the GPU; here the character model, at least, is on the CPU.
+    SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (command == "serve-pipe") return serve_pipe(engine, a.get("--pipe") ? widen(a.get("--pipe")) : default_pipe_name());
     // serve-ui-jsonl: lines on stdin, answers on stdout, through the same dispatcher as the pipe
     Dispatcher dispatcher(engine); std::thread worker([&] { dispatcher.run(); });

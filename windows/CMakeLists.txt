@@ -18,7 +18,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../decoder/native/cpu decoder)
 
 add_executable(AquaTypeEngine engine/engine.cpp engine/aqds.cpp engine/memory.cpp engine/util.cpp tip/settings.cpp)
 target_include_directories(AquaTypeEngine PRIVATE tip)
-target_link_libraries(AquaTypeEngine PRIVATE aquadecoder nlohmann_json::nlohmann_json bcrypt advapi32)
+target_link_libraries(AquaTypeEngine PRIVATE aquadecoder nlohmann_json::nlohmann_json bcrypt advapi32 shell32)
 target_compile_definitions(AquaTypeEngine PRIVATE _CRT_SECURE_NO_WARNINGS)
 if(MSVC)
   target_compile_options(AquaTypeEngine PRIVATE /O2 /utf-8 /EHsc /W3)

@@ -291,6 +291,15 @@ int main(int argc, char** argv) {
     aq_decoder* d = aq_open(argv[1], nullptr);
     if (!d) { std::fprintf(stderr, "aq_open: %s\n", aq_last_error()); return 1; }
     std::printf("decoder %s, loaded in %.0f ms\n", aq_version(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    // AQ_LOW_IMPACT=1: the engine's low-impact mode (a full-screen program in front): two threads and the fast tier.  The
+    // syllable pass's session with two threads opens in the background; the check waits for it (AQ_LOW_IMPACT_WAIT_MS,
+    // default 3000) so the timings are of the mode itself.
+    if (const char* e = std::getenv("AQ_LOW_IMPACT"); e && std::atoi(e) > 0) {
+        aq_set_low_impact(d, 1);
+        const int w = std::getenv("AQ_LOW_IMPACT_WAIT_MS") ? std::atoi(std::getenv("AQ_LOW_IMPACT_WAIT_MS")) : 3000;
+        std::this_thread::sleep_for(std::chrono::milliseconds(w));
+        std::printf("low-impact mode: tier %s\n", aq_tier(d) ? "fast (own)" : "accurate (own); fast while low-impact");
+    }
     if (std::strcmp(argv[2], "--tier") == 0) {             // aq_set_tier reaches the decode (auto mode: AQ_TIER unset)
         const int t0 = aq_tier(d); aq_set_tier(d, 1); char* js = aq_decode(d, "ji3", nullptr);
         const bool fast = js && std::strstr(js, "\"tier\":\"fast\""); aq_free(js);

@@ -1,0 +1,242 @@
+# AquaType Windows：運算方式（CPU／顯示卡）規格
+
+狀態：設計已談定（2026-12-20）。§5（所有模式都套用的「客氣」規則）已實作，其餘還沒。量測放在安裝時做、WebGPU 元件跟著 AquaType 一起提供，這兩點是同一天依使用者
+意見改的。WebGPU 元件 release 時要怎麼提供，還要看授權決定（§6）。
+
+## 1. 為什麼要改
+
+- 使用者的 i5-3570（Ivy Bridge，4 核、沒有超執行緒，有 AVX、沒有 AVX2／FMA）只用 CPU 時慢到沒辦法正常打字：
+  延遲肉眼可見，感覺約 1 秒，不論長短。用 Gemini 打包的版本（`..\gemini\AquaType-win`，附 WebGPU 元件）切到純 GPU 模式
+  （`AQ_SYL_GPU=always`，把注音模型交給 RX 6500 XT）後，就沒有可見延遲了。混合模式沒有測過。
+- 在這台 Xeon 上模擬（`AQ_ISA=sse AQ_THREADS=2`）的結果是：每鍵中位數 220 ms（乾淨 20 句）、303 ms（長句）。其中注音模型
+  佔一半以上，只打 1 個鍵也要 55 ms。實機還會更慢，因為 ONNX Runtime 只能用 AVX、L3 只有 6 MB、記憶體是 DDR3。
+- 原因：
+  - 沒有 AVX2 的 CPU 會用 `aquadecoder_sse.dll`。
+  - `num_threads()` 用「邏輯處理器 ÷ 2」，等於假設有超執行緒，所以 4 核只用 2 核。
+  - 引擎用 `ABOVE_NORMAL_PRIORITY_CLASS`，打字時會搶走遊戲的 CPU。
+- 對照 Mac 版：Mac 的注音模型和語言模型都在 GPU 上跑（MLX）。CPU 只做幾毫秒的小事，所以才可以用 user-interactive QoS。
+  Windows 照抄了「優先權高」，重的運算卻留在 CPU 上，結果跟目標相反。
+
+## 2. 目標（依重要性）
+
+1. 打字不影響正在玩的遊戲或正在做的其他工作。
+2. 候選字延遲低。
+3. 省電。
+
+## 3. 設定「運算方式」
+
+設定 App 新增一個區段「效能」，裡面放下拉選單「運算方式」，值存在 `HKCU\Software\AquaType\ComputeDevice`（DWORD）。
+引擎啟動時讀這個值，所以改了之後設定 App 要重新啟動引擎（跟其他「引擎啟動時讀」的設定一樣）。
+
+| 值 | 選項 | 做法 |
+|---|---|---|
+| 0（預設） | 自動（建議） | 照量測結果決定（§4） |
+| 1 | CPU | 只用 CPU |
+| 2 | 顯示卡（GPU） | 注音模型每鍵都交給顯示卡（`always`）；語言模型仍在 CPU |
+
+- 選單下方放一段說明，內容隨選項改變（§3.1）。
+- 「自動」另外顯示它選了什麼、根據什麼，例如「目前：CPU（安裝時量到每鍵約 45 毫秒）」或「目前：CPU（還沒量測）」。
+- 旁邊放一個「重新量測」按鈕（§4.2）。
+- 選了顯示卡卻不能用時，顯示「找不到可用的顯示卡，目前用 CPU」。
+- 取代 Gemini 版的「切換運算模式.bat」：它改的是使用者環境變數 `AQ_SYL_GPU`／`AQ_SYL_GPU_EP`。新版安裝時清掉這兩個變數
+  （Gemini 版的 uninstall.ps1 已經這樣做），以免環境變數蓋過設定，讓人搞不清楚現在是哪個。這兩個環境變數保留給量測用。
+
+### 3.1 設定 App 裡的說明文字
+
+- **自動（建議）**：照安裝時量到的這台電腦速度決定。CPU 夠快就用 CPU，候選字最快；不夠快而且有顯示卡，就改用顯示卡。
+  筆電用電池時不會叫醒獨立顯示卡。換了電腦零件，可以按「重新量測」。不確定的話選這個。
+- **CPU**：
+  - 優點：近幾年的電腦上候選字最快；不佔用顯示卡。
+  - 缺點：舊電腦（大約 2015 年以前，或沒有 AVX2 的 CPU）會明顯延遲；打字時會短暫用到幾個 CPU 核心。
+  - 適合：近幾年的桌機或筆電；或是顯示卡要全力給遊戲、繪圖、影片處理的時候。
+- **顯示卡（GPU）**：
+  - 優點：幾乎不佔 CPU，舊電腦也打得順；同樣的運算比較省電。
+  - 缺點：在新電腦上比 CPU 慢一點（每鍵約多 20～30 毫秒）；筆電每次打字都會叫醒獨立顯示卡，比較耗電；
+    玩重度遊戲時要跟遊戲共用顯示卡。
+  - 適合：CPU 較舊、但有獨立顯示卡的桌機（例如 i5-3570 加 RX 6500 XT）。
+- 每個選項下面都加一行：不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。
+
+## 4. 「自動」怎麼決定
+
+### 4.1 只量一次，在安裝時
+
+- 不在每次開機或引擎啟動時量：一來電腦開機時常常正忙，量不準；二來每次結果不同，運算方式會跳來跳去。
+- 之後做的**安裝精靈**裡有一步「量測這台電腦」：
+  - 先提醒使用者：量測約需半分鐘，請先關掉遊戲、影片和其他正在跑的程式，量的時候不要操作電腦，不然結果會不準。
+  - 用 §5 的客氣設定量 CPU 的每鍵時間（固定的幾句測試輸入，取中位數）。
+  - 顯示卡能用的話也量一次。
+  - 結果存在 `HKCU\Software\AquaType\ComputeMeasure`：CPU 每鍵毫秒數、顯示卡每鍵毫秒數（或「不能用」）、量的日期，
+    以及當時的 CPU 和顯示卡名稱。
+- 量測結束後顯示結論，例如「這台電腦建議用：顯示卡（CPU 每鍵 420 毫秒，顯示卡 60 毫秒）」。
+
+### 4.2 重新量測
+
+- 設定 App 的「重新量測」按鈕做同一件事，量之前一樣先提醒使用者。
+- 引擎啟動時如果發現 CPU 或顯示卡的名稱跟量測時不同（換了零件），只在設定 App 提示「硬體變了，建議重新量測」，
+  不自己量。
+
+### 4.3 判斷規則
+
+1. CPU 每鍵 **60 ms 以內**：用 CPU。新桌機和插電的新筆電屬於這種，估計每鍵 40～100 ms。
+2. CPU 超過 60 ms，而且顯示卡比 CPU 快：用顯示卡的 `always`。i5-3570 這種舊平台屬於這種。
+3. 兩個都不行（舊電腦又沒有獨立顯示卡）：用 CPU，加上快速檔（beam 48／128）和 §5.5。
+4. 筆電用電池時不選獨立顯示卡（不叫醒它）。插電或拔電時重新套用規則，只在句子之間切換。這不是重新量測，只是換用已經量好
+   的結果。
+5. **還沒量過**（安裝精靈做好之前，或量測被跳過）：沒有 AVX2 的 CPU，而且顯示卡能用，就用顯示卡；其他情況用 CPU。
+   這是唯一不靠量測的判斷，因為沒有 AVX2 的 CPU 一定很慢。
+6. 60 ms 是暫定值，之後有新平台的實測再調整。
+
+「顯示卡能用」的意思是三件事都成立：WebGPU 元件在、ONNX Runtime 找得到 WebGPU 裝置、試跑一次成功。
+
+混合模式（`AQ_SYL_GPU=1`）不放進自動，也不放進選單，因為還沒在慢 CPU 的機器上測過。保留成環境變數，供量測用。
+
+## 5. 所有模式都套用的「客氣」規則
+
+1. **沒打字時零負擔**：解碼的執行緒算完就睡（`OMP_WAIT_POLICY=PASSIVE`，ORT 不 spin）。原本就是這樣。
+2. **優先權低於標準**：引擎從 `ABOVE_NORMAL_PRIORITY_CLASS` 改成 `BELOW_NORMAL_PRIORITY_CLASS`，讓遊戲和其他工作先拿 CPU。
+   - 代價是電腦很忙時候選字會慢一點。這是刻意跟 Mac 不同：Mac 在 CPU 上只做輕的工作，Windows 在 CPU 上還有語言模型。
+     等哪天語言模型也上 GPU，再重新考慮。
+   - 在載入模型之前就設，載入時也不搶 CPU。量測指令也一樣。
+   - 實測（這台 Xeon，16 核 32 執行緒；`aq_check` 打前 10 句，背景開 N 個標準優先權的忙碌迴圈）：
+
+     | 背景負載 | 低於標準 p50／p95 | 高於標準 p50／p95 |
+     |---|---|---|
+     | 沒有 | 93／122 ms | 92／119 ms |
+     | 16 個迴圈 | 130／193 ms | 94／122 ms |
+     | 24 個迴圈 | 265／397 ms | 95／123 ms |
+
+     CPU 閒著時沒有差別；CPU 被佔滿時，引擎讓出來，候選字變慢。這就是取捨：打字的人在玩遊戲時，遊戲先拿到 CPU。
+3. **執行緒數**：用「P 核數 − 1，最少 2，最多 8」（`cpu::default_threads()`）。
+   - 實體核心用 `GetLogicalProcessorInformationEx(RelationProcessorCore)` 算，不算超執行緒的虛擬核心。
+   - 大小核 CPU 只算 P 核（EfficiencyClass 最高的那一類）。
+   - 例：i5-3570 用 3 個，這台 Xeon 維持 8 個，i7-12700（8P＋4E）用 7 個。
+   - `AQ_THREADS` 照樣可以覆寫。
+   - OpenMP 的區段和 ONNX Runtime 的注音模型都用這個數。
+   - 模擬 i5-3570（這台 Xeon 加 `AQ_ISA=sse`）：乾淨 20 句每鍵 p50／p95 從 2 個執行緒的 219／283 ms 降到 3 個的
+     162／207 ms，第一名和前三名不變（17、20）。
+4. **全螢幕遊戲時讓一步**：前景是全螢幕程式時（`SHQueryUserNotificationState` 回 `QUNS_RUNNING_D3D_FULL_SCREEN`
+   或 `QUNS_BUSY`），改用 2 個執行緒加快速檔，離開後恢復。
+   - 引擎每次解碼前問一次，最多每秒一次（`Engine::check_low_impact()`），有變化才呼叫 `aq_set_low_impact()`。只有安裝好的
+     引擎這樣做。
+   - 執行緒：OpenMP 馬上改。ONNX Runtime 的執行緒數在開工作階段時就固定了，所以在背景另開一個 2 個執行緒的工作階段，開好就
+     換上，舊的等最後一次執行結束才關（這台約 0.4 秒，開的時候多佔約 100 MB）。
+   - 快速檔：從下一句開始（檔位只在句子之間換；還沒開始打句子就馬上換）。期間 `aq_tier()` 仍回報這台電腦平常需要的檔位，
+     引擎存起來的檔位不會被全螢幕期間影響。固定的檔位（`AQ_TIER`、`AQ_BEAM_U`、`AQ_FINAL_U`）不變。
+   - 實測（這台 Xeon，`AQ_LOW_IMPACT=1 aq_check`）：乾淨 20 句每鍵 p50／p95 193／240 ms（平常 92／118），第一名和前三名
+     不變（17、20）。
+5. **慢機器跳過注定被中止的解碼**：上一次解碼被下一鍵中止時（代表打字比解碼快），下一次等按鍵停約 40 ms，或上一次算完，
+   才開始算最新的按鍵，中間的就不算。解碼跟得上的機器不受影響。
+   - 做在引擎的 `Dispatcher`：某個程式的解碼被它的下一鍵中止後，它的下一個要求要等到「到達後 40 ms 內沒有更新的按鍵」才開始；
+     這段時間來了更新的按鍵，就換算那個，這一個不算。被中止的解碼在下一個開始前一定已經停了（只有一個工作執行緒），所以
+     「或上一次算完」自然成立。有一次解碼算完，就回到不等的狀態。
+
+## 6. WebGPU 元件
+
+- 開發和自己測試時，做法照 Gemini 版（`..\gemini\AquaType-win`），使用者已經在 i5-3570 上用過：
+  - `webgpu\onnxruntime_providers_webgpu.dll`（13.5 MB）和 `webgpu\dxcompiler.dll`（17.6 MB）放在安裝資料夾裡，
+    安裝包多約 31 MB。
+  - 授權檔放在 `licenses\webgpu\`（`LICENSE.txt`、`ThirdPartyNotices.txt`）。
+  - install.ps1／uninstall.ps1 的檔案清單加上這兩個 DLL。
+- 解碼器找元件的順序：`AQ_SYL_GPU_EP` → 解碼器自己資料夾裡的 `webgpu\` → Windows ML 下載的套件（package family
+  `Microsoft.WinML.ONNX.WebGPU.EP.2`）。這樣不必再靠環境變數指路徑。
+- `stage.ps1` 把 `webgpu\` 和授權檔一起複製；來源路徑當參數給，DLL 不放進 repo（跟 `syl.onnx`、權重一樣）。
+- **授權要先確認**（`licenses\webgpu\LICENSE.txt` 是 Microsoft 的「Windows App SDK／Windows ML WebGPU Execution
+  Provider」授權，不是開源授權）。它允許再散布，但有條件：
+  1. 只有「Windows App SDK NuGet 套件會放進應用程式的檔案」才算可以散布的程式碼。**查過不符合**：Gemini 附的兩個 DLL 跟
+     這台電腦上 Windows ML 下載的系統套件 `Microsoft.WinML.ONNX.WebGPU.EP.2` 0.6.0.0（`C:\Program Files\WindowsApps\...\
+     ExecutionProvider\`）裡的檔案逐位元相同（SHA256 一致），是從那裡複製出來的，不是 NuGet 套件放進應用程式的檔案。這個
+     套件的設計是每台電腦由 Windows ML 自己向 Microsoft 下載，直接附在安裝包裡散布，很可能不在授權允許的範圍內。
+     （DLL 版本 1.32.0，比引擎用的 ORT 1.29 新；plugin EP 可以這樣搭，已經在使用者那台用過。）
+  2. 要讓使用者同意保護 Microsoft 程度不低於原授權的條款。安裝精靈可以在安裝時顯示並請使用者同意。
+  3. 散布的人要為散布和使用負責、保障 Microsoft（indemnify）。發 release 的人要知道自己承擔這一條。
+  4. 不能讓它受「要求公開原始碼」的授權約束。AquaType 的引擎和解碼器是 Apache-2.0，不是 copyleft，所以這一條沒有衝突。
+- 因為第 1 條，發 release 前要在這幾條路裡選一條（待決定）：
+  1. **ONNX Runtime 官方 MIT 授權的版本**：Microsoft 在 PyPI 發布了 `onnxruntime-ep-webgpu`（WebGPU Plugin
+     Execution Provider for ONNX Runtime，MIT 授權，DLL 有 Microsoft 的數位簽章）。最新是 0.6.0（2026-11-16）。
+     2026-12-20 下載了 Windows x64 的 wheel（18.1 MB，SHA256 跟 PyPI 公布的一致）並拆開檢查：
+     - 內容：`onnxruntime_providers_webgpu.dll`（1.32.0.20261116.2，commit 2b68ec0）、`dxcompiler.dll`（1.8.2502.8），
+       還有 `D3D12\D3D12Core.dll` 和 `D3D12\d3d12SDKLayers.dll`（D3D12 Agility SDK 1.721 **預覽版**）。
+     - **跟 Gemini 附的不是同一份**：Gemini（Windows ML）的是同一天、不同 commit 的版本（.1.0fd30b2），沒有 Agility，
+       `dxcompiler.dll` 是 1.9.0。
+     - **問題**：README 說這種 Agility 版要開啟 **Windows 開發人員模式** 才能啟用，因為 SDK 是預覽版。不能要一般使用者
+       為了輸入法打開開發人員模式，所以照原樣不能用。
+     - README 也說，自己編的版本可以不帶 Agility。拿掉 `D3D12\` 資料夾後，它會不會改用系統內建的 D3D12 照常運作，
+       還不知道，要在**沒開**開發人員模式的電腦上試（這台電腦有開，試不出來）。
+     - 需要 ONNX Runtime 1.24.4 以上（引擎用 1.29，符合）和 Windows 10 1909 以上。
+     - 查了 ONNX Runtime 的 PR（2026-12-20）：
+       - Agility 是 2026 年 8～10 月才加進來的（#32253、#32795），目的是用預覽版的 shader model，讓 Intel 顯示卡的
+         矩陣單元（XMX）加速。`syl.onnx` 不需要這個：Gemini 那份沒有 Agility，在 RX 6500 XT 上已經夠快。
+       - #32253 的審查留言說，更新後的 Dawn 在**開發人員模式關閉時會優雅退回**（應該是改用系統的 D3D12）。這是審查者
+         的說法，沒有核對過程式碼，要實測確認。
+       - #32795 把 Agility 同時打包進 Python wheel 和 NuGet 套件 `Microsoft.ML.OnnxRuntime.EP.WebGpu`，所以官方發布的
+         版本都帶 Agility。
+     - **實測**（2026-12-20，這台 Xeon＋RTX 3080，`aq_check` 加上 `AQ_SYL_GPU=always`，先用 5 句；開發人員模式暫時關掉、
+       測完再開回來）：
+
+       | WebGPU 元件 | 開發人員模式**關**（一般使用者） | 開發人員模式**開** |
+       |---|---|---|
+       | Gemini（Windows ML 那份） | GPU 正常 | GPU 正常 |
+       | 官方版原樣（含 `D3D12\`、dxcompiler 1.8） | **GPU 正常** | 編譯 shader 失敗（DXC E_FAIL），解碼器退回 CPU |
+       | 官方版，拿掉 `D3D12\` | **GPU 正常** | **整個程式當掉**（0xC0000409，abort） |
+       | 官方版＋dxcompiler 1.9，含 `D3D12\` | GPU 正常 | GPU 正常 |
+       | 官方版＋dxcompiler 1.9，拿掉 `D3D12\` | GPU 正常 | 整個程式當掉 |
+
+       - 每一種在 GPU 正常時速度都一樣（5 句每鍵中位數 136～137 ms），選字結果也一樣。
+       - 開發人員模式關閉時，官方版確實會優雅退回，改用系統的 D3D12。一般使用者原樣就能用。
+       - 開發人員模式打開時，官方版會啟用預覽版 Agility，這時它附的 dxcompiler 1.8 不夠新，換成 1.9 就好了。拿掉
+         `D3D12\` 則會讓整個程式當掉；在引擎裡就是引擎當掉。所以**一定要連 `D3D12\` 一起附上**。
+       - Gemini 的 dxcompiler 1.9 是 Windows ML 套件裡的，也不能散布。要讓開了開發人員模式的人也能用 GPU，就要改附
+         DirectXShaderCompiler 在 GitHub 上的正式版。
+       - **GitHub 正式版 DXC 實測**（2026-12-20，開發人員模式**開**）：
+         - 版本是 v1.10.2611（2026-12-02，`dxc_2026_11_26.zip`，SHA256 跟 GitHub 公布的一致），`dxcompiler.dll`
+           1.10.2611.19，有 Microsoft 簽章。
+         - 只把官方版的 dxcompiler 換成它（含 `D3D12\`、**不附 `dxil.dll`**）：GPU 正常，5 句每鍵中位數 139 ms，
+           沒有錯誤。再加上 `dxil.dll` 也正常（134 ms），所以 `dxil.dll` 不需要。
+         - 授權：`dxcompiler.dll` 是開源的（LLVM Release License／NCSA 和 MIT），可以附。`dxil.dll` 是 Microsoft
+           授權（LICENSE-MS，有使用者條款和 indemnify 的條件），不附它正好避開這個問題。
+         - 開發人員模式**關**時也測過這個組合（2026-12-20）：GPU 正常、沒有錯誤。乾淨 20 句的結果是第一名 17、前三名 20，
+           跟 CPU 和 Gemini 那份相同；每鍵中位數 130 ms、p95 177 ms（RTX 3080，每鍵都走 GPU）。
+         - 這台電腦測完後，依使用者決定**讓開發人員模式維持關閉**。以後要重測「開發人員模式開啟」的情況，要先打開它。
+     - ONNX Runtime 文件建議 Windows ML 以外的應用程式這樣做：在原本的 ONNX Runtime 之外加入
+       `Microsoft.ML.OnnxRuntime.EP.WebGpu`，執行時註冊這個 plugin。Windows ML 文件也有「bring your own EP」，就是自己
+       附元件，給離線、受管理的電腦或要固定版本的情況用。所以附官方的 plugin 是正規做法。
+  2. **安裝時請 Windows ML 下載**：安裝精靈呼叫 Windows ML 的 ExecutionProviderCatalog，讓它從 Microsoft 下載
+     WebGPU 元件到系統。**Windows ML 動態下載的元件只支援 Windows 11 24H2（build 26100）以上**，所以使用者那台
+     Win11 23H2 和 Windows 10 都不能用。這也是使用者當初直接附上 WebGPU 元件的原因。
+  3. **自己從 ONNX Runtime 原始碼（MIT）編 WebGPU 版，不帶 Agility**：授權單純，但編譯很花工夫（要一起編 Dawn），
+     之後每次升級都要重編。實測後第 1 條可行，**不需要這條**。
+  4. **照 Gemini 的做法直接附上**：已經驗證能用，但檔案是 Windows ML 套件裡的，授權不允許這樣散布（第 1 條）。
+- **效果**：四條路用的都是 ONNX Runtime 同一個 WebGPU 執行元件（Dawn，在 Windows 上走 D3D12），速度應該一樣，
+  差別只在版本。Windows ML 本身多的是「自動挑各廠牌專用元件」，但對 `syl.onnx` 沒有幫助。在 RTX 3080 上量過
+  （§1 參照 winbench/RESULTS.md）：
+  - TensorRT RTX 因為模型是 fp32，整張圖退回 CPU。
+  - DirectML 比 CPU 還慢。
+  - 只有 WebGPU 比 CPU 快。
+  - 所以不經過 Windows ML、直接用 WebGPU 元件，不會比較差。
+- **建議（2026-12-20 實測後）：用第 1 條**。附官方 MIT 版的 `onnxruntime_providers_webgpu.dll` 和整個 `D3D12\`，
+  `dxcompiler.dll` 改用 DirectXShaderCompiler 在 GitHub 上的正式版（目前 v1.10.2611，不附 `dxil.dll`）。授權檔放
+  `licenses\webgpu\`（WebGPU 元件的 MIT LICENSE 和 ThirdPartyNotices，DXC 的 LICENSE-LLVM 和 LICENCE-MIT）。不自己編。
+- 在 release 換掉之前，開發和自己測試照 Gemini 的做法附上。
+
+## 7. 這次不做（之後再說）
+
+- 安裝精靈本身（§4.1 的量測和 §6 的授權同意都要靠它）。在那之前，自動用 §4.3 第 5 條，設定 App 可以手動量測。
+- 沒有 AVX2 的 CPU 多做一個 AVX 版的解碼器（Sandy Bridge／Ivy Bridge 有 AVX 和 F16C）。
+- 把 ONNX 注音模型轉成 int8，給沒有顯示卡的機器。以前手寫的 int8 在長句上有偏差，要先驗證準確度。
+- 把語言模型也放上 GPU，那是 Mac 的做法，工作量大。
+- 縮小只打 1、2 個鍵時注音模型的固定成本（55 ms）。
+
+## 8. 還沒解決的問題
+
+- WebGPU 元件的授權條件（§6）。
+- **顯示卡和遊戲**：顯示卡這邊沒辦法設優先權，每鍵會在 GPU 上插進幾毫秒的工作，遊戲裡會不會頓要實測。
+
+## 9. 驗證
+
+- 這台 Xeon（AVX2、16 核、RTX 3080）：
+  - 量測後自動應該選 CPU，速度跟現在一樣（乾淨 20 句每鍵約 93 ms、p95 約 120 ms），第一名和前三名不變。
+  - 優先權改低後，在背景有負載時量一次延遲。
+  - 手動選顯示卡要能用，而且是用安裝資料夾裡附的 WebGPU 元件。
+- i5-3570＋RX 6500 XT：只能由使用者在那台實測。量測後自動應該選顯示卡，打字不能有可見延遲，玩遊戲時打字不能讓遊戲頓。
+  那台目前設了 Gemini 版的使用者環境變數，新版安裝時要確認已經清掉。
+- 新平台（Intel 12～14 代、Ryzen 7000／9000）：手邊沒有電腦，目前沒辦法測，§4.3 的門檻之後再調。

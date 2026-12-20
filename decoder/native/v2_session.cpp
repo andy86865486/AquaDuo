@@ -127,13 +127,28 @@ void V2Session::reset() {
     std::unordered_map<uint64_t, Hidden>().swap(lm_hidden_);
     std::vector<uint16_t>().swap(hid_arena_); std::vector<uint16_t>().swap(hid_arena_alt_);
     clear_cache(); host_release_free_pages();
-    if (tier_auto_ && key_ms_.size() >= 16) {                 // between sentences: the only time the widths may change
+    apply_low();
+    if (tier_auto_ && !low_ && key_ms_.size() >= 16) {        // between sentences: the only time the widths may change
         std::vector<float> s = key_ms_; std::nth_element(s.begin(), s.begin() + s.size() / 2, s.end()); const double med = s[s.size() / 2];
         if (!tier_fast_ && med > tier_slow_ms_) { set_tier(true); key_ms_.clear(); }
         else if (tier_fast_ && med < tier_fast_ms_) { set_tier(false); key_ms_.clear(); }
     }
 }
 void V2Session::set_tier(bool fast) { tier_fast_ = fast; b_.U = fast ? 48 : 64; final_u_ = fast ? 128 : 192; }
+void V2Session::set_low_impact(bool on) {
+#ifdef AQ_CPU
+    model_->set_threads(on ? 2 : 0);
+#endif
+    low_want_ = on;
+    if (prev_.keys.empty() && !kv_valid_) apply_low();       // no sentence under way
+}
+void V2Session::apply_low() {
+    if (low_want_ == low_) return;
+    low_ = low_want_;
+    if (low_) { own_fast_ = tier_fast_; if (tier_auto_) set_tier(true); }
+    else if (tier_auto_) set_tier(own_fast_);
+    key_ms_.clear();
+}
 void V2Session::note_key_ms(double ms) { key_ms_.push_back((float)ms); if (key_ms_.size() > 32) key_ms_.erase(key_ms_.begin()); }
 std::vector<int32_t> V2Session::exact_readings(const std::string& keys) const {
     const std::vector<int32_t> k = encode_keys(keys);

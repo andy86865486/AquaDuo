@@ -27,19 +27,58 @@
 namespace aq {
 // run: one RunOptions for every run, so interrupt() can raise its terminate flag from another thread; m orders that
 // against syl_hidden clearing the flag and checking *stop before it starts a run, so an abort is never lost between them.
+// session: the graph on the CPU, with `threads` intra-op threads.  ONNX Runtime fixes that count when a session opens, so
+// set_threads opens another session with the new count in the background (reopen) and puts it in place once it is
+// ready; a pass holds its own reference, so the old session ends when the last pass on it does.
 // gpu (AQ_SYL_GPU): the same graph on the GPU (WebGPU).  The GPU drops its clocks when it sits idle (P8 on an RTX 3080
 // after ~1 s: 80-180 ms a pass instead of ~22), so in hybrid mode a key goes to the GPU only when the GPU finished a
 // pass less than gpu_idle ago; otherwise it goes to the CPU session, and the same input runs on the GPU in the background
 // (wake) to bring the clocks up.  Keys that come while that is still running go to the CPU too.  Both sessions give the
 // same output (min cos 1.0000 against the exact pass), so where a key runs never changes a candidate.
 struct V2Model::OrtSyl {
-    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype"}; std::unique_ptr<Ort::Session> session; Ort::RunOptions run; std::mutex m;
-    std::unique_ptr<Ort::Session> gpu; int gpu_mode = 0;          // 1 hybrid, 2 every key on the GPU
+    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype"}; std::string path; Ort::RunOptions run; std::mutex m;
+    std::shared_ptr<Ort::Session> session; int threads = 0;                         // under m
+    int want_threads = 0; bool reopening = false; std::thread reopen;               // under m
+    std::shared_ptr<Ort::Session> gpu; int gpu_mode = 0;          // under m; 1 hybrid, 2 every key on the GPU
     std::chrono::milliseconds gpu_idle{500};
     Ort::RunOptions wake_run; std::thread wake; bool waking = false; std::chrono::steady_clock::time_point gpu_last{};   // under m
     bool gpu_failed = false;                                      // under m: a GPU run threw (a lost device); CPU from then on
     long n_cpu = 0, n_gpu = 0; double ms_cpu = 0, ms_gpu = 0;    // passes each session answered, and their time (AQ_PROF)
+    std::shared_ptr<Ort::Session> open_cpu(int n) {
+        Ort::SessionOptions so; so.SetIntraOpNumThreads(n); so.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+        // ORT's workers spin after a run by default, on the cores the character model's OpenMP threads need next
+        // (the same trap as OMP_WAIT_POLICY in aq_dispatch.cpp)
+        so.AddConfigEntry("session.intra_op.allow_spinning", "0");
+        return std::make_shared<Ort::Session>(env, std::filesystem::u8path(path).c_str(), so);   // wide on Windows
+    }
+    void set_threads(int n) {
+        std::lock_guard<std::mutex> lk(m);
+        want_threads = n;
+        if (reopening || n == threads) return;
+        if (reopen.joinable()) reopen.join();                     // done: it cleared reopening, under m, as its last step
+        reopening = true;
+        reopen = std::thread([this] {
+            for (;;) {
+                int n; { std::lock_guard<std::mutex> g(m); n = want_threads; }
+                std::shared_ptr<Ort::Session> s, old;
+                const auto t0 = std::chrono::steady_clock::now();
+                try { s = open_cpu(n); } catch (const std::exception& e) { std::fprintf(stderr, "[aq] the syllable pass on %d threads does not open (%s)\n", n, e.what()); }
+                const bool opened = s != nullptr;
+                std::unique_lock<std::mutex> g(m);
+                if (opened) { old = std::move(session); session = std::move(s); threads = n; }
+                const bool done = !opened || want_threads == threads;
+                if (done) reopening = false;
+                g.unlock();
+                if (opened) std::fprintf(stderr, "[aq] syllable pass on %d threads (opened in %.0f ms)\n", n,
+                                               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+                old.reset();                                      // outside m: a pass may still hold it, and closing takes a while
+                if (done) return;
+            }
+        });
+    }
     ~OrtSyl() {
+        std::thread r; { std::lock_guard<std::mutex> lk(m); r = std::move(reopen); }
+        if (r.joinable()) r.join();
         if (wake.joinable()) { wake_run.SetTerminate(); wake.join(); }
         if (std::getenv("AQ_PROF")) std::fprintf(stderr, "[aq] syllable passes: %ld on the CPU (%.1f ms each), %ld on the GPU (%.1f ms each)\n",
                                                         n_cpu, n_cpu ? ms_cpu / n_cpu : 0.0, n_gpu, n_gpu ? ms_gpu / n_gpu : 0.0);
@@ -170,13 +209,9 @@ V2Model::V2Model(const std::string& dir) {
         if (const OrtApi* api = ort_api()) {
             Ort::InitApi(api);
             try {
-                auto o = std::make_shared<OrtSyl>();
-                Ort::SessionOptions so; so.SetIntraOpNumThreads(num_threads()); so.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-                // ORT's workers spin after a run by default, on the cores the character model's OpenMP threads need next
-                // (the same trap as OMP_WAIT_POLICY in aq_dispatch.cpp)
-                so.AddConfigEntry("session.intra_op.allow_spinning", "0");
-                o->session = std::make_unique<Ort::Session>(o->env, std::filesystem::u8path(p).c_str(), so);   // wide on Windows
-                std::fprintf(stderr, "[aq] syllable pass on ONNX Runtime %s: %s\n", OrtGetApiBase()->GetVersionString(), p.c_str());
+                auto o = std::make_shared<OrtSyl>(); o->path = p;
+                o->threads = o->want_threads = num_threads(); o->session = o->open_cpu(o->threads);
+                std::fprintf(stderr, "[aq] syllable pass on ONNX Runtime %s, %d threads: %s\n", OrtGetApiBase()->GetVersionString(), o->threads, p.c_str());
                 if (const int mode = syl_gpu_mode()) {
                     const std::filesystem::path ep = webgpu_ep_path();
                     try {
@@ -189,7 +224,7 @@ V2Model::V2Model(const std::string& dir) {
                         Ort::SessionOptions g; g.SetIntraOpNumThreads(1); g.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
                         g.AddConfigEntry("session.intra_op.allow_spinning", "0");
                         g.AppendExecutionProvider_V2(o->env, pick, std::unordered_map<std::string, std::string>{});
-                        o->gpu = std::make_unique<Ort::Session>(o->env, std::filesystem::u8path(p).c_str(), g);
+                        o->gpu = std::make_shared<Ort::Session>(o->env, std::filesystem::u8path(p).c_str(), g);
                         o->gpu_mode = mode;
                         if (const char* e = std::getenv("AQ_SYL_GPU_IDLE_MS"); e && std::atoi(e) > 0) o->gpu_idle = std::chrono::milliseconds(std::atoi(e));
                         std::fprintf(stderr, "[aq] syllable pass on the GPU too (%s, %s): %s\n", pick[0].Device().Vendor(),
@@ -248,6 +283,12 @@ void V2Model::interrupt() const {
     if (ort_) { std::lock_guard<std::mutex> lk(ort_->m); ort_->run.SetTerminate(); }
 #endif
 }
+void V2Model::set_threads(int limit) const {
+    cpu::set_thread_limit(limit);
+#ifdef AQ_WITH_ORT
+    if (ort_) ort_->set_threads(cpu::num_threads());
+#endif
+}
 
 // ---------------------------------------------------------------- syllable model
 // bidirectional attention over L rows: q, k, v [L, d] -> out [L, d]
@@ -267,54 +308,57 @@ array V2Model::syl_hidden(const std::vector<int32_t>& key_ids) const {
     if (L > syl_pos_rows_) throw std::runtime_error("v2: key string longer than the syllable model's position table");
 #ifdef AQ_WITH_ORT
     if (ort_) {
+        OrtSyl* o = ort_.get();
         const auto stopped = [&] { return stop && stop->load(std::memory_order_relaxed); };
-        { std::lock_guard<std::mutex> lk(ort_->m); ort_->run.UnsetTerminate(); if (stopped()) return array(Dtype::f32, {0, d}); }
         std::vector<int64_t> ids(key_ids.begin(), key_ids.end()); const int64_t shape[1] = {L};
+        std::shared_ptr<Ort::Session> cpu_s, s;               // this pass's own references (set_threads may replace the session)
+        {
+            std::lock_guard<std::mutex> lk(o->m);
+            o->run.UnsetTerminate(); if (stopped()) return array(Dtype::f32, {0, d});
+            cpu_s = s = o->session;
+            if (o->gpu && !o->gpu_failed) {
+                if (o->gpu_mode == 2) s = o->gpu;
+                else if (!o->waking) {
+                    if (std::chrono::steady_clock::now() - o->gpu_last <= o->gpu_idle) s = o->gpu;
+                    else {                  // this key on the CPU; the same input wakes the GPU up in the background
+                        if (o->wake.joinable()) o->wake.join();          // done: it cleared waking, under m, as its last step
+                        o->waking = true;
+                        o->wake = std::thread([o, g = o->gpu, ids, L] {
+                            try {
+                                const int64_t sh[1] = {L};
+                                Ort::MemoryInfo wm = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+                                Ort::Value wi = Ort::Value::CreateTensor<int64_t>(wm, const_cast<int64_t*>(ids.data()), ids.size(), sh, 1);
+                                const char* wn[] = {"key_ids"}; const char* wo[] = {"hidden"};
+                                g->Run(o->wake_run, wn, &wi, 1, wo, 1);
+                            } catch (...) {}
+                            std::lock_guard<std::mutex> lk2(o->m); o->waking = false; o->gpu_last = std::chrono::steady_clock::now();
+                        });
+                    }
+                }
+            }
+        }
         Ort::MemoryInfo mi = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
         Ort::Value in = Ort::Value::CreateTensor<int64_t>(mi, ids.data(), ids.size(), shape, 1);
         const char* in_names[] = {"key_ids"}; const char* out_names[] = {"hidden"};
         array hm(Dtype::f32, {L, d}); const int64_t oshape[2] = {L, d};
         Ort::Value out = Ort::Value::CreateTensor<float>(mi, hm.data<float>(), (size_t)L * d, oshape, 2);   // written in place
-        Ort::Session* s = ort_->session.get();
-        if (ort_->gpu) {
-            OrtSyl* o = ort_.get(); std::lock_guard<std::mutex> lk(o->m);
-            if (o->gpu_failed) {}
-            else if (o->gpu_mode == 2) s = o->gpu.get();
-            else if (!o->waking) {
-                if (std::chrono::steady_clock::now() - o->gpu_last <= o->gpu_idle) s = o->gpu.get();
-                else {                  // this key on the CPU; the same input wakes the GPU up in the background
-                    if (o->wake.joinable()) o->wake.join();          // done: it cleared waking, under m, as its last step
-                    o->waking = true;
-                    o->wake = std::thread([o, ids, L] {
-                        try {
-                            const int64_t sh[1] = {L};
-                            Ort::MemoryInfo wm = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-                            Ort::Value wi = Ort::Value::CreateTensor<int64_t>(wm, const_cast<int64_t*>(ids.data()), ids.size(), sh, 1);
-                            const char* wn[] = {"key_ids"}; const char* wo[] = {"hidden"};
-                            o->gpu->Run(o->wake_run, wn, &wi, 1, wo, 1);
-                        } catch (...) {}
-                        std::lock_guard<std::mutex> g(o->m); o->waking = false; o->gpu_last = std::chrono::steady_clock::now();
-                    });
-                }
-            }
-        }
         const auto t_run = std::chrono::steady_clock::now();
         // interrupt() (aq_abort) ends the run between two nodes with an error; that is the stopped pass, as between two
         // layers below
-        try { s->Run(ort_->run, in_names, &in, 1, out_names, &out, 1); }
+        try { s->Run(o->run, in_names, &in, 1, out_names, &out, 1); }
         catch (const Ort::Exception& e) {
             if (stopped()) return array(Dtype::f32, {0, d});
-            if (s == ort_->session.get()) throw;
-            { std::lock_guard<std::mutex> lk(ort_->m); ort_->gpu_failed = true; }
+            if (s == cpu_s) throw;
+            { std::lock_guard<std::mutex> lk(o->m); o->gpu_failed = true; }
             std::fprintf(stderr, "[aq] the syllable pass failed on the GPU (%s); it runs on the CPU from here on\n", e.what());
-            try { ort_->session->Run(ort_->run, in_names, &in, 1, out_names, &out, 1); }
+            try { cpu_s->Run(o->run, in_names, &in, 1, out_names, &out, 1); }
             catch (const Ort::Exception&) { if (stopped()) return array(Dtype::f32, {0, d}); throw; }
             return hm;
         }
         {
             const auto now = std::chrono::steady_clock::now(); const double ms = std::chrono::duration<double, std::milli>(now - t_run).count();
-            std::lock_guard<std::mutex> lk(ort_->m);
-            if (ort_->gpu && s == ort_->gpu.get()) { ort_->gpu_last = now; ort_->n_gpu++; ort_->ms_gpu += ms; } else { ort_->n_cpu++; ort_->ms_cpu += ms; }
+            std::lock_guard<std::mutex> lk(o->m);
+            if (s != cpu_s) { o->gpu_last = now; o->n_gpu++; o->ms_gpu += ms; } else { o->n_cpu++; o->ms_cpu += ms; }
         }
         return hm;
     }
