@@ -87,16 +87,24 @@ int main(int argc, char** argv) {
     check("echo while composing", [](Composer& c, RecordingHost& h) { classic(c); type(c, "rup wu0 "); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ") h.committed = L"echo:" + h.preedit; else { press(c, VK_ESCAPE); } }, L"");
     check("Escape cancels", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); press(c, VK_ESCAPE); }, L"");
     check("Backspace takes a syllable", [](Composer& c, RecordingHost&) { type(c, "rup wu0 cl3"); press(c, VK_BACK); settle(c); press(c, VK_RETURN); }, L"今天");
-    // a character's other readings (terra_pinyin), pinyin turned into keys by the spelling rules: syllables no character
-    // of the table reads alone (欸 ㄟ ㄝ, 切 ㄑㄧㄝ, 嚼 ㄐㄧㄠˊ, 聽 ㄊㄧㄥˋ, 噴 ㄆㄣˋ, 啊 ㄚˊ).  From the table itself: the model
-    // may offer some of them too, far down or not at all.
-    check("other readings: rare syllables", [](Composer& c, RecordingHost&) { classic(c);
-        const std::pair<const char*, const wchar_t*> cases[] = {{"o ", L"欸"}, {", ", L"欸"}, {"fu, ", L"切"}, {"rul6", L"嚼"}, {"wu/4", L"聽"}, {"qp4", L"噴"}, {"86", L"啊"}};
-        int i = 0; for (auto& [keys, ch] : cases) { type(c, keys); settle(c); if (!table_offers(c, ch) || !pick_text(c, ch)) throw 10 + i; press(c, VK_RETURN); i++; } }, L"欸欸切嚼聽噴啊");
-    // ... and none under keys one or two characters' Taiwan readings made up (啊 a1 was ㄧㄚ, 台 tai1 ㄉㄞ)
-    check("other readings: no made-up keys", [](Composer& c, RecordingHost&) { classic(c);
-        type(c, "u8 "); settle(c); if (table_offers(c, L"啊")) throw 1; press(c, VK_ESCAPE);
-        type(c, "29 "); settle(c); if (table_offers(c, L"台")) throw 2; press(c, VK_ESCAPE); }, L"");
+    // a character's other readings, Taiwan's (char_readings_tw.tsv: McBopomofo's and the Ministry's), and Terra Pinyin's for
+    // the characters Taiwan's list does not have: 欸 ㄟˋ, 切 ㄑㄧㄝ, 嚼 ㄐㄧㄠˊ, 聽 ㄊㄧㄥˋ, 和 ㄏㄢˋ, 這 ㄓㄟˋ.  From the table
+    // itself: the model may offer some of them too, far down or not at all.
+    check("other readings: Taiwan's", [](Composer& c, RecordingHost&) { classic(c);
+        const std::pair<const char*, const wchar_t*> cases[] = {{"o4", L"欸"}, {"fu, ", L"切"}, {"rul6", L"嚼"}, {"wu/4", L"聽"}, {"c04", L"和"}, {"5o4", L"這"}};
+        int i = 0; for (auto& [keys, ch] : cases) { type(c, keys); settle(c); if (!table_offers(c, ch) || !pick_text(c, ch)) throw 10 + i; press(c, VK_RETURN); i++; } }, L"欸切嚼聽和這");
+    // ... and not Terra Pinyin's for a character Taiwan's list has (欸 eh1 ㄝ, 蒙 meng3 ㄇㄥˇ), nor keys one or two
+    // characters' Taiwan readings once made up for a whole syllable (啊 a1 as ㄧㄚ, 台 tai1 as ㄉㄞ)
+    check("other readings: not the Mainland's", [](Composer& c, RecordingHost&) { classic(c);
+        const std::pair<const char*, const wchar_t*> cases[] = {{", ", L"欸"}, {"a/3", L"蒙"}, {"u8 ", L"啊"}, {"29 ", L"台"}};
+        int i = 0; for (auto& [keys, ch] : cases) { type(c, keys); settle(c); if (table_offers(c, ch)) throw 10 + i; press(c, VK_ESCAPE); i++; } }, L"");
+    // a character the table reads as the Mainland does (期 ㄑㄧ; Taiwan ㄑㄧˊ): typed so, after the ones that read so, though the
+    // model puts it first; typed Taiwan's way, where the model puts it
+    check("other readings: the Mainland's after", [](Composer& c, RecordingHost&) { classic(c);
+        auto at = [&](const std::wstring& t) { const PanelView v = c.panel(); if (v.cands) for (int i = 0; i < (int)v.cands->size(); i++) if ((*v.cands)[i].wtext == t && !(*v.cands)[i].consumed) return i; return -1; };
+        type(c, "fu "); settle(c); if (at(L"期") < 0 || at(L"七") < 0 || at(L"期") < at(L"七") || at(L"期") < at(L"妻")) throw 1; press(c, VK_ESCAPE);
+        type(c, "jo "); settle(c); if (at(L"微") < 0 || at(L"微") < at(L"威")) throw 2; press(c, VK_ESCAPE);
+        type(c, "fu6"); settle(c); if (at(L"期") < 0 || at(L"期") > 8) throw 3; press(c, VK_ESCAPE); }, L"");
     check("Tab to words, piece by piece", [](Composer& c, RecordingHost&) { classic(c); type(c, "rup wu0 wu0 fu4cp3cl3"); settle(c); press(c, VK_TAB); press(c, VK_RETURN); settle(c); press(c, VK_RETURN); }, L"今天天氣很好");
     check("punctuation commits first", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); }, L"今天，");
     check("full stop alone", [](Composer& c, RecordingHost&) { press(c, VK_OEM_PERIOD, true); }, L"。");

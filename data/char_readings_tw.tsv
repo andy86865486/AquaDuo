@@ -1,0 +1,12845 @@
+# The readings Taiwan gives a character (packaging/build_char_readings.py): McBopomofo's (MIT,
+# https://github.com/openvanilla/McBopomofo), and the Ministry of Education's Revised Mandarin Chinese
+# Dictionary's (CC BY-ND 3.0 TW, via https://github.com/g0v/moedict-data) in syllables McBopomofo does not have.
+# char<TAB>keys on the standard bopomofo layout, space-separated (no key for the first tone)
+〇	xu/6
+ㄅ	1
+ㄆ	q
+ㄇ	a
+ㄈ	z
+ㄉ	2
+ㄊ	w
+ㄋ	s
+ㄌ	x
+ㄍ	e
+ㄎ	d
+ㄏ	c
+ㄐ	r
+ㄑ	f
+ㄒ	v
+ㄓ	5
+ㄔ	t
+ㄕ	g
+ㄖ	b
+ㄗ	y
+ㄘ	h
+ㄙ	n
+ㄚ	8
+ㄛ	i
+ㄜ	k
+ㄝ	,
+ㄞ	9
+ㄟ	o
+ㄠ	l
+ㄡ	.
+ㄢ	0
+ㄣ	p
+ㄤ	;
+ㄥ	/
+ㄦ	-7
+ㄧ	u
+ㄨ	j
+ㄩ	m
+一	u u4 u6
+丁	2u/ 5/
+七	fu
+万	ai4 j04
+丈	5;4
+三	n0 n04 n8
+上	g;3 g;4
+下	vu84 vu87
+丌	ru
+不	1j4 1j6 z. z.3 zj
+与	m3
+丏	au03
+丐	e94
+丑	t.3
+且	fu,3 rm
+丕	qu
+世	g4
+丘	fu.
+丙	1u/3
+丞	t/6
+丟	2u.
+並	1u/4 1;4
+丫	u8
+中	5j/ 5j/4
+丮	ru3
+丰	z/
+丱	ej04
+串	tj04
+丳	t03
+丸	j06
+丹	20
+主	5j3
+丼	203 ru/3
+乂	94 u4
+乃	s93
+久	ru.3
+乇	5k6
+么	ul
+之	5
+乍	584
+乎	cj
+乏	z86
+乒	qu/
+乓	q;
+乖	ej9
+乘	g/4 t/6
+乙	u3
+乜	au, su,4
+九	ru.3
+乞	fu3
+也	u,3
+乩	ru
+乭	g6
+乳	bj3
+乾	e0 fu06
+亂	xj04
+亃	xup3
+亄	u4
+了	xk7 xul3
+予	m3 m6
+事	g4
+二	-4
+亍	tj4
+于	m6 vm
+云	mp6
+互	cj4
+亓	fu6
+五	j3
+井	ru/3
+亖	n4
+亘	cj06 e/4 ep4 vm0
+亙	e/4 ep4
+些	vu, nji4
+亞	u83 u84
+亟	fu4 ru6
+亡	j6 j;6
+亢	d;4 e;
+交	rul
+亥	c94
+亦	u4
+亨	c/ q/
+享	vu;3
+京	ru/ m06
+亭	wu/6
+亮	xu;4
+亳	1i4
+亶	203
+亹	jo3 jo4 ap6
+人	bp6
+什	g6 gk6 gp6
+仁	bp6
+仂	xk4
+仃	2u/
+仄	yk4
+仆	qj zj4
+仇	fu.6 t.6
+仈	18
+仉	5;3
+今	rup
+介	ru,4
+仍	b/6
+仔	y3 y93
+仕	g4
+他	w8 wji
+仗	5;4
+付	zj4
+仙	vu0
+仚	vu0
+仜	cj/6
+仝	wj/6
+仞	bp4
+仟	fu0
+仡	u4 fu4
+代	294
+令	xu/4
+以	u3
+仨	n8
+仩	g;4
+仰	u;3
+仱	fu06 ru/
+仲	5j/4
+仳	qu3
+仵	j3
+件	ru04
+价	ru,4 ru84
+任	bp4 bp6
+份	zp4 1up
+仿	z;3
+伀	5j/
+企	fu4
+伂	qo4
+伃	m6
+伄	2ul4
+伅	2jp4
+伈	vup3
+伉	d;4
+伊	u
+伋	ru6
+伍	j3
+伎	ru4
+伏	zj6
+伐	z8 z86
+休	vu. vm3
+伒	rup4
+伕	zj
+优	u.6
+伙	cji3
+伝	mp6
+伢	u86
+伬	t3
+伯	184 1i6 193
+估	ej ej4
+伳	vu,4
+伴	104
+伶	xu/6
+伸	gp
+伺	h4 n4
+伻	1/
+似	n4
+伽	fu,6 ru8
+伾	qu
+伿	u4
+佁	93
+佃	2u04 wu06
+但	204
+佇	5j4
+佈	1j4
+佉	fm
+佌	h3
+位	jo4
+低	2u
+住	5j4
+佐	yji3
+佑	u.4
+佒	u;
+体	1p4 wu3
+佔	504
+何	ck6
+佖	1u4
+佗	wji6 w8
+佘	gk6
+余	m6 wj6 vm6
+佚	u4 2u,6
+佛	zi6 1u4 zj6
+作	yji4 yji6 yji
+佝	d.4
+佞	su/4
+佟	wj/6
+你	su3
+佣	m/4
+佤	j83
+佧	d83
+佩	qo4
+佪	cj96 cjo6
+佫	ck4
+佬	xl3
+佮	ek6
+佯	u;6
+佰	193 1i6 ai4
+佳	ru8
+佴	-4
+併	1u/4
+佶	ru6
+佷	c/6 cp3
+佸	cji6
+佹	ejo3
+佺	fm06
+佻	wul6
+佼	rul3
+佽	h4
+佾	u4
+使	g3 g4
+侀	vu/6
+侁	gp
+侂	wji
+侃	d03
+侄	56
+侅	d9 e9
+來	x94 x96
+侇	u6
+侈	t3
+侉	dj8 dj83
+例	xu4
+侍	g4
+侏	5j
+侐	vm4
+侑	u.4
+侒	0
+侔	a.6
+侕	-6
+侖	xjp6
+侗	wj/6 2j/4
+侘	t84
+侚	vmp4
+供	ej/ ej/4
+侜	5.
+依	u
+侞	bj3
+侮	j3
+侯	c.6
+侲	5p4
+侵	fup
+侶	xm3
+侷	rm6
+侹	wu/3
+侺	gp4
+侻	wji wjo4
+便	1u04 qu06
+俀	wjo3
+俁	m3
+係	vu4 vu7
+促	hj4
+俄	k4 k6
+俅	fu.6
+俇	dj;3 j;3
+俉	j6
+俊	rmp4 yjp4
+俋	u4
+俍	x;6 xu;6
+俎	yj3
+俏	ful4
+俐	xu4
+俑	m/3
+俓	ru/4
+俔	vu04 fu04
+俗	nj6
+俘	zj6
+俙	vu
+俚	xu3
+俛	au03 zj3
+俜	qu/ qu/6
+保	1l3
+俞	m4 m6 gj
+俟	n4 fu6
+俠	vu86 ru86
+信	gp vup4
+俬	n
+修	vu.
+俯	zj3
+俱	rm rm4
+俳	q96
+俴	ru04
+俵	1ul3
+俶	tj4
+俷	zo4
+俸	z/4
+俺	03 u04
+俾	1o 1u4
+倀	t;
+倅	hjo4
+倆	xu83 xu;3
+倇	j03
+倉	h;
+個	ek4 ek7
+倌	ej0
+倍	1o4
+倎	wu0
+倏	gj4
+們	ap6 ap7
+倒	2l3 2l4
+倓	w06
+倔	rm,4 rm,6
+倕	tjo6
+倖	vu/4
+倗	q/6
+倘	w;3 t;6
+候	c.4
+倚	u3
+倛	fu
+倜	wu4
+倞	ru/4 xu;4
+借	ru,4
+倡	t; t;4
+倢	ru,6
+倣	z;3
+値	56
+倥	dj/ dj/3
+倦	rm04
+倧	yj/
+倨	rm4
+倩	fu04
+倪	su6
+倫	xjp6
+倬	5ji6
+倭	ji jo
+倯	nj/
+倰	x/6
+倱	cjp4
+倳	y4
+倵	j3
+倷	s94
+值	56
+偀	u/
+偁	t/ t/4
+偃	u03
+偅	5j/4
+偆	tjp3
+假	ru83 ru84
+偈	ru,6 ru4
+偉	jo3
+偊	m3
+偋	1u/4
+偌	bji4
+偍	wu6
+偎	jo
+偏	qu0
+偑	z/
+偓	ji4
+偕	ru, vu,6
+偗	g/3
+做	yji4
+偛	t8
+停	wu/6
+偝	1o
+偞	u,4
+偟	cj;6
+偠	ul3
+偡	504
+偢	fu. t.3
+偣	u0
+偤	u.6
+健	ru04
+偩	zj4
+偪	1u zj6
+偫	54
+偭	au03
+偮	ru6
+偯	u3
+偰	vu,4
+偲	n n9
+偳	2j0
+側	hk4 yk4
+偵	5p
+偶	.3
+偷	w.
+偺	y06 y86
+偽	jo4
+傀	djo3 ejo
+傃	nj4
+傅	zj4
+傇	bj/3
+傋	e.4
+傌	a84
+傍	1; 1;4 q;6
+傎	2u0
+傑	ru,6
+傒	vu
+傔	fu04
+傕	rm,6
+傖	h; t/6
+傘	n03
+備	1o4
+傚	vul4
+傛	m/6
+傜	ul6
+傝	w84
+傞	nji
+傢	ru8
+傣	w94 293
+催	hjo
+傭	m/ m/6
+傮	yl
+傯	yj/3
+傰	q/6
+傱	nj/3
+傲	l4
+傳	5j04 tj06
+傴	m3
+債	594
+傶	yj6
+傷	g;
+傺	t4
+傻	g83
+傽	5;
+傾	fu/ d/
+傿	u04
+僂	x.6
+僄	qul
+僅	rup3 rup4
+僆	xu03
+僇	xj4
+僈	a04
+僉	fu0
+僊	vu0
+僎	5j04
+像	vu;4
+僑	ful6
+僓	wjo6
+僔	yjp3
+僕	qj6
+僖	vu
+僗	xl4
+僚	xul6
+僛	fu
+僝	t06
+僣	wu,3
+僤	204
+僥	rul3 ul6
+僦	ru.4
+僧	n/
+僨	zp4
+僩	vu04
+僬	rul
+僭	ru04
+僮	wj/6 5j;4
+僯	xup6
+僰	1i6
+僱	ej4
+僳	nj4
+僵	ru;
+僶	aup3
+僸	rup4
+價	e87 ru84
+僻	qu4 1o4
+僽	5.4
+僾	94
+僿	n94 g4
+儀	u6
+儂	sj/6
+儃	g04 w03 t06
+億	u4
+儅	2;
+儆	ru/3
+儇	vm0
+儈	dj94
+儉	ru03
+儊	tj4
+儋	204
+儌	rul3
+儐	1up 1up4
+儑	04
+儒	bj6
+儓	w96
+儔	t.6
+儕	t96
+儗	su3
+儘	rup3 rup4
+儚	a/6
+儜	s/6
+償	t;6
+儠	xu,4
+儡	xo3
+儢	xm3
+儤	1l4
+儥	2j6 m4
+儦	1ul
+儩	n4
+優	u.
+儭	tp4
+儮	xu4
+儰	jo3
+儱	xj/6
+儲	tj3 tj6
+儳	t04
+儴	b;6
+儵	gj4
+儷	xu4
+儸	xji6
+儹	y03 yj03
+儺	sji6
+儻	w;3
+儼	u03
+儽	xo4
+儿	bp6
+兀	j4
+允	mp3
+元	m06
+兄	vm/
+充	tj/
+兆	5l4
+兇	vm/
+先	vu0
+光	ej;
+克	dk4
+兌	2jo4
+免	au03 jp4
+兒	-7 -6 su6
+兔	wj4
+兕	n4
+兗	u03
+党	2;3
+兜	2.
+兢	ru/
+入	bj4 b4
+內	so4 s84
+全	fm06
+兩	xu;3
+八	18
+公	ej/ ej/7
+六	xu.4 xj4
+兮	vu
+共	ej/ ej/3 ej/4
+兲	wu0
+兵	1u/
+其	fu6 ru
+具	rm4
+典	2u03
+兼	ru0
+冀	ru4
+冉	b03
+冊	hk4 t93
+再	y94
+冏	rm/3
+冑	5.4
+冒	al4 ai4
+冓	e.4
+冔	vm3
+冕	au03
+冗	bj/3
+冘	up6 u.6
+冞	au6
+冠	ej0 ej04
+冢	5j/3
+冤	m0
+冥	au/6
+冪	au4
+冬	2j/
+冰	1u/
+冱	cj4
+冶	u,3
+冷	x/3
+冹	zj3
+冼	g/3
+冽	xu,4
+凃	wj6
+凄	fu
+凅	ej4
+准	5jp3
+凈	ru/4
+凊	fu/4 ru/4
+凋	2ul
+凌	xu/6
+凍	2j/4
+凎	e04
+凐	up up6
+凔	h; tj;4
+凗	hjo6
+凘	n
+凜	xup3
+凝	su/6
+凞	vu
+几	ru ru3
+凡	z06
+凰	cj;6
+凱	d93
+凳	2/4
+凵	d03 fm
+凶	vm/
+凸	ej3 wj6 2u,6
+凹	l ul j8 j84
+出	tj
+函	c06
+刀	2l
+刁	2ul
+刃	bp4
+分	zp zp4
+切	fu, fu,4
+刈	u4
+刉	ru4
+刊	d0
+刌	hjp3
+刎	jp3
+刐	203
+刑	vu/6
+划	cj86
+刓	j0
+刖	m,4
+列	xu,4
+刜	zj6
+初	tj
+刞	fm4
+刡	aup3
+判	q04
+別	1u,6
+刨	1l4 ql6
+利	xu4
+刪	g0
+刮	ej8
+到	2l4
+刱	tj;4
+刲	djo
+刳	dj
+刵	-4
+制	54
+刷	gj8
+券	fm04
+刺	h4
+刻	dk dk4
+剁	2ji4
+剃	wu4
+剄	ru/3
+剆	xji6
+則	yk6
+剉	hji4
+削	vm,4 vul
+剋	dk4
+剌	x84 x86
+前	fu06
+剎	t84 g8
+剒	hji4
+剔	wu wu4
+剕	zo4
+剖	q. q.3 qi3
+剚	y4
+剛	e;
+剜	j0
+剝	1i 1l
+剞	ru ru3
+剟	2ji6
+剡	u03 g04
+剢	5ji6
+剩	g/4
+剪	ru03
+剫	2ji6
+剬	2j0
+剭	j
+剮	ej83
+副	zj4 qu4
+割	ek
+剴	d93
+創	tj; tj;4
+剷	t03
+剸	5j0 wj06
+剺	xu6
+剼	g0
+剽	qul4
+剿	rul3 tl
+劀	ej8
+劁	ful6
+劂	rm,6
+劃	cj84 cj86
+劄	586
+劇	rm4 ru6
+劈	qu
+劉	xu.6
+劊	dj94 ejo4
+劋	rul3
+劌	ejo4
+劍	ru04
+劑	ru4
+劓	u4
+劖	t06
+劘	ai6
+劙	xu6
+力	xu4
+功	ej/
+加	ru8
+劣	xu,4
+劦	vu,6
+助	5j4
+努	sj3
+劫	ru,6
+劬	fm6
+劭	gl4
+劮	u4
+劻	dj;
+劼	ru,6
+劾	ck6
+勀	dk4
+勁	ru/4 rup4
+勃	1i6
+勇	m/3
+勉	au03
+勍	fu/6
+勒	xk4 xo
+勓	d94
+動	2j/4
+勖	vm4
+勗	vm4
+勘	d0 d04
+務	j4
+勛	vmp
+勝	g/ g/4
+勞	xl4 xl6
+募	aj4
+勢	g4
+勣	ru
+勤	fup6
+勦	rul3 tl
+勩	u4
+勫	z06
+勯	20
+勰	vu,6
+勱	a94
+勳	vmp
+勴	xm4
+勵	xu4
+勷	b;6 vu;
+勸	fm04
+勺	gji4 gl6 5ji6
+勻	mp6
+勼	ru.
+勾	e.
+勿	j4
+包	1l
+匆	hj/
+匈	vm/
+匉	q/
+匊	rm6
+匋	wl6
+匍	qj6
+匏	ql6
+匐	zj6
+匑	ej/
+匒	286
+匕	1u3
+化	cj8 cj84
+北	1o3 1i4
+匙	g7 t6
+匚	vu3 z;
+匜	u6
+匝	y8
+匟	d;4
+匠	ru;4
+匡	dj;
+匢	cj
+匣	vu86
+匪	zo3
+匭	ejo3
+匯	cjo4
+匰	20
+匱	djo4 ejo4
+匴	nj03
+匹	qu qu3
+匼	04
+匽	u03
+匾	1u03
+匿	su4
+區	. fm e.
+十	g6
+千	fu0
+卅	n84
+升	g/
+午	j3 cji7
+卉	cjo4
+半	104
+卌	vu4
+卍	j04
+卑	1o
+卒	hj4 yj6
+卓	5ji6
+協	vu,6
+南	s06 s86
+博	1i6
+卜	1j3
+卞	1u04
+占	50 504
+卡	d83 fu83
+卣	u.4
+卦	ej84
+卬	;6 u;3
+卮	5
+卯	al3
+印	up4
+危	jo6
+卲	gl4
+即	ru6
+却	fm,4
+卵	xj03
+卷	fm06 rm03 rm04
+卸	vu,4
+卹	vm4
+卻	fm,4
+卼	j4
+卿	fu/
+厂	c03
+厄	k4
+厊	u83
+厎	53
+厏	583
+厒	dk4
+厔	54
+厖	q;6 a;6
+厗	wu6
+厘	xu6
+厙	gk4
+厚	c.4
+厜	yjo tjo6
+厝	hji4
+厞	zo4
+原	m06
+厤	xu4
+厥	rm,6
+厧	2u0
+厬	ejo3
+厭	u0 u04
+厲	xu4 x94
+厴	u03
+厹	fu.6 b.6
+去	fm4
+叁	n0
+參	gp h0 hp n0
+叄	n0
+又	u.4
+叉	t8
+及	ru6
+友	u.3
+双	gj; gj;4
+反	z03
+叔	gj6 gj7
+取	fm3
+受	g.4
+叛	q04
+叟	n.3
+叡	bjo4
+叢	hj/6
+口	d.3
+古	ej3
+句	e. rm4
+另	xu/4
+叨	2l wl
+叩	d.4
+只	5 53
+叫	rul4
+召	5l 5l4 gl4
+叭	18
+叮	2u/
+可	dk3 dk4
+台	w96 u6
+叱	t4
+史	g3
+右	u.4
+叵	qi3
+司	n
+叻	xk4
+叼	2ul
+吁	vm
+吃	ru6 t
+各	ek4
+吆	ul
+吇	y3
+合	ck6 ek3
+吉	ru6
+吊	2ul4
+吋	hjp4
+同	wj/6
+名	au/6
+后	c.4
+吏	xu4
+吐	wj3 wj4
+向	vu;4
+吒	584
+吘	.3
+君	rmp
+吜	t.3
+吝	xup4
+吞	wjp
+吟	up6
+吠	zo4
+吤	ru,4
+吥	q.
+否	qu3 z.3
+吧	18 187
+吨	wjp3 wjp6
+吩	zp
+吪	k6
+含	c06
+听	up3
+吭	c;6 d/
+吮	gjp3
+吰	cj cj/6
+吱	5 y
+吳	j6
+吵	tl3
+吶	s84
+吷	tji4 vm,4
+吸	vu
+吹	tjo tjo4
+吻	jp3
+吼	c.3
+吽	.6 cj/
+吾	j6 m6
+呀	u8 u87 vu8
+呁	rmp4
+呂	xm3
+呃	k4
+呅	ao6
+呆	29 96
+呇	fu3
+呈	t/6
+告	ej4 el4
+呎	t3
+呏	g/
+呔	w94
+呠	qp3
+呡	jp3
+呢	sk sk7 su6
+呣	a.6
+呤	xu/6
+呥	b03
+呦	u.
+呧	2u3
+周	5.
+呫	50 tk4
+呯	qu/6
+呰	y3
+呱	ej ej8 j8
+呲	h6 u6
+味	jo4
+呴	c. vm3
+呵	ck i
+呶	sl6
+呷	vu86
+呸	qo
+呺	vul cl6
+呻	gp
+呼	cj
+命	au/4
+呾	286
+呿	fm
+咀	rm3
+咁	e0
+咂	y8
+咄	2ji4
+咆	ql6
+咇	1u,6 1u3 1u4
+咈	zj6
+咋	584 yk6
+和	c04 cji4 cji7 ck4 ck6 cj6
+咍	c9
+咎	ru.4 el
+咏	m/3
+咐	zj4
+咑	28
+咒	5.4
+咔	d8 d83 xj/4
+咕	ej
+咖	d8
+咘	1j4
+咚	2j/
+咠	fu
+咡	-4
+咢	k4
+咤	584
+咥	2u,6 vu4
+咦	u6
+咧	xu, xu,3
+咨	y
+咩	au,
+咪	au
+咫	53
+咬	ul3 rul
+咭	ru,6 ru
+咮	5.4
+咯	ek6 xji4 xi7 d83
+咰	gj94 vmp6
+咱	y06 y86
+咳	c9 d83 d94 dk6
+咶	cj94
+咷	wl6
+咸	vu06
+咺	vm03
+咻	vm3 vu.
+咼	dj9
+咽	u,4 u0 u04
+咾	xl3
+咿	u
+哀	9
+品	qup3
+哂	gp3
+哃	wj/6
+哄	cj/ cj/3
+哅	cj/ vm/
+哆	2ji tk3
+哇	j8
+哈	c8 c83 d8
+哉	y9
+哎	9
+哏	ep6 cp
+哖	su06
+哞	a.6
+哠	cl4
+員	m06 mp4
+哢	xj/4
+哤	a;6
+哥	ek
+哦	i6 k6
+哧	t4
+哨	gl4
+哩	xu xu3 xu7
+哪	s83 s87 sji6 so3
+哫	yj6
+哭	dj
+哮	vul
+哱	1o4 qi4
+哲	5k6
+哳	586
+哷	xk4
+哸	njo
+哺	1j3 qj3
+哻	c04
+哼	c/
+哽	e/3
+哿	dk3 ek3
+唁	u04
+唃	ej3
+唄	194 1o7
+唅	c0
+唆	nji
+唇	tjp6 5p
+唈	u4 k4
+唉	9
+唊	ru86
+唋	wj3
+唌	vu06
+唎	xu4
+唏	vu
+唐	w;6
+唔	j6
+唗	2.3
+唚	fup4
+唦	e.4 g8
+唧	ru ru6
+唪	z/3
+唬	cj3
+唭	fu
+售	g.4
+唯	jo3 jo6
+唰	gj8
+唱	t;4
+唲	-6
+唳	xu4
+唴	fu;4
+唵	03
+唶	ru,4 ru6 yk4
+唷	ui
+唸	su04
+唹	m6
+唻	x96
+唼	y8 fu,4 g84
+唾	wji4
+啀	u96
+啁	5. y. tl6
+啃	dp3
+啄	5ji6
+啅	5ji6
+商	g;
+啈	c/4
+啊	8 87 i
+啋	vul
+啍	wjp
+啎	j3
+問	jp4
+啐	hjo4 f7
+啑	ru, g84
+啓	fu3
+啕	wl6
+啖	204
+啗	204
+啜	tji4
+啞	k4 u83
+啟	fu3
+啡	zo
+啢	xu;4
+啣	vu06
+啤	qu6
+啥	g86
+啦	x8 x87
+啪	q8 q9 qu8
+啵	1i
+啶	2u/4
+啷	x;
+啻	t4 wu4
+啼	wu6
+啽	06
+啾	ru.
+啿	204
+喀	d8 d84 dk4
+喁	m/6 m6
+喂	jo4
+喃	s06
+善	g04
+喆	5k6
+喇	x8 x83
+喈	ru, ru,4
+喉	c.6
+喊	c03
+喋	2u,6 586
+喌	5. 5j4
+喍	t96
+喎	dj9
+喏	bk3 sji4
+喑	up
+喒	y03 y86
+喓	ul
+喔	i j ji4
+喕	au03
+喘	tj03
+喙	cjo4
+喚	cj04
+喜	vu3
+喝	ck ck4 u,4
+喟	djo4
+喡	jo3
+喢	g84
+喣	vm3
+喤	cj;6
+喥	2j4
+喦	u06 su,4 ru6
+喧	vm0
+喨	xu;4
+喪	n; n;4
+喫	t
+喬	ful6 rul
+喭	u04
+單	20 g04 t06
+喱	xu6
+喲	ul
+喳	58 t8
+喵	aul
+喻	m4
+喿	hl
+嗀	cji4
+嗂	ul6
+嗃	ck4
+嗄	g84 86
+嗅	vu.4
+嗆	fu; fu;4
+嗇	nk4
+嗈	m/
+嗉	nj4
+嗊	cj/3
+嗋	vu,
+嗌	u4 94
+嗍	gji4
+嗎	a8 a83 a87
+嗏	t8
+嗐	c94
+嗑	ck6 dk4
+嗒	w84 28
+嗓	n;3
+嗔	tp
+嗕	bj4 s.4
+嗖	n.
+嗙	q;3
+嗚	j
+嗛	fu03 fu04 vu06
+嗜	g4
+嗝	ek6
+嗟	rm, ru,
+嗡	j/
+嗢	j84
+嗣	n4
+嗤	t
+嗥	cl6
+嗦	nji nji7
+嗨	c9 c94
+嗩	nji3
+嗯	p p7
+嗲	2u8 2u,
+嗶	1u4
+嗷	l6
+嗹	xu06
+嗼	ai4
+嗽	n.4
+嗾	n.3 yj6
+嗿	w03
+嘀	2u6
+嘁	fu y8
+嘂	rul4
+嘄	rul
+嘆	w04
+嘈	hl6
+嘉	ru8
+嘌	1ul qul
+嘍	x.6
+嘎	e8
+嘏	ej3 ru83
+嘐	vul
+嘒	cjo4
+嘓	eji
+嘔	. .3 .4 vm
+嘕	vu0
+嘖	yk6
+嘗	t;6
+嘛	a86 a87
+嘜	a83 ai4
+嘝	cj6
+嘟	2j
+嘧	au4
+嘩	cj8 cj86
+嘪	a93
+嘬	tj94 yji
+嘮	xl6
+嘯	vul4
+嘰	ru
+嘲	5l tl6
+嘳	djo4
+嘴	yjo3
+嘵	vul
+嘶	n
+嘸	j3 j6
+嘹	xul6
+嘺	ful6
+嘻	vu
+嘽	t03 w0
+嘾	204
+嘿	co ai4
+噀	vmp4 njp4
+噁	j4 k3
+噂	yjp3
+噅	cjo djo
+噆	h03 y03
+噈	hj4
+噉	204
+噊	m4
+噌	h/ t/
+噍	rul rul4
+噎	u,
+噓	g vm
+噗	qj
+噘	rm,
+噙	fup6
+噚	vmp6
+噞	u04
+噠	286
+噢	.4 m3
+噣	5.4 5ji6
+噤	rup4
+噥	sj/6
+噦	m, cjo4
+器	fu4
+噩	k4
+噪	yl4
+噫	u
+噬	g4
+噭	rul4
+噮	m04
+噯	94
+噰	m/
+噱	rm,6 vm,
+噲	dj94
+噳	m3
+噴	qp zp4
+噶	e86 ek6
+噷	vup
+噸	2jp4
+噹	2;
+噾	up
+噿	yjo3
+嚀	su/6
+嚁	2u6
+嚂	c03
+嚃	w84
+嚄	cji4 i3
+嚅	bj6
+嚆	cl
+嚇	ck4 vu84
+嚌	ru4
+嚍	rup4
+嚎	cl6
+嚏	wu4
+嚐	t;6
+嚓	h8
+嚕	xj
+嚗	1l4 1i
+嚘	u.
+嚙	su,4
+嚚	up6
+嚜	ai4 ak7
+嚥	u04
+嚦	xu4
+嚧	xj6
+嚨	xj/6
+嚪	20
+嚫	tp4
+嚬	qup6
+嚭	qu3
+嚮	vu;4
+嚲	2ji3
+嚳	dj4
+嚴	u06
+嚵	t06
+嚶	u/
+嚷	b;3
+嚼	rm,6 rul6
+嚽	tji4
+嚾	cj04
+囀	5j03
+囁	su,4 5k6
+囂	vul
+囃	h84
+囅	t03
+囆	t94
+囈	u4
+囉	xji xji6
+囊	s;6
+囋	y04
+囌	nj
+囍	vu3
+囑	5j3
+囓	su,4
+囔	s; s;7
+囗	jo6
+囚	fu.6
+四	n4
+囝	ru03 s0 m,4
+回	cjo6
+囟	vup4
+因	up
+囡	s0
+囤	2jp4 wjp6
+囥	d;4
+囧	rm/3
+囪	hj/ tj;
+囫	cj6
+囮	k6 u.6
+困	djp4
+囷	rmp
+囹	xu/6
+固	ej4
+囿	u.4
+圁	up6
+圂	cjp4 cj04
+圃	qj3
+圄	m3
+圇	xjp6
+圈	fm0 fm03 rm0 rm04
+圉	m3
+圊	fu/
+國	eji6
+圌	tjo6
+圍	jo6
+園	m06
+圓	m06
+圖	wj6
+團	wj06
+圚	cjo4
+圛	u4
+圜	cj06 m06
+圞	xj06
+土	wj3
+圠	u84
+圢	wu/3
+圣	g/4
+在	y94
+圩	m6 jo6
+圬	j
+圭	ejo
+圮	qu3
+圯	u6
+地	2k7 2u4 2u7
+圳	5p4 yjp4 t.6
+圴	5ji6 gl6
+圻	fu6 up6
+圾	nk4 ru6
+址	53
+坁	53
+坂	103
+坅	fup3
+均	rmp mp4
+坉	2jp4
+坊	z; z;6
+坋	zp4
+坌	1p4
+坍	w0
+坎	d03
+坏	cj94 qo qu
+坐	yji4
+坑	d/
+坒	1u4
+坔	2u4 x04
+坡	qi
+坢	q03
+坤	djp
+坦	w03
+坨	wji6
+坩	e0
+坪	qu/6
+坫	2u04
+坭	su3
+坯	qu qo
+坰	rm/
+坱	u;
+坲	zi6
+坳	l
+坴	xu.4
+坵	fu.
+坶	aj4
+坷	dk3
+坻	2u3 t6
+坼	tk4
+坽	xu/6
+垀	cj
+垂	tjo6
+垃	xk4
+型	vu/6
+垌	wj/3 2j/4
+垓	e9
+垔	up
+垕	c.4
+垗	5l4
+垘	zj6
+垙	ej;
+垚	ul6
+垛	2ji3 2ji4
+垝	ejo3
+垞	t86
+垟	u;6
+垠	up6
+垢	e.4
+垣	m06
+垤	2u,6
+垥	vu,6
+垮	dj83
+垵	0
+垶	vu/
+垸	cj04
+垹	1;
+垺	qo zj6
+垼	u4
+垽	up4
+垿	vm4
+埂	e/3
+埃	9
+埆	fm,4
+埇	m/3
+埋	a06 a96
+埌	x;4
+城	t/6
+埏	u06 g0
+埐	rup
+埒	xk4
+埔	1j3 qj3
+埕	t/6
+埜	u,3
+域	m4
+埠	1j4 zj4
+埢	rm03
+埣	njo4
+埤	1o 1u4 qu4 qu6
+埧	rm4
+埩	5/
+埬	2j/
+埭	294
+埮	w04
+埰	h94
+埲	1/3
+埳	d03
+埴	56
+埵	2ji3
+埶	u4 g4
+執	56
+埸	u4
+培	qo6 q.3
+基	ru
+埻	5jp3 eji
+埼	fu6
+埽	nl3
+堀	rm,6 dj
+堁	dk3
+堂	w;6
+堃	djp
+堄	su4
+堅	ru0
+堆	2jo yjo
+堇	rup3
+堈	e;
+堉	m4
+堊	j4 k4
+堋	q/4 1/4
+堌	ej4
+堍	wj4
+堎	xu/6
+堐	u86 96
+堔	tp
+堙	up
+堛	1u4
+堜	xu04
+堝	eji
+堞	2u,6
+堠	c.4
+堡	1l3 qj4
+堣	m6
+堤	wu6 2u
+堥	al6 a.6
+堧	bj06
+堨	94 k4
+堩	e/4
+堪	d0
+堬	m6
+堭	cj;6
+堮	k4
+堯	ul6
+堰	u04
+報	1l4
+堲	ru6
+堳	ao6
+場	t;3 t;6
+堵	2j3
+堶	wji
+堸	z/6
+堹	5j/4
+堽	e;
+堿	ru03
+塈	ru4 vu4
+塉	ru6
+塊	dj94
+塋	u/6
+塌	w8 w84
+塍	t/6
+塎	m/3
+塏	d93
+塑	nj4
+塒	g6
+塓	au4
+塔	w83
+塕	j/3
+塗	wj6
+塘	w;6
+塚	5j/3
+塛	xu4
+塝	1;4
+塞	n9 n94 nk4 no
+塢	j4
+塥	ek6
+塨	ej/
+填	wu06
+塭	jp
+塯	xu.4
+塱	x;3
+塴	1/
+塵	tp6
+塶	xj4
+塹	fu04
+塺	ao6 ai4
+塻	ai4
+塼	5j0
+塽	gj;3
+塾	gj6
+塿	x.3
+墀	t6
+墁	a04
+墂	1ul
+境	ru/4
+墅	gj4
+墆	2u4 2u,6
+墇	5;
+墈	d04
+墉	m/
+墊	2u04
+墋	tp3
+墎	eji
+墏	fu;3
+墐	rup3
+墑	2u
+墓	aj4
+墔	hjo
+墘	fu6 fu06
+墜	5jo4
+墝	ful
+增	y/
+墟	vm
+墠	g04
+墡	g04
+墣	qj6
+墥	2j/3
+墦	z06
+墨	ai4
+墩	2jp
+墫	yjp yjp3
+墮	2ji4 cjo
+墯	2ji4
+墱	2/4
+墳	zp6
+墺	l4
+墻	fu;6
+墼	ru6
+墽	ful
+墾	dp3
+墿	u4
+壁	1u4
+壂	2u04
+壅	m/ m/3
+壆	vm,6
+壇	w06
+壈	x03
+壉	rm4
+壎	vm0 vmp
+壏	x04
+壑	cji4
+壓	u8
+壔	2l3
+壕	cl6
+壖	bj06
+壘	xo3 xm4
+壙	dj;4
+壚	xj6
+壛	u06
+壝	jo3
+壞	cj94 ej94
+壟	xj/3
+壢	xu4
+壣	xup6
+壤	b;3
+壧	u06
+壨	xo6
+壩	184
+士	g4
+壬	bp6
+壯	5j;4
+壴	5j3
+壹	u
+壺	cj6
+壻	vm4
+壼	djp3
+壽	g.4
+壾	a;3
+壿	yjp
+夃	ej
+夆	z/6
+夌	xu/6
+复	zj4 z.4
+夏	ru83 vu84
+夒	sl6
+夔	djo6
+夕	vu4
+外	j94
+夗	m04
+夙	nj4
+多	2ji 2ji6
+夜	u,4
+夠	e.4
+夢	a/4
+夤	up6
+夥	cji3
+大	284 294 w94
+天	wu0
+太	w94 w97
+夫	zj zj6 zj7
+夬	ej94
+夭	ul ul3 l3
+央	u;
+夯	c;
+失	g
+夶	1u3
+夷	u6
+夸	dj8
+夾	ru8 ru84 ru86
+奄	u0
+奅	ql4
+奇	fu6 ru
+奈	s93 s94
+奉	z/4
+奊	vu,6
+奎	djo6
+奏	y.4
+奐	cj04
+契	fu,4 fu4 vu,4
+奓	gk 58 t3
+奔	1p
+奕	u4
+套	wl4
+奘	5j;3 y;4
+奚	vu
+奜	zo3
+奠	2u04
+奡	l4
+奢	gk
+奧	l4 m4
+奩	xu06
+奪	2ji6
+奫	mp
+奭	g4
+奮	zp4
+奰	1o4
+奲	tk3
+女	bj3 sm3
+奴	sj6
+奶	s93 s97
+奷	fu0
+奸	ru0
+她	w8
+奼	t84
+好	cl3 cl4
+奾	vu0
+奿	z04
+妀	ru3
+妁	gji4
+如	bj6
+妃	zo qo4
+妄	j;4
+妅	cj/6
+妊	bp4
+妍	u06
+妎	vu,4 vu4
+妏	jp4
+妐	5j/
+妒	2j4
+妓	ru4
+妖	ul
+妗	rup4
+妘	mp6
+妙	aul4
+妝	5j;
+妞	su.
+妠	s84
+妡	vup vup4
+妢	zp6
+妣	1u3
+妤	m6
+妥	wji3
+妦	z/
+妧	m06
+妨	z;6
+妮	su6
+妯	5.6 5j6
+妱	5l
+妲	286
+妳	su3
+妴	m03
+妵	w.3
+妶	vm06
+妹	ao4 ao7
+妺	ai4
+妻	fu fu4
+妼	1u4
+妽	gp
+妾	fu,4
+姀	ck6
+姁	vm3
+姃	5/
+姅	104
+姆	aj3
+姇	zj zj4
+姈	xu/6
+姊	ru,3 ru,7 y3
+始	g3
+姌	b03
+姍	g0 vu0
+姎	u;
+姏	fu06 a06
+姐	ru,3
+姑	ej ej7
+姒	n4
+姓	vu/4
+委	jo jo3
+姖	rm4
+姘	qup
+姚	ul6
+姜	ru;
+姝	gj
+姞	ru6
+姣	rul rul3
+姤	e.4
+姥	aj3 xl3 xl7
+姦	ru0
+姨	u6
+姩	su06
+姪	56
+姬	ru
+姭	vu04
+姮	c/6
+姱	dj8
+姲	u04
+姳	au/3
+姴	xu,4
+姵	qo4
+姷	u.4
+姺	vu03
+姻	up
+姽	ejo3
+姾	fm06
+姿	y
+娀	nj/
+威	jo
+娃	j86 j87
+娉	qu/
+娊	vu04
+娌	xu3
+娏	a;6
+娑	nji
+娓	jo3
+娕	x94
+娖	tji4
+娘	su;6 su;7
+娙	d/ vu/6
+娛	m6
+娜	s84 sji6
+娞	njo
+娟	rm0
+娠	5p4 gp tp6
+娣	2u4
+娥	k6
+娩	au03 j03
+娭	vu
+娮	u06
+娳	xu4
+娵	rm
+娶	fm3 fm4
+娸	fu
+娹	vu06
+娼	t;
+娾	u96
+婀	k
+婁	x.6 xm3
+婂	au06
+婃	hj/6
+婄	q.3
+婆	qi6 qi7
+婇	h93
+婈	xu/6
+婉	j03
+婊	1ul3
+婌	gj3
+婍	fu3
+婐	ji3 k3
+婑	bjo6 ji3
+婒	w06
+婓	zo
+婕	ru,6
+婖	wu0
+婗	su6
+婘	fm06
+婚	cjp
+婛	ru/
+婜	fu0
+婝	2u04
+婞	vu/4
+婟	cj4
+婠	j06
+婢	1u4 1o4
+婤	5. t.
+婥	tji4
+婦	zj4
+婧	ru/4
+婩	04 u04
+婪	x06
+婬	up6
+婭	u84
+婰	2u03
+婷	wu/6
+婸	u;6
+婺	j4
+婻	s04
+婼	tji4 bji4
+婽	ru83
+婿	vm4
+媃	b.6
+媄	ao3
+媊	fu06
+媋	tjp
+媎	ru,3
+媏	2j0
+媐	vu
+媒	ao6
+媓	cj;6
+媔	au06
+媕	0 u03
+媗	vm0
+媚	ao4
+媛	m04 m06
+媝	fu.
+媞	g4 wu6
+媟	vu,4
+媢	al4
+媥	qu0
+媦	jo4
+媧	j8
+媩	cj6
+媬	1l3
+媮	w. m6
+媯	ejo
+媰	y.
+媱	ul6
+媲	qu4
+媳	vu6
+媴	m06
+媵	u/4
+媶	bj/6
+媷	bj4
+媸	t
+媹	xu.6
+媺	ao3
+媻	q06
+媼	l3
+媽	a8
+媾	e.4
+媿	djo4
+嫀	fup6
+嫁	ru84
+嫂	nl3 nl7
+嫄	m06
+嫇	au/6 a/6
+嫈	u/
+嫉	ru6
+嫊	nj4
+嫋	sul3
+嫌	vu06
+嫍	ul3 wl
+嫕	u4
+嫖	qul6
+嫗	m4
+嫘	xo6
+嫙	vm06
+嫚	a04
+嫛	u
+嫜	5;
+嫝	d;
+嫞	m/6
+嫟	su4
+嫠	xu6
+嫡	2u6
+嫢	ejo
+嫣	u0
+嫥	5j0
+嫦	t;6
+嫨	b03 c0
+嫩	sp4
+嫪	xl4
+嫫	ai6
+嫬	5k 5k7
+嫭	cj4
+嫮	cj4
+嫳	1u4 qu,4
+嫴	ej
+嫵	j3
+嫶	ful6
+嫷	wji3
+嫸	503
+嫹	al6
+嫺	vu06
+嫻	vu06
+嫽	xul6
+嫿	cj84
+嬁	2/
+嬂	56
+嬃	vm
+嬅	cj84
+嬈	bl6 ul3
+嬉	vu
+嬋	t06
+嬌	rul
+嬏	z0
+嬐	vu0
+嬖	1u4
+嬗	g04
+嬙	fu;6
+嬚	xu06
+嬛	cj06 vm0 fm/6
+嬝	sul3
+嬞	2j/3
+嬠	h06
+嬡	94
+嬣	su/6
+嬤	a8
+嬥	wul3
+嬦	t.6
+嬧	rup4
+嬨	h6
+嬪	qup6
+嬬	vm bj6
+嬭	s93
+嬮	u0
+嬯	w96
+嬰	u/
+嬲	sul3
+嬴	u/6
+嬸	gp3 gp7
+嬼	xu.6
+嬽	m0
+嬾	x03
+嬿	u03 u04
+孀	gj;
+孃	su;6
+孅	vu0
+孇	gj;
+孋	xu6
+孌	xm03 xj06
+孍	u06
+孎	5j3
+子	y3 y7 yk3
+孑	ru,6
+孓	rm,6
+孔	dj/3
+孕	mp4
+孖	y
+字	y4
+存	hjp6
+孚	zj6
+孛	1o4 1i6
+孜	y
+孝	vul4
+孞	gp vup4
+孟	a/4
+孢	1l
+季	ru4
+孤	ej
+孥	sj6
+孩	c96
+孫	njp vmp4
+孬	sl
+孮	hj/6
+孰	gj6
+孱	h04 t06
+孲	u8
+孳	y y4
+孵	zj
+孷	xu6
+學	vm,6 vul6
+孺	bj4 bj6
+孻	s96
+孽	su,4
+孿	xj06 xm06
+宁	5j4
+它	w8 wji wji6
+宄	ejo3
+宅	596 5k4
+宇	m3
+守	g.3
+安	0
+宋	nj/4
+完	j06
+宎	ul3
+宏	cj/6
+宒	5jp
+宓	au4 zj6
+宕	2;4
+宗	yj/
+官	ej0
+宙	5.4
+定	2u/4
+宛	j03 m0
+宜	u6
+客	dk4
+宣	vm0
+室	g4
+宥	u.4
+宦	cj04
+宧	u6
+宨	wul3
+宬	t/6
+宭	fmp6
+宮	ej/
+宰	y93
+害	c94 ck6
+宴	u04
+宵	vul
+家	ej ru8
+宸	tp6
+容	bj/6
+宿	nj4 vu.3 vu.4
+寀	gp3 h93
+寁	y03
+寂	ru6
+寄	ru4
+寅	up6
+密	au4
+寇	d.4
+寊	5p
+寋	ru03
+富	zj4
+寍	su/6
+寎	1u/4
+寐	ao4
+寑	fup3
+寒	c06
+寓	m4
+寔	g6
+寖	rup4
+寗	su/4 su/6
+寘	54
+寙	m3
+寞	ai4
+察	t86
+寠	rm4
+寡	ej83
+寢	fup3
+寣	cj
+寤	j4
+寥	xul6
+實	g6
+寧	su/6
+寨	594
+審	gp3
+寪	jo3
+寫	vu,3 vu,4
+寬	dj0
+寮	xul6
+寯	rmp4
+寰	cj06
+寱	u4
+寲	u6
+寵	tj/3
+寶	1l3 1l7
+寸	hjp4
+寺	n4
+封	z/
+尃	zj
+射	g6 gk4 u,4 u4
+將	fu; ru; ru;4
+專	5j0
+尉	jo4 m4
+尊	yjp
+尋	vmp6 vup6
+尌	gj4
+對	2jo4
+導	2l3 2l4
+小	vul3
+尐	ru
+少	gl3 gl4
+尒	-3
+尖	ru0
+尚	g;4
+尛	a86
+尟	vu03
+尢	j;
+尤	u.6
+尥	xul4
+尨	a;6 q;6 a/6
+尪	j;
+尬	e84 ru,4
+尰	5j/4 tj/4
+就	ru.4
+尳	ej3
+尷	e0 ru0
+尸	g
+尹	up3
+尺	t3 tk3
+尻	dl
+尼	su6
+尾	jo3 u3
+尿	sul4
+局	rm6
+屁	qu4
+屄	1u 1u3
+居	rm ru
+屆	ru,4
+屇	wu0
+屈	fm
+屋	j
+屌	2ul3
+屍	g
+屎	g3 vu
+屏	1u/3 qu/6
+屐	ru
+屑	vm,4 vu,4
+屔	su6
+展	503
+屖	vu
+屘	a03
+屙	k
+屜	vu,4 wu4
+屝	zo4
+屠	wj6 tj6
+屢	xm3
+屣	vu3
+層	h/6
+履	xm3
+屧	vu,4
+屨	rm4
+屩	rm,6
+屪	xul6
+屬	5j3 gj3
+屭	vu4
+屮	tk4
+屯	5jp wjp6 tjp6
+山	g0
+屳	vu0
+屴	xu4
+屹	u4
+屺	fu3
+屻	bp4
+屼	j4
+屾	gp
+岆	ul3
+岈	vu8
+岉	j4
+岊	ru,6
+岋	k4
+岌	ru6
+岍	fu0
+岏	j06
+岐	fu6
+岑	hp6
+岒	fu06
+岓	fu6
+岔	t84
+岕	ru,4
+岝	593 yk6
+岟	u;3
+岠	rm4
+岡	e;
+岢	dk3
+岣	e.3
+岤	vm,4
+岦	xu4
+岧	wul6
+岨	fm
+岩	u06
+岪	zj6
+岫	vu.4
+岬	ru83
+岭	xu/6
+岮	wji6
+岱	294
+岳	m,4
+岵	cj4
+岶	qi4
+岷	aup6
+岸	04
+峆	ck
+峇	18 dk
+峈	xji4
+峉	k
+峊	zj4
+峋	vmp vmp6
+峌	2u,6
+峏	-3
+峐	e9
+峒	wj/6 2j/4
+峓	u6
+峔	aj3
+峖	0
+峗	jo3
+峙	54
+峚	au4
+峛	xu3
+峟	u.4
+峨	k6
+峪	m4
+峬	1j
+峭	ful4
+峮	fmp
+峯	z/
+峰	z/
+峱	sl
+峴	vu04
+島	2l3
+峷	gp
+峸	t/6
+峹	wj6
+峻	rmp4
+峽	vu86
+峿	j6
+崀	x;6
+崁	d03
+崆	dj/
+崇	tj/6
+崋	cj84 cj86
+崌	rm
+崍	x96
+崎	fu6
+崏	aup6
+崑	djp
+崒	yj6
+崔	hjo
+崖	u96
+崗	e; e;3
+崙	xjp6
+崚	x/6
+崛	rm,6
+崞	eji
+崟	up6
+崠	2j/
+崢	5/ t/6
+崣	jo3
+崤	ul6
+崥	qu3
+崦	u0
+崧	nj/
+崨	ru,6
+崩	1/
+崮	ej4
+崰	y
+崱	yk6
+崲	cj;6
+崳	m6
+崴	jo
+崵	u;6
+崶	z/
+崷	fu.6
+崹	wu6
+崺	u3
+崼	g4
+崽	y93
+崿	k4
+嵀	5j4
+嵁	d0
+嵂	xm4
+嵃	u03
+嵇	ru
+嵉	wu/6
+嵊	g/4
+嵋	ao6
+嵌	d03 fu0 fu04
+嵎	m6
+嵐	x06
+嵑	rm,6 ru,6
+嵒	u06
+嵕	yj/
+嵙	dk
+嵞	wj6
+嵢	h;
+嵣	2;
+嵥	ru,6
+嵧	xu.6
+嵨	j3
+嵩	nj/
+嵫	y
+嵬	jo6
+嵯	hji6
+嵱	m/6
+嵲	su,4
+嵷	nj/3 yj/
+嵹	ru;4
+嵺	xul6
+嵼	t03
+嵽	2u4 2u,6
+嵾	hp
+嵿	2u/3
+嶀	2u,6 wj
+嶁	x.3
+嶂	5;4
+嶄	503 t06
+嶆	hl6
+嶇	fm
+嶈	fu;
+嶉	yjo
+嶊	yjo3
+嶍	vu6
+嶒	h/6
+嶓	1i
+嶔	fup
+嶕	rul
+嶗	xl6
+嶙	xup6
+嶚	xul6
+嶜	rup
+嶝	2/4
+嶞	2ji4
+嶟	yjp
+嶠	rul4
+嶡	ejo4 rm,6
+嶢	ul6
+嶧	u4
+嶨	vm,
+嶩	sl6
+嶪	u,4
+嶬	u
+嶭	k4
+嶮	vu03
+嶯	ru6
+嶰	vu,4
+嶱	dk3
+嶴	l4
+嶵	yjo4
+嶷	u6 su4
+嶸	bj/6 cj/6
+嶺	xu/3
+嶼	m3
+嶽	m,4
+巀	ru,6
+巂	njo3 vu
+巃	xj/6
+巆	u/6
+巇	vu
+巉	t06
+巋	djo
+巍	jo6
+巏	fm06
+巑	hj06
+巒	xj06
+巔	2u0
+巕	su,4
+巖	u06
+巘	u03
+川	tj0
+州	5.
+巟	cj;
+巠	ru/
+巡	vmp6
+巢	tl6
+工	ej/
+左	yji3
+巧	ful3
+巨	rm4
+巫	j j6
+差	h t8 t84 t9 hji
+己	ru3
+已	u3
+巳	n4
+巴	18 187
+巷	vu;4
+巹	rup3
+巽	vmp4 njp4
+巾	rup
+巿	zj6
+市	g4
+布	1j4
+帄	2u/
+帆	z0 z06
+帊	q84
+希	vu
+帎	204
+帑	w;3 sj6
+帔	qo4
+帕	q84
+帖	wu, wu,3 wu,4
+帗	zj6
+帘	xu06
+帙	54
+帚	5.3
+帛	1i6
+帝	2u4
+帟	u4
+帠	u4
+帡	qu/6
+帢	fu84
+帣	rm04
+帤	bj6
+帥	gj94 gji4
+帨	gjo4
+帩	ful4
+師	g
+席	vu6
+帳	5;4
+帴	g8 ru03 h06
+帶	294
+帷	jo6
+常	t;6
+帽	al4
+帾	2j3
+幀	5/4
+幁	vm
+幃	jo6
+幄	ji4
+幅	zj6 1u
+幊	ej/
+幋	q06
+幌	cj;3
+幍	2l wl
+幎	au4
+幏	ru8
+幔	a04
+幕	aj4 ai4
+幗	eji6
+幘	yk6
+幙	aj4
+幛	5;4
+幝	t03
+幟	54
+幠	cj
+幡	z0
+幢	tj;6 5j;4
+幣	1u4
+幦	au4
+幧	ful
+幨	204 t0
+幩	zp6
+幪	a/6
+幫	1;
+幬	t.6 2l4
+幭	au,4
+幮	tj6
+幯	ru,
+幰	vu03
+干	e0
+平	qu/6 qu06
+年	su06
+幵	ru0
+并	1u/4
+幸	vu/4
+幹	e04 c06
+幻	cj04
+幼	u.4
+幽	u.
+幾	ru ru3
+庀	qu3
+庂	yk4
+庄	5j;
+庇	1u4
+庈	fup6
+庉	2jp4 wjp6
+床	tj;6
+庋	ru3 ejo3
+庌	u83
+庍	194
+序	vm4
+底	2u3 2k7
+庖	ql6
+店	2u04
+庚	e/
+庛	h
+府	zj3
+庠	vu;6
+庢	54
+庣	wul
+庤	54
+庥	vu.
+度	2j4 2ji4
+座	yji4
+庨	ful vul
+庪	ejo3
+庫	dj4 gk4
+庬	a;3 q;6 a/3
+庭	wu/6
+庮	u.3
+庰	1u/3
+庱	t/3
+庲	x96
+庳	1u4 1o
+庴	ru6
+庵	0
+庶	gj4
+康	d;
+庸	m/
+庹	wji3
+庾	m3
+廁	h4 hk4 n4
+廂	vu;
+廄	ru.4
+廆	cjo4
+廇	xu.4
+廈	g84 vu84
+廉	xu06
+廊	x;6
+廋	n.
+廌	ru0 54
+廎	fu/3
+廑	rup4 fup6
+廒	l6
+廓	dji4
+廔	x.6
+廕	up4
+廖	xul4
+廗	294
+廘	xj4
+廙	u4
+廚	tj6
+廛	t06
+廜	wj6
+廝	n
+廞	vup fup
+廟	aul4
+廠	t;3
+廡	j3
+廢	zo4
+廣	ej;3
+廥	ej94 dj94
+廦	1u4
+廧	fu;6
+廨	vu,4 ru,4
+廩	xup3
+廬	xj6
+廮	u/6
+廯	vu0
+廱	m/
+廲	xu6
+廳	wu/
+延	u06
+廷	wu/6
+建	ru04
+廾	ej/3
+廿	su04
+弁	1u04 q06
+异	u4
+弄	sj/4 xj/4
+弅	zp6
+弇	u03
+弈	u4
+弊	1u4
+弋	u4
+弌	u
+弍	-4
+弎	n0
+式	g4
+弒	g4
+弓	ej/
+弔	2ul4
+引	up3
+弗	zj6
+弘	cj/6
+弚	wjo6
+弛	g3 t6
+弝	184
+弟	2u4 2u7 wu4
+弢	wl
+弣	zj3
+弤	2u3
+弦	vu06
+弧	cj6
+弨	tl
+弩	sj3
+弭	au3
+弮	fm0
+弰	gl
+弱	bji4
+弳	ru/4
+張	5;
+弶	ru;4
+強	fu;3 fu;6 ru;4
+弸	1/ q/6
+强	fu;3 fu;6 ru;4
+弼	1u4
+彀	e.4
+彃	1u4
+彄	d.
+彅	ru03
+彆	1u,4
+彈	204 w06
+彉	dj;4 dji4
+彊	fu;6 ru;4
+彋	cj/6
+彌	au6
+彎	j0
+彏	rm,6
+彔	xj4
+彖	wj04
+彗	cjo4
+彘	54
+彙	cjo4
+彞	u6
+形	vu/6
+彣	jp4 jp6
+彤	wj/6
+彥	u04
+彧	m4
+彩	h93
+彪	1ul
+彫	2ul
+彬	1up
+彭	q/6
+彯	qul4
+彰	5;
+影	u/3
+彳	t4
+彴	5ji6 1i6
+彶	ru6
+彷	z;3 q;6
+彸	5j/
+役	u4
+彼	1u3
+彽	2u
+彾	xu/3
+彿	zj6
+往	j;3
+征	5/
+徂	hj6
+待	29 294
+徆	vu
+徇	vmp4 vmp6
+很	cp3
+徉	u;6
+徊	cj96 cjo6
+律	xm4
+後	c.4
+徐	vm6
+徑	ru/4
+徒	wj6
+徖	hj/6
+得	2k6 2k7 2o3 293
+徘	q96
+徙	vu3
+徛	fu ru4
+徜	t;6
+從	hj/ hj/6 yj/4
+徟	5.
+徠	x96
+御	m4 u84
+徥	g4 t6
+徦	ru83
+徨	cj;6
+復	zj4 z.4
+循	vmp6
+徫	jo3
+徬	q;6 1;4
+徭	ul6
+微	jo6
+徯	vu
+徲	t6
+徵	5/ 53
+徶	1u,6
+德	2k6
+徹	tk4
+徻	jo4
+徼	rul3 rul4 ul
+徽	cjo
+徾	ao6
+徿	xj/4
+忀	vu;
+忁	1l4
+心	vup
+必	1u4
+忉	2l
+忌	ru4
+忍	bp3
+忏	fu0 fu03
+忐	w03
+忑	wk4
+忒	wk4
+忔	fu4
+忕	294 w94 g4
+忖	hjp3
+志	54
+忘	j;4
+忙	a;6
+忝	wu03
+忞	aup6
+忠	5j/
+忡	tj/
+忣	ru6
+忤	j3
+忥	vu4
+忨	j04
+忪	5j/ nj/
+快	dj94
+忭	1u04
+忮	54
+忱	tp6
+忳	wjp6
+忴	fu06
+念	su04
+忷	vm/
+忸	sm4 su.3
+忺	vu0
+忻	vup
+忽	cj
+忿	zp4
+怀	cj96
+怉	1l3
+怊	tl
+怋	aup6
+怍	yji4
+怎	yk3 yp3
+怏	u;4
+怐	d.4
+怑	104
+怒	sj4
+怓	sl6
+怔	5/ x/4
+怕	q84
+怖	1j4
+怗	wu, 50
+怙	cj4
+怚	rm4
+怛	286
+怜	xu/6
+思	n n7 n9
+怞	5.4
+怠	294
+怡	u6
+怢	wj6
+怤	zj
+急	ru6
+怦	q/
+性	vu/4
+怨	m04
+怩	su6
+怪	ej94
+怫	zj6 zo4 1o4
+怬	vu4 n4
+怭	1u4
+怮	u.
+怯	fm,4 fu,4
+怲	1u/3
+怳	cj;3
+怴	vm4
+怵	tj4
+怹	w0
+恁	bp4 sup6
+恂	vmp6
+恃	g4
+恄	vu4
+恅	xl3
+恆	c/6
+恇	dj;
+恉	53
+恌	wul
+恍	cj;3
+恐	dj/3
+恒	c/6
+恓	vu
+恔	vul4
+恕	gj4
+恘	fu.
+恙	u;4
+恚	cjo4
+恛	cjo6
+恝	ru86
+恞	u6
+恟	vm/
+恢	cjo
+恣	y4 h
+恤	vm4
+恥	t3
+恧	sm4
+恨	cp4
+恩	p
+恪	dk4 fm,4
+恫	2j/4 wj/
+恬	wu06
+恭	ej/
+恮	fm06
+息	vu6
+恰	fu84
+恲	q/
+恿	m/3
+悀	m/3
+悁	rm04
+悃	djp3
+悄	ful3
+悅	m,4
+悆	m4
+悇	m4 wj6
+悈	ru,4
+悉	vu
+悊	5k6 fu
+悌	wu4
+悍	c04
+悎	cl4
+悐	wu4
+悒	u4
+悔	cjo3
+悕	vu
+悖	1o4 1i6
+悗	a06 ap3
+悚	nj/3
+悛	fm0
+悜	t/3
+悝	djo
+悟	j4
+悠	u.
+悢	x;3 xu;4
+患	cj04
+您	sup6
+悰	hj/6
+悱	zo3
+悲	1o
+悴	hjo4
+悵	t;4
+悶	ap ap4
+悷	xu4
+悸	ru4
+悹	ej04
+悺	ej04
+悻	vu/4
+悼	2l4
+悽	fu
+悾	dj/
+悿	wu03
+惀	xjp6
+惁	vu
+惄	su4
+情	fu/6
+惆	t.6
+惇	2jp
+惈	eji3
+惊	ru/
+惋	j04
+惌	m0
+惍	rup
+惎	ru4
+惏	xup6 x06
+惑	cji4
+惓	fm0
+惔	u03 w06
+惕	wu4
+惘	j;3
+惙	tji4
+惚	cj
+惛	cjp ap4
+惜	vu6
+惝	w;3 t;3
+惟	jo6
+惠	cjo4
+惡	j j4 k4
+惢	bjo3 nji3
+惤	ru0
+惦	2u04
+惰	2ji4
+惱	sl3
+惲	mp4
+想	vu;3
+惴	5jo4
+惵	2u,6
+惶	cj;6
+惷	tjp3
+惸	fm/6
+惹	bk3
+惺	vu/
+惻	hk4
+惼	1u03
+惾	yj/
+惿	wu6
+愀	ful3 ru.3
+愁	t.6
+愃	vm0
+愄	jo
+愅	ek6
+愆	fu0
+愈	m4
+愉	m6
+愊	1u4
+愋	vm0
+愍	aup3
+愎	1u4
+意	u4 uk4 u7
+愐	au03
+愒	d94 fu4
+愓	2;4 g;
+愔	up
+愕	k4
+愖	tp6 20
+愘	fu84
+愚	m6
+愛	94
+愜	fu,4
+愝	u03
+感	e03 c04
+愣	x/4
+愧	djo4
+愨	fm,4
+愩	ej/
+愫	nj4
+愬	nj4
+愮	ul6
+愯	nj/3
+愲	ej3
+愴	tj;4
+愶	vu,6
+愷	d93
+愼	gp4
+愾	d94 vu4
+愿	m04
+慀	vu,6
+慁	cjp4
+慄	xu4
+慅	nl hl3
+慆	wl
+慇	up
+慈	h6
+慉	vm4
+慊	fu04 fu,4
+態	w94
+慌	cj;
+慍	mp4
+慎	gp4
+慏	au/3
+慒	hj/6
+慓	qul
+慕	aj4
+慖	eji6
+慘	h03
+慚	h06
+慛	hjo6
+慝	wk4
+慞	5;
+慟	wj/4
+慡	gj;3
+慢	a04
+慣	ej04
+慥	yl4 hl4
+慦	ru.4
+慧	cjo4
+慨	d93 d94
+慪	.
+慫	nj/3
+慬	rup3 fup6
+慮	xm4
+慰	jo4
+慱	wj06
+慲	a06
+慳	fu0
+慴	5k6
+慵	m/
+慶	fu/4
+慷	d; d;3
+慹	56
+慺	xm6 x.6
+慼	fu
+慾	m4
+憀	xul6
+憂	u.
+憃	tj; tj/
+憉	q/6
+憊	1o4
+憋	1u,
+憍	rul ful6
+憎	y/
+憐	xu06
+憑	qu/6
+憒	djo4
+憓	cjo4
+憔	ful6
+憖	up4
+憚	204
+憛	w06
+憝	2jo4
+憟	nj4
+憡	hk4
+憢	vul
+憤	zp4
+憧	tj/
+憨	c0
+憩	fu4
+憪	vu06
+憫	aup3
+憬	ru/3
+憭	xul3
+憮	j3
+憯	h03
+憰	rm,6
+憱	t.4 hj4
+憲	vu04
+憳	w03
+憴	g/6
+憵	qu
+憶	u4
+憸	vu0
+憺	204
+憼	ru/3
+憾	c04
+憿	rul
+懁	cj06 vm0
+懂	2j/3
+懃	fup6
+懅	fm6 rm4
+懆	hl3
+懇	dp3
+懈	vu,4
+應	u/ u/4
+懊	l4
+懋	al4 a.4
+懌	u4
+懍	xup3
+懘	t4
+懞	a/3
+懟	2jo4
+懠	fu6
+懣	ap4
+懤	t.6
+懥	54
+懦	sji4
+懧	sji4
+懨	u04
+懩	u;3
+懪	1i6
+懫	56
+懭	dj;4
+懮	u.
+懰	xu.6
+懱	au,4
+懲	t/6
+懵	a/3 a/6
+懶	x03
+懷	cj96
+懸	vm06
+懹	b;4
+懺	t04
+懻	ru4
+懼	rm4
+懽	cj0
+懾	5k6 gk4
+懿	u4
+戀	xu04
+戁	s03
+戃	w;3
+戄	rm,6
+戇	5j;4 e;4
+戈	ek
+戉	m,4
+戊	j4
+戌	vm
+戍	gj4
+戎	bj/6
+成	t/6
+我	ji3 k3
+戒	ru,4
+戔	ru0
+戕	fu;6
+或	cji4
+戙	2j/4
+戚	fu hj4
+戛	ru86
+戟	ru3
+戠	g4 t4
+戡	d0
+戢	ru6
+戣	djo6
+戤	e94
+戥	2/3
+戧	tj; fu; fu;4
+戩	ru03
+截	ru,6
+戫	m4
+戭	u03 up3
+戮	xj4
+戰	504
+戲	cj vu4 cjo
+戳	tji
+戴	294
+戶	cj4
+戺	g4
+戽	cj4
+戾	xu4
+房	z;6
+所	nji3
+扁	1u03 qu0
+扂	2u04
+扃	rm/
+扆	u3
+扇	g0 g04
+扈	cj4
+扉	zo
+扊	u03
+手	g.3
+才	h96
+扎	58 586
+扐	xk4
+扑	qj
+扒	18 q86
+打	283 286
+扔	b/ b/3
+托	wji
+扙	5;4
+扚	2ul
+扛	d;6 e;
+扜	m
+扞	c04
+扠	t8 583
+扡	u3
+扢	ej3 vu4
+扣	d.4
+扤	j4
+扦	fu0
+扭	su.3
+扮	104
+扯	tk3
+扰	u.4
+扱	vu
+扲	fu06
+扳	10 q0
+扴	ru86
+扶	zj6
+扷	l4
+批	qu
+扺	2u3 53
+扻	y4
+扼	k4
+扽	2jp4
+找	5l3
+承	t/6
+技	ru4
+抁	u03
+抃	1u04
+抄	tl
+抆	jp4
+抇	cj6
+抈	m,4
+抉	rm,6
+把	183 184 193
+抌	5p3 203
+抎	mp3
+抏	j06
+抑	u4
+抒	gj
+抓	5j8 tj83 5l
+抔	q.6
+投	w.6
+抖	2.3
+抗	d;4
+折	5k 5k6 gk6
+抨	q/
+抩	w0
+抪	qj
+披	qu qo
+抬	w96
+抭	ul3
+抮	5p3
+抯	58
+抰	u;3
+抱	1l4
+抳	su3
+抴	u4 u,4
+抵	2u3 53
+抶	t4
+抹	ai3
+抻	gp4 tp
+押	u8 u86
+抽	t.
+抾	fm
+抿	aup3
+拂	zj6 1u4
+拄	5j3
+拆	t9 tk4
+拇	aj3
+拈	su03 su06 2u0
+拉	x8
+拊	zj3
+拋	ql
+拌	104 q04
+拍	q9 1i6 q8 qi4
+拎	xu/
+拏	s86
+拐	ej93
+拑	fu06
+拒	rm4
+拓	w84 wji4
+拔	186
+拖	wji
+拗	l4 su.4 ul4 m4
+拘	rm
+拙	5ji6
+拚	q04
+招	5l ful6 gl6
+拜	194
+拫	cp6
+括	dji4 ej8
+拭	g4
+拮	ru,6
+拯	5/3
+拰	sup3
+拱	ej/3
+拲	ej/3
+拳	fm06
+拴	gj0
+拶	y03 y86
+拷	dl3
+拸	t3
+拹	vu,6
+拺	hk4
+拻	cjo
+拼	qup
+拽	5j9 5j94 u,4
+拾	g6 gk4
+拿	s86
+持	t6
+挂	ej84
+挃	54
+指	53
+挈	fu,4
+按	04
+挋	5p4
+挌	ek6
+挍	rul4
+挏	2j/4
+挐	bj6 s86
+挑	wul wul3
+挓	58
+挔	xm3
+挕	2u,6
+挖	j8
+挨	9
+挩	wji
+挪	sji6
+挫	hji4
+挬	1i6
+挭	e/3
+振	5p4
+挲	nji g87 n87
+挳	d/ d/3
+挴	ao3
+挶	rm6
+挸	ru03
+挹	u4
+挺	wu/3
+挻	g0
+挼	sji4 cjo
+挽	j03
+挾	ru86 vu,6 vu86
+捀	z/
+捁	rul3
+捂	j3
+捃	rmp4
+捄	ru.4
+捅	wj/3
+捆	djp3
+捇	cji4
+捈	wj6
+捉	5ji
+捊	q.6
+捋	xji xk4 xm3
+捌	18
+捍	c04
+捎	gl
+捏	su,
+捐	rm0
+捔	rm,6 5ji6
+捕	1j3
+捗	1j4
+捘	yjp4
+捙	u4
+捚	59
+捥	j04
+捧	q/3
+捨	gk3
+捩	xu,4 xu4
+捫	ap6
+捭	193 1i4
+据	rm rm4
+捯	2l6 2l3
+捰	ji3
+捱	96
+捲	rm03
+捵	tp3
+捶	tjo6
+捷	ru,6
+捸	wj
+捺	s84
+捻	su03 su,
+捼	sji6
+捽	yj6 yji6
+掀	vu0
+掁	t/6
+掂	2u0
+掃	nl3 nl4
+掄	xjp xjp6
+掅	fu/4
+掇	2ji 2ji6 2ji7
+授	g.4
+掉	2ul4
+掊	q.6
+掌	5;3
+掎	ru3
+掏	wl
+掐	fu8
+掑	fu6
+排	q96
+掔	fu0
+掖	u4 u, u,4
+掗	u83
+掘	rm,6
+掙	5/ 5/4
+掛	ej84
+掜	u3
+掝	cji4
+掞	g04 u04
+掟	2u/4
+掠	xm,4
+採	h93
+探	w0 w04
+掣	tk4
+掤	1u/
+接	ru,
+控	dj/4
+推	wjo
+掩	u03
+措	hji4
+掫	y.
+掬	rm6
+掭	wu04
+掮	fu06
+掯	dp4
+掰	19
+掱	g.3
+掽	q/4
+掾	m04
+揀	ru03
+揂	ru.
+揃	ru0
+揄	m6 ul6 u.6
+揅	u06
+揆	djo6
+揇	s03
+揈	cj/
+揉	b.6
+揊	qu4 1u4
+揋	jo
+揌	n9
+揍	y.4
+揎	vm0
+描	aul6
+提	g6 wu6 2u
+插	t8
+揓	g4
+揕	5p4
+揖	u ru6
+揗	gjp3
+揘	c/6
+揙	1u04
+揚	u;6
+換	cj04
+揜	u03
+揝	y03
+揟	rm vm
+揠	u84
+握	ji4
+揣	tj93
+揤	ru,6 ru6
+揥	wu4
+揧	x84
+揩	d9
+揪	ru.
+揫	ru.
+揭	ru, fu4
+揮	cjo
+揰	tj/4
+揱	gji4 vul
+揲	gk6
+揳	vu,4
+援	m06
+揵	fu06 ru04
+揶	u,6
+揹	1o
+搆	e.4
+搉	fm,4
+搊	t.
+搋	t3 tj9
+搌	503
+損	njp3
+搎	njp
+搏	1i6
+搐	tj4 t.
+搒	1/4
+搓	hji
+搔	nl
+搕	dk4
+搖	ul6
+搗	2l3
+搘	5
+搚	vu,6
+搛	ru0
+搜	n.
+搞	el3
+搟	vu03
+搠	gji4
+搡	n;3
+搢	rup4
+搣	au,4
+搤	k4
+搥	tjo6
+搦	sji4
+搧	g0
+搨	w84
+搪	w;6
+搫	q06 qi6
+搬	10
+搭	28
+搮	xu4
+搯	wl
+搰	cj6
+搳	vu86 cj86
+搴	fu0
+搵	jp4
+搶	fu; fu;3 tj;3
+搷	tp wu06
+搹	k4
+搽	h8 t86
+搾	584
+搿	ek6
+摀	j3
+摁	p4
+摃	ej/4
+摋	g8 n84
+摍	nji
+摎	xul6 ru.
+摐	tj;
+摑	eji6
+摒	1u/4
+摓	z/6
+摔	gj9
+摘	59 5k6 wu4
+摙	xu03
+摛	t
+摜	ej04
+摝	xj4
+摞	xji6
+摟	x. x.3
+摠	yj/3
+摡	e94 vu4
+摥	w;4
+摦	cj84
+摧	hjo
+摨	s96
+摩	ai6 a8
+摫	ejo
+摬	u/4
+摭	56
+摮	l6
+摯	54
+摰	su,4
+摲	g04
+摳	d.
+摴	gj
+摵	nji3 gk4
+摶	wj06
+摷	rul3
+摸	ai ai6 al
+摹	ai6
+摺	5k6
+摻	t0 g0 g03 h04
+摽	1ul qul3
+摿	up
+撂	xm,4 xul4
+撅	rm,
+撇	qu, qu,3
+撈	xl
+撉	2jp
+撊	vu04
+撋	bj06
+撏	vmp6
+撐	t/
+撒	n8 n83
+撓	sl6
+撕	n vu
+撖	fu03 e03
+撘	28
+撙	yjp3
+撚	su03
+撜	5/3 t/6
+撝	cjo
+撞	5j;4 tj;6
+撟	rul3
+撠	ru3
+撢	203 w04
+撣	203 g04
+撤	tk4
+撥	1i
+撦	tk3
+撩	xul xul6
+撫	zj3
+撬	ful ful4
+播	1i 1i4
+撮	hji hji4 yji3 yji6 yjo4
+撰	5j04
+撱	wji3
+撲	qj
+撳	fup4
+撻	w84
+撼	c04
+撽	ful4
+撾	5j8
+撿	ru03
+擁	m/ m/3
+擂	xo4 xo6
+擄	xj3 xji3
+擅	g04
+擇	yk6 596
+擉	tji4 tj4
+擊	ru6
+擋	2;3 2;4
+操	hl hl4
+擎	fu/6
+擏	ru/4
+擐	cj04
+擒	fup6
+擔	20 204
+擖	ek3
+擗	qu4
+擘	1i4
+擙	l4
+據	rm4
+擛	u,4
+擠	ru3
+擡	w96
+擢	5ji6
+擣	2l3
+擤	vu/3
+擦	h8
+擧	rm3
+擨	u,6
+擩	bj3 bj4
+擫	u,4
+擬	su3
+擭	cji4
+擯	1up4
+擰	su/3 su/6
+擱	ek
+擲	56
+擳	ru,6
+擴	dji4
+擷	ru,6 vu,6
+擸	xu,4
+擺	193
+擻	n.3
+擼	xj xj3
+擾	bl3
+擿	56 wu4
+攀	q0
+攁	u;3
+攃	n84
+攄	gj
+攆	su03
+攇	vu03
+攉	cji4
+攍	u/6
+攎	xj6
+攏	xj/3
+攐	fu0
+攓	fu0
+攔	x06
+攕	n0 vu0
+攖	u/
+攗	ao6
+攘	b;3 b;6
+攙	t0
+攛	hj0
+攜	vu vu,6
+攝	gk4 su,4
+攠	au6
+攡	xu6
+攢	hj06 y03
+攣	xm06 xu04
+攤	w0
+攥	yj04
+攦	xu4
+攧	2u0
+攩	2;3
+攪	el3 rul3
+攫	rm,6
+攬	x03
+攭	xu4 xji3
+攮	s;3
+支	5
+攲	fu
+收	g.
+攷	dl3
+攸	u.
+改	e93
+攻	ej/
+攽	10
+放	z;3 z;4
+政	5/4
+敁	2u0
+敃	aup3
+故	ej4
+效	vul4
+敉	au3
+敊	tj4
+敏	aup3
+救	ru.4
+敓	2ji6
+敔	m3
+敕	t4
+敖	l4 l6
+敗	194
+敘	vm4
+教	rul rul4
+敜	su,4
+敝	1u4
+敞	t;3
+敢	e03
+散	n03 n04
+敤	dk3
+敥	u04
+敦	2jp 2jo 2jo4
+敧	fu3
+敪	2ji6
+敬	ru/4
+敯	aup3 cjp
+敲	ful
+敳	96
+整	5/3
+敵	2u6
+敶	5p4 tp6
+敷	zj
+數	gj3 gj4 gji4 hj4 nj4
+敹	xul6
+敺	fm .
+敻	vm/4 vm04
+斀	5ji6
+斁	u4 2j4
+斂	xu04
+斃	1u4
+斄	xu4
+文	jp4 jp6
+斌	1up
+斐	zo3
+斑	10
+斒	10
+斔	m3
+斕	x06
+斖	jo3
+斗	2.3
+料	xul4
+斛	cj6
+斜	vu,6 vu86 u,6
+斝	ru83
+斞	m3
+斟	5p
+斠	rul4
+斡	ji4 ej03
+斢	w.4
+斤	rup
+斥	t4
+斧	zj3
+斨	fu;
+斪	fm6 rm
+斫	5ji6
+斬	503
+斮	5ji6
+斯	n
+新	vup
+斲	5ji6
+斳	fup6
+斶	tj4
+斷	2j04
+斸	5j3
+方	z;
+斻	c;6
+於	j m6
+施	g u6 u4
+斿	u.6
+旁	1;4 q;6
+旂	fu6
+旃	50
+旄	al4 al6
+旅	xm3
+旆	qo4
+旋	vm04 vm06
+旌	ru/
+旍	ru/
+旎	su3
+族	yj6
+旐	5l4
+旒	xu.6
+旓	gl
+旖	u3
+旗	fu6
+旚	qul
+旛	z0
+旝	ej94 dj94
+旞	njo4
+旟	m6
+旡	ru4
+既	ru4
+日	b4 au4
+旦	204
+旨	53
+早	yl3
+旬	vmp6
+旭	vm4
+旮	e8 vm4
+旯	x86
+旰	e04
+旱	c04
+旲	w96
+旳	2u4
+旴	vm
+旵	t03
+旺	j;4
+旻	aup6
+旼	aup6
+旽	wjp
+昀	mp6
+昂	;6
+昃	yk4
+昄	103
+昅	ru,6
+昆	djp
+昇	g/
+昈	cj4
+昉	z;3
+昊	cl4
+昋	ejo4
+昌	t;
+昍	vm0
+明	au/6
+昏	cjp
+昐	zp
+昑	fup3
+昒	cj
+易	u4
+昔	vu6 hji4
+昕	vup
+昜	u;6
+昝	y03
+星	vu/
+映	u/4
+昡	vm04
+昢	qo3
+昤	xu/6
+春	tjp
+昦	cl4
+昧	ao4
+昨	yji6
+昫	vm4
+昭	5l
+昮	yj/4
+是	g4
+昱	m4
+昲	zj6 zo4
+昳	2u,6 u4
+昴	al3
+昵	su3
+昶	t;3
+昹	93
+昺	1u/3
+晁	5l 5l4 tl6
+時	g6
+晃	cj;3 cj;4
+晅	vm0
+晇	dj8 vm
+晉	rup4
+晊	53
+晌	g;3
+晏	u04
+晑	vu;3
+晒	g94
+晙	rmp4
+晚	j03
+晛	vu04
+晜	djp
+晝	5.4
+晞	vu
+晟	t/6 g/4
+晡	1j
+晢	5k 5k6 5k7
+晤	j4
+晥	c04
+晦	cjo4
+晧	cl4
+晨	tp6
+晪	wu03
+晬	yjo4
+普	qj3
+景	ru/3 u/3
+晰	vu
+晱	g03
+晴	fu/6
+晶	ru/
+晷	ejo3
+晹	u4
+智	54
+晻	03 u03
+晼	j03
+晾	xu;4
+暀	j;3
+暄	vm0
+暆	u6
+暇	vu84 vu86
+暈	mp mp4 up4
+暉	cjo
+暋	aup6
+暌	djo6
+暍	ck4 u,4
+暐	jo3
+暑	gj3
+暔	s06
+暕	ru03
+暖	sj03 vm0
+暗	04
+暘	u;6
+暙	tjp
+暝	au/4 au/6
+暟	d93
+暠	el3
+暡	j/3
+暢	t;4
+暨	ru4
+暪	ap3
+暫	504 y04
+暮	aj4
+暯	ai4
+暰	hj/
+暱	su4
+暲	5;
+暴	1l4 qj4
+暵	c04
+暷	tj06
+暸	xul3
+暹	vu0
+暺	204
+暻	ru/3
+暽	xup6
+暾	wjp
+曀	u u4
+曄	u,4
+曆	xu4
+曇	w06
+曈	wj/6
+曉	vul3
+曊	zo4
+曌	5l4
+曏	vu;4
+曒	rul3
+曖	94
+曘	bj6
+曙	gj4
+曚	a/6
+曛	vmp
+曜	m,4 ul4
+曝	qj4
+曞	xu4
+曠	dj;4
+曣	u04
+曤	cji4
+曦	vu
+曨	xj/6
+曩	s;3
+曫	xj06
+曬	g94
+曭	w;3
+曮	u03
+曰	m,
+曲	fm fm3
+曳	u4 u,4
+更	e/ e/4 ru/
+曶	cj
+曷	ck6
+書	gj
+曹	hl6
+曼	a04 j04
+曾	h/6 y/
+替	wu4
+最	yjo4
+朁	h03
+會	cjo3 cjo4 dj94 ejo4
+朄	up4
+朅	fu,4
+月	m,4
+有	u.3 u.4
+朊	bj03
+朋	q/6
+服	zj6
+朏	zo3
+朐	fm6
+朒	sm4
+朓	wul4
+朔	gji4
+朕	5p4
+朗	x;3
+朘	rm0
+望	j;4
+朝	5l tl6
+期	fu6 ru
+朠	u/
+朡	yj/3
+朢	j;4
+朣	wj/6
+朦	a/6
+朧	xj/6
+木	aj4
+未	jo4
+末	ai4
+本	1p3
+札	586
+朮	5j6
+朱	5j gj6
+朳	18
+朴	qi4 qj6 qul6
+朵	2ji 2ji3
+朶	2ji3
+朸	xu4
+朹	fu.6
+机	ru
+朻	ru.
+朼	1u3
+朽	vu.3
+朾	wu/6
+朿	h4
+杅	m6
+杆	e0
+杇	j
+杈	t8
+杉	g0 g8
+杋	z06
+杌	j4
+杍	y3
+李	xu3
+杏	vu/4
+材	h96
+村	hjp
+杓	1ul gl6
+杕	2u4 2ji4
+杖	5;4
+杗	a;6
+杙	u4
+杜	2j4
+杝	u6
+杞	fu3
+束	gj4
+杠	e;
+杪	aul3
+杬	m06 j04
+杭	c;6
+杯	1o
+杰	ru,6
+東	2j/
+杲	el3
+杳	aul3 ul3
+杴	vu0
+杵	tj3
+杶	tjp
+杷	187 q86
+杸	gj
+杹	cj84
+杺	vup6
+杻	t.3 su.3
+杼	5j4
+杽	t.3
+松	nj/
+板	103
+极	ru6
+构	e.
+枅	ru
+枆	al6
+枇	qu6
+枉	j;3
+枋	z;
+枌	zp6
+枍	u4
+枎	zj6
+析	vu
+枑	cj4
+枒	u86
+枓	2.3 5j3
+枕	5p3 5p4
+林	xup6
+枘	bjo4
+枙	k4
+枚	ao6
+果	eji3
+枝	5 fu6
+枟	mp4
+枮	vu0
+枯	dj
+枰	qu/6
+枲	vu3
+枳	5 53 ru3
+枴	ej93
+枵	vul
+架	ru84
+枷	ru8
+枸	e. e.3 rm3
+枹	1l zj6
+枺	ai4
+枻	u4
+柀	1u3
+柁	2ji
+柂	u6
+柃	xu/6
+柄	1u/3
+柅	su3
+柆	x8
+柈	q06
+柉	1u0 z06
+柊	5j/
+柋	294
+柌	h6
+柍	u;
+柎	zj
+柏	1i6 193
+某	a.3
+柑	e0 fu06
+柒	fu
+染	b03
+柔	b.6
+柘	5k4
+柙	vu86
+柚	u.4
+柛	gp
+柜	ejo4 rm3
+柝	wji4
+柞	yji4 yk6
+柟	s06
+柢	2u3
+柣	56 2u,6
+柤	58
+查	58 t86
+柦	204
+柧	ej
+柩	ru.4
+柪	l
+柫	1u4 zj6
+柬	ru03
+柭	1i
+柮	2ji4
+柯	dk
+柰	s94
+柱	5j4
+柲	1u4
+柳	xu.3
+柴	t96 594
+柵	584 g04
+柶	n4
+柷	5j4 tj4
+柸	qo
+柺	ej93
+柼	ul6
+柿	g4
+栃	xu4
+栒	vmp6
+栓	gj0
+栔	fu4
+栖	fu vu
+栗	xu4
+栘	t6 u6
+栚	5p4
+栝	ej8
+栟	1u/ qu/6
+栠	bp3
+校	rul4 vul4
+栥	y
+栦	t.6
+栨	h4 ru,6
+栩	vm3
+株	5j
+栫	ru04
+栭	-6
+栮	-3
+栯	m4
+栱	ej/3
+栲	dl3
+栳	xl3
+栴	50
+栵	xu4
+核	ck6
+根	ep
+栺	53
+栻	t4 g4
+格	ek6
+栽	y9
+桀	ru,6
+桁	c/6 c;6
+桂	ejo4
+桃	wl6
+桄	ej; ej;4
+桅	jo6
+框	dj; dj;4
+案	04
+桉	04
+桋	u6
+桌	5ji
+桍	dj
+桎	54 56
+桏	fm/6
+桐	wj/6
+桑	n;
+桓	cj06
+桔	rm6 ru,6
+桫	nji
+桭	5p4
+桮	1o
+桯	wu/ u/6
+桱	ru/4
+桲	1i6
+桴	zj6
+桵	bjo3
+桶	wj/3
+桷	rm,6
+桸	vu
+桹	x;6
+桻	z/
+桼	fu
+桽	jp3
+桾	rmp
+桿	e03
+梁	xu;6
+梂	fu.6
+梃	wu/3
+梅	ao6
+梆	1;
+梇	xj/4
+梉	5j;
+梊	2u4
+梋	vm0
+梌	wj6
+梏	ej4
+梐	1u4
+梑	2u6
+梒	c06
+梓	y3
+梔	5
+梖	1o4
+梗	e/3
+梛	sji6
+梜	ru86 ru,6
+條	wul6
+梟	vul
+梠	xm3
+梡	cj04 cj06 cjp4 dj03
+梢	gl
+梣	hp6 tp6
+梤	zp
+梧	j6
+梨	xu6
+梩	xu6
+梪	2.4
+梬	u/3
+梭	nji
+梮	rm6
+梯	wu
+械	vu,4 ru,4
+梱	djp3
+梲	5ji6 wji
+梳	gj
+梴	t0
+梵	z04
+棄	fu4
+棆	xjp6
+棇	hj/
+棈	fu04
+棉	au06
+棋	fu6 ru
+棌	h93
+棍	ejp4
+棎	t06
+棐	zo3
+棑	q96
+棒	1;4
+棓	q.3 1;4
+棔	cjp
+棕	yj/
+棖	t/6
+棗	yl3
+棘	ru6
+棚	q/6
+棜	m4
+棝	ej4
+棟	2j/4
+棠	w;6
+棡	e;
+棣	2u4 wu4
+棦	t/
+棧	504
+棨	fu3
+棩	m0
+棪	u03
+棫	m4
+棬	fm0
+森	np
+棯	bp3
+棰	tjo6
+棱	x/6
+棲	fu vu
+棳	5ji6
+棴	zj6
+棵	dk
+棶	x96
+棷	y.
+棸	y.
+棹	5ji 5l4
+棺	ej0
+棻	zp
+棼	zp6
+棽	tp gp
+椄	ru,
+椅	u3
+椆	t.6
+椇	rm3
+椈	rm6
+椊	yji6
+椋	xu;6
+椌	fu;
+植	56
+椎	5jo tjo6
+椏	u8
+椐	rm
+椑	194 1o qu6
+椒	rul
+椓	5ji6
+椔	y
+椕	1up
+椗	2u/4
+椥	5
+椪	q/4
+椯	2ji6
+椰	u,6
+椲	jo3
+椳	jo
+椴	2j04
+椵	ru83
+椷	ru0
+椸	u6
+椹	gp4 5p
+椻	u04
+椼	u03
+椽	tj06
+椿	tjp
+楀	m3
+楁	ck6
+楂	58 t86
+楄	1u0 qu06
+楅	1u4 zj6
+楈	vm
+楉	bji4
+楊	u;6
+楋	x84
+楌	u06
+楎	cjp6
+楏	djo6
+楑	djo6
+楒	n
+楓	z/
+楔	vu,4
+楖	ru6 ru,6
+楗	ru04 rm04
+楘	aj4
+楙	al4 a.4
+楚	tj3
+楛	cj4 dj3
+楜	cj6
+楝	xu04
+楞	x/4 x/6
+楟	wu/6
+楠	s06
+楢	u.6
+楣	ao6
+楥	vm04
+楦	vm04
+楨	5p
+楩	qu06
+楪	2u,6
+楫	ru6
+楬	ru,6 fu84
+業	u,4 su,4
+楮	tj3
+楯	gjp3
+楰	m6
+楱	h.4
+楴	2u4
+極	ru6
+楶	ru,6
+楷	d93
+楸	fu.
+楹	u/6
+楺	b.6
+概	e94
+榆	m6
+榍	vu,4
+榎	ru83
+榐	503
+榑	zj4
+榓	au4
+榔	x;6
+榕	bj/6
+榖	ej3
+榗	ru04 rup4
+榙	w83
+榚	ul3
+榛	5p
+榜	1;3 1/4
+榞	m06
+榠	au/6
+榡	nj4
+榣	ul6
+榤	ru,6
+榥	cj;3
+榦	c06 e04
+榧	zo3
+榨	584
+榩	fu06
+榪	a84
+榫	njp3
+榬	m06
+榭	vu,4
+榮	bj/6
+榯	g6
+榰	5
+榱	hjo
+榳	wu/6
+榴	xu.6
+榵	bj/6
+榶	w;6
+榷	fm,4
+榹	n
+榻	w84
+榼	dk4
+榽	vu
+榾	ej4
+榿	fu
+槁	el3
+槂	njp
+槃	q06
+槄	wl
+槆	vmp6
+槉	ru6
+槊	gji4
+構	e.4
+槌	tjo6
+槍	fu; t/
+槎	t86
+槏	fu03
+槐	cj96
+槑	ao6
+槓	e;4
+槔	el
+槙	2u0
+槢	vu6
+槤	xu06
+槥	cjo4
+槦	m/6
+槧	fu04
+槨	eji3
+槫	wj06
+槬	cj84
+槭	fu hj4
+槮	np n03
+槱	u.3
+槲	cj6
+槳	ru;3
+槴	cj4
+槷	u4
+槸	u4
+槻	ejo
+槼	ejo
+槽	hl6
+槾	a06
+槿	rup3
+樀	2u4
+樁	5j;
+樂	m,4 ul4 xk4 xl4
+樄	tp6
+樅	hj/
+樆	xu6
+樇	vu.
+樈	fu/6
+樉	gj;3
+樊	z06
+樏	xo3
+樑	xu;6
+樓	x.6
+樔	tl6
+樕	nj4
+樖	dk
+樗	gj
+樘	w;6
+標	1ul qul3
+樛	ru.
+樝	58
+樞	gj
+樟	5;
+樠	ap6 a06
+模	ai6 aj6
+樣	u;4 vu;4
+樥	q/6
+樦	5j4
+樧	g8
+樨	vu vm
+樲	-4
+樴	56
+樵	ful6
+樸	qj6
+樹	gj4
+樺	cj84 cj86
+樻	djo4
+樼	5p
+樽	yjp
+樾	m,4
+樿	503 g04
+橀	vu
+橁	vmp6
+橄	e03
+橆	j3
+橇	ful hjo4
+橈	bl6 sl6
+橉	xup4
+橋	ful6
+橍	bjp4
+橎	z06
+橏	503
+橐	wji6
+橑	xl3
+橔	wjo6
+橕	t/
+橖	w;6
+橘	rm6
+橙	t/6
+橚	nj4
+橛	rm,6
+橝	w06
+橞	cjo4
+機	ru
+橠	sji3
+橡	vu;4
+橢	wji3
+橤	bjo3
+橦	tj;6 wj/6 tj/
+橧	y/
+橨	zp4
+橩	fm/6
+橪	b03
+橫	c/4 c/6
+橭	dj ej
+橯	xl4
+橶	ru6
+橾	gj
+橿	ru;
+檀	w06
+檁	xup3
+檃	up3
+檄	vu6
+檅	njo4
+檇	yjo4
+檉	t/
+檌	yjo4
+檍	u4
+檎	fup6
+檐	u06 up6
+檑	xo6
+檒	z/
+檓	cjo3
+檔	2;3
+檕	ru4
+檖	njo4
+檗	1i4 1i6
+檚	tj3
+檛	5j8
+檜	dj94 ejo4
+檞	ru,3 vu,4
+檟	ru83
+檠	fu/6
+檢	ru03
+檣	fu;6
+檤	2l4
+檥	u3
+檦	1ul3
+檨	gk
+檬	a/6
+檭	up6
+檮	wl6
+檯	w96
+檳	1up 1u/
+檴	cji4
+檶	fu0
+檷	au6 su3
+檸	su/6
+檹	u
+檺	el3
+檻	d03 ru04
+檽	-6 s.4
+櫂	5l4
+櫃	ejo4
+櫅	ru
+櫆	djo6
+櫇	qi6
+櫋	au06
+櫌	u.
+櫍	54
+櫏	fu0
+櫐	xo3
+櫑	xo3 xo6
+櫓	xj3
+櫙	.
+櫚	xm6
+櫛	ru,6
+櫜	el
+櫝	2j6
+櫞	m06
+櫟	xu4
+櫠	zo4
+櫡	5j4
+櫥	tj6
+櫧	5j
+櫨	xj6
+櫪	xu4
+櫫	5j
+櫬	tp4
+櫮	k4
+櫯	nj
+櫰	cj96
+櫱	su,4
+櫳	xj/6
+櫸	rm3
+櫹	vul
+櫺	xu/6
+櫻	u/
+櫼	ru0
+欀	vu;
+欂	1i6
+欃	t0
+欄	x06
+欈	jo6
+欉	hj/4
+權	fm06
+欋	fm6
+欏	xji6
+欐	xu4
+欑	y04 hj06
+欒	xj06
+欓	2;3
+欖	x03
+欗	x06
+欘	5j3
+欙	xo6
+欚	ru xu3
+欞	xu/6
+欠	fu04
+次	h4 y
+欣	vup
+欥	m4
+欨	vm
+欬	d94 dk6
+欭	u4 up
+欯	vu6
+欱	vu84
+欲	m4
+欴	x;6
+欶	gji4 n.4
+欷	vu
+欸	9 93 o4
+欹	u
+欺	fu
+欻	cj tj8 vm4
+欼	t3
+欽	fup
+款	dj03
+欿	d03
+歁	d03
+歂	tj06
+歃	g84
+歅	up
+歆	vup
+歇	vu,
+歈	m6
+歉	fu04
+歊	vul
+歋	u6 u,6
+歌	ek
+歍	j
+歎	w04
+歐	.
+歑	cj
+歔	vm
+歕	qp
+歖	vu
+歙	gk4 vu4
+歛	xu04
+歜	tj4
+歟	m6
+歠	tji4
+歡	cj0
+止	53
+正	5/ 5/4
+此	h3
+步	1j4
+武	j3
+歧	fu6
+歪	j9
+歭	t6
+歲	njo4
+歶	m6
+歷	xu4
+歸	ejo djo4
+歹	293 k4
+死	n3
+歾	ai4
+歿	ai4
+殀	ul3
+殂	hj6
+殃	u;
+殄	wu03
+殆	294
+殈	vm
+殉	vmp4
+殊	gj
+殌	fu/6 rm,6
+殍	qul3
+殎	fu84
+殏	fu.6
+殑	fu/6
+殔	u4
+殕	z.3
+殖	56
+殗	u,4
+殘	h06
+殙	cjp
+殛	ru6
+殞	mp3
+殟	jp j84
+殠	t.4 vu.4
+殢	wu4
+殣	rup3
+殤	g;
+殥	up6
+殦	2ul
+殪	u4
+殫	20 204
+殭	ru;
+殮	xu04
+殯	1up4
+殰	2j6
+殲	ru0
+殳	gj
+段	2j04
+殶	5j4
+殷	u0 up
+殺	g8 g94
+殼	dk6 fm,4 ful4
+殽	ul6
+殿	2u04
+毀	cjo3
+毄	ru
+毅	u4
+毆	.
+毇	cjo3
+毈	2j04
+毉	u
+毊	vul
+毋	j6
+毌	ej0
+母	aj3
+每	ao3
+毐	93
+毒	2j6
+毓	m4
+比	1u3 1u4 qu6
+毖	1u4
+毗	qu6
+毘	qu6
+毚	t06
+毛	al6
+毞	qu6
+毠	ru8
+毢	n9
+毣	aj4 al4
+毤	wji4
+毦	-4
+毧	bj/6
+毨	vu03
+毫	cl6
+毬	fu.6
+毯	w03
+毰	qo6
+毲	2ji6
+毳	hjo4
+毷	al4
+毸	njo n9
+毹	m gj
+毻	wji4
+毼	ck6
+毽	ru04
+毾	w84
+毿	n0
+氀	xm6
+氁	aj6
+氂	xu6 al6
+氃	wj/6
+氄	bj/3
+氅	t;3
+氆	1;3 qj3
+氈	50
+氉	nl4 yl4
+氋	a/6
+氌	xj3
+氍	fm6
+氏	5 g4
+氐	2u 2u3
+民	aup6
+氓	a;6 a/6
+气	fu4
+氕	qu,
+氖	s93
+氘	2l
+氙	vu0
+氚	tj0
+氛	zp
+氟	zj6
+氠	gp
+氡	2j/
+氣	fu4
+氤	up
+氥	vu
+氦	c94
+氧	u;3
+氨	0
+氪	dk4
+氫	fu/
+氬	u84
+氮	204
+氯	xj4 xm4
+氰	fu/
+氳	mp
+水	gjo3 gjo7
+氶	5/3
+永	m/3
+氹	2;4
+氻	xk4
+氾	z04
+氿	ejo3
+汀	wu/
+汁	5
+求	fu.6
+汃	1up q84
+汆	hj0 wjp3
+汊	t84
+汋	5ji6
+汌	tj04
+汍	j06
+汎	z04
+汏	294
+汐	vu4
+汒	a;3
+汔	fu4
+汕	g04
+汗	c04 c06
+汙	j j8 m m6
+汛	vmp4
+汜	n4
+汝	bj3
+汞	cj/4 ej/3
+江	ru;
+池	t6
+污	j
+汥	5
+汧	fu0
+汨	au4
+汩	ej3 m4
+汪	j;
+汭	bjo4
+汯	cj/6
+汰	w94
+汱	fm03
+汲	ru6
+汳	1u04
+汴	1u04
+汶	jp4
+汸	z; q;
+決	rm,6
+汻	cj3
+汽	fu4
+汾	zp6
+沀	vm4
+沁	fup4 gp4
+沂	u6
+沃	ji4 j4
+沄	mp6
+沅	m06
+沆	c;4
+沇	u03
+沈	gp3 tp6
+沉	tp6
+沊	204
+沋	u.6
+沌	2jp4
+沍	cj4
+沎	cji4
+沏	fu fu, fm
+沐	aj4
+沒	ai4 ao6
+沓	w84
+沔	au03
+沕	j4
+沖	tj/
+沘	1u3 qu6
+沙	g8
+沚	53
+沛	qo4
+沜	q04
+沝	5jo3
+沫	ai4
+沬	ao4
+沭	gj4
+沮	rm rm3 rm4
+沰	wji
+沱	wji6
+河	ck6
+沴	xu4
+沶	u6
+沷	zj6
+沸	zj6 zo4
+油	u.6
+沺	wu06
+治	54 t6
+沼	5l3
+沽	ej
+沾	50
+沿	u04 u06
+泀	n
+況	dj;4
+泂	rm/3
+泃	e. rm4
+泄	vu,4 u4
+泅	fu.6
+泆	u
+泇	ru8
+泉	fm06
+泊	1i6 qi4
+泌	1u4 au4
+泍	1p
+泐	xk4
+泑	u.3
+泒	ej
+泓	cj/6
+泔	e0
+法	z83 z84 z86
+泖	al3
+泗	n4
+泙	qu/6 q/
+泚	h3
+泛	z04 z/3
+泜	5 t6
+泝	nj4
+泞	5j3
+泠	xu/6
+泡	ql4
+波	1i qi
+泣	fu4
+泥	su4 su6
+注	5j4
+泩	g/
+泫	vm04
+泬	vm,4
+泭	zj
+泮	q04
+泯	aup3
+泰	w94
+泱	u;
+泲	ru3
+泳	m/3
+泵	1/4
+泹	204
+洀	5.
+洁	ru6
+洃	cjo
+洄	cjo6
+洇	up
+洈	jo6
+洉	c.4
+洊	ru04
+洋	u;6
+洌	xu,4
+洍	n4
+洎	ru4
+洏	-6
+洐	vu/6
+洑	zj6
+洒	n83 vu3 vu03 hjo3
+洖	j6
+洗	vu03 vu3
+洘	dl3
+洙	5j gj
+洚	ru;4
+洛	xji4
+洝	04
+洞	2j/4 wj/6
+洟	u6
+洠	a.6
+洢	u
+津	rup
+洧	jo3
+洨	vul vul6
+洩	vu,4 u4
+洪	cj/6
+洫	vm4
+洬	nj4
+洭	dj;
+洮	ul6 wl6
+洯	fu,4
+洰	rm4
+洱	-3
+洲	5.
+洳	bj4
+洴	1/4 qu/6
+洵	vmp6
+洶	vm/
+洷	54
+洸	cj;3 ej;
+洹	cj06
+洺	au/6
+活	cji6
+洼	j8 ejo
+洽	fu84 vu86
+派	q94
+洿	j
+浀	fm3
+流	xu.6
+浂	u4
+浘	jo3
+浙	5k4
+浚	rmp4
+浞	5ji6
+浟	u.6
+浠	vu
+浡	1i6
+浢	2.4
+浣	cj03 j03
+浤	cj/6
+浥	u4
+浦	qj3
+浧	u/3
+浨	x03
+浩	cl4
+浪	x;4
+浬	xu3
+浭	e/
+浮	zj6 z.6
+浯	j6
+浰	xu4
+浴	m4
+浵	wj/6
+浶	xl6
+海	c93
+浸	rup rup4
+浹	ru86
+浺	tj/
+浼	ao3
+浽	njo
+浾	t/
+浿	qo4
+涀	vu04
+涂	wj6
+涃	djp4
+涅	su,4
+涆	c04
+涇	ru/
+消	vul
+涉	gk4
+涊	su03
+涋	wj
+涌	m/3
+涍	vul
+涎	vu06 u04
+涐	k6
+涑	nj4
+涒	wjp rmp mp
+涓	rm0
+涔	hp6
+涕	wu4
+涗	gjo4
+涘	n4
+涪	zj6
+涫	ej04
+涬	vu/4
+涮	gj04
+涯	u86
+液	u,4 u4
+涳	dj/
+涴	ji4
+涵	c06
+涷	2j/
+涸	ck6 cl4
+涺	rm
+涼	xu;4 xu;6
+涽	cjp
+涾	w84
+涿	5ji
+淀	2u04
+淂	2k6
+淄	y
+淅	vu
+淆	ul6
+淇	fu6
+淈	ej3
+淉	eji3
+淋	xup6
+淌	w;3
+淍	5.
+淏	cl4
+淐	t;
+淑	gj6
+淒	fu
+淓	z;
+淕	xj4
+淖	sl4
+淗	rm6
+淘	wl6
+淙	hj/6
+淚	xo4
+淜	q/6
+淝	zo6
+淞	nj/
+淟	wu03
+淠	qu4 qo4
+淡	204
+淢	m4 vm4
+淣	su6
+淤	m
+淥	xj4
+淦	e04
+淨	ru/4
+淩	xu/6
+淪	xjp6
+淫	up6
+淬	hjo4
+淭	fm6
+淮	cj96
+淯	m4
+淰	su04 gp3
+深	gp
+淲	cj qul6
+淳	tjp6
+淴	cj
+淵	m0
+淶	x96
+混	cjp3 cjp4 cjp6 ejp3 djp
+淹	u0 u04
+淺	fu03 ru0
+添	wu0
+淼	aul3
+淽	53
+渀	1p
+渃	bk4 bji4
+清	fu/
+渙	cj04
+渚	5j3
+減	ru03
+渜	sj03
+渝	m6
+渟	wu/6
+渠	fm6
+渡	2j4
+渢	z/6
+渣	58 583
+渤	1i6
+渥	ji4
+渦	ji eji
+渧	2u4
+渨	jo
+温	jp
+渫	vu,4
+測	hk4
+渭	jo4
+渮	ek
+港	e;3
+渰	u03
+渱	cj/6
+渲	vm04
+渳	au3
+渴	dk3 ck6 ru,6
+渵	al6
+渶	u/
+游	u.6
+渹	cj/
+渺	aul3
+渼	ao3
+渽	y9
+渾	cjp4 cjp6 ejp3
+渿	s94
+湀	djo6 ejo3
+湃	q94
+湄	ao6
+湅	xu04
+湆	fu4
+湇	fu4
+湉	wu06
+湊	h.4
+湋	jo6
+湍	wj0
+湎	au03
+湑	vm3
+湒	ru6
+湓	qp6
+湔	ru0
+湕	ru03
+湖	cj6
+湘	vu;
+湚	up4
+湛	504 20
+湜	g6
+湝	ru,
+湞	t/6 5p
+湟	cj;6
+湠	w04
+湡	.3 m6
+湢	1u4
+湣	aup3
+湤	g
+湥	wj6
+湦	g/
+湧	m/3
+湨	fm4 rm6
+湩	5j/4 2j/4
+湫	ru. rul3
+湮	u0 up
+湯	g; w;
+湱	cji4
+湲	m06
+湳	s03
+湴	104
+湸	xu;4
+湹	t06
+溈	ejo
+溉	e94
+溍	rup4
+溎	ejo4
+溏	w;6
+源	m06
+溒	m06
+溓	xu06
+溔	ul3
+準	5jp3
+溘	dk4
+溙	w94
+溛	j8
+溜	xu. xu.4
+溝	e.
+溞	nl
+溟	au/6
+溠	584
+溡	g6
+溢	u4
+溣	xjp4
+溤	a83
+溥	qj3
+溦	jo6
+溧	xu4
+溪	fu vu
+溫	jp
+溮	g
+溯	nj4
+溰	u
+溱	5p
+溲	n.
+溳	mp6
+溴	t.4 vu.4
+溶	bj/6
+溷	cjp4
+溺	su4 sul4
+溼	g
+溽	bj4
+溾	jo
+溿	q04
+滀	tj4
+滁	tj6
+滂	q;
+滃	j/3
+滄	h;
+滅	au,4
+滇	2u0
+滈	cl4
+滉	cj;3
+滊	vu4
+滋	y
+滌	2u6
+滍	53
+滎	u/6 vu/6
+滏	zj3
+滐	ru,6
+滑	cj86 ej3
+滒	ek
+滓	y3
+滔	wl
+滕	w/6
+滖	njo
+滘	rul4
+滜	el
+滫	vu.
+滬	cj4
+滭	1u4
+滮	1ul
+滯	54
+滱	d.4
+滲	gp4
+滴	2u
+滵	au4
+滶	l6
+滷	xj3
+滸	cj3
+滹	cj
+滻	t03
+滼	z04
+滽	m/
+滾	ejp3
+滿	a03
+漀	fu/4
+漁	m6
+漂	qul qul3 qul4
+漃	ru6
+漅	rul3 tl6
+漆	fm4 fu
+漇	vu3
+漈	ru4
+漉	xj4
+漊	x.6 xm3
+漍	eji6
+漎	hj/6
+漏	x.4
+漒	fu;6
+漓	xu6
+演	u03
+漕	hl6 yl4
+漘	tjp6
+漙	wj06
+漚	.4
+漜	u,3
+漞	au4
+漟	w;6
+漠	ai4
+漡	g;
+漢	c04
+漣	xu06
+漥	j8
+漦	xu6
+漩	vm04 vm06
+漪	u
+漫	a04 a06
+漬	y4
+漭	a;3
+漮	d;
+漯	w84 xo3 xji4
+漰	q/
+漱	gj4 n.4
+漲	5;3 5;4
+漳	5;
+漵	vm4
+漶	cj04
+漷	dji4
+漸	ru0 ru04
+漹	u0
+漺	gj;3 tj;3
+漻	xul6
+漼	hjo3
+漾	u;4
+漿	ru; ru;4
+潀	hj/6 5j/
+潁	u/3
+潃	vu.
+潎	qu4 qu,
+潏	rm,6
+潐	rul4
+潑	qi
+潒	vu;4
+潓	cjo4
+潔	ru,6
+潕	j3
+潗	ru6
+潘	q0
+潚	nj4 vul
+潛	fu03 fu06
+潝	vu
+潞	xj4
+潟	vu4
+潠	njp4 vmp4
+潡	2jp4
+潢	cj;6
+潣	aup3
+潤	bjp4
+潦	xul6 xl3 xl4
+潧	5p
+潩	u4
+潫	j0
+潬	204 w0
+潭	w06
+潮	tl6
+潯	vmp6
+潰	cjo4 djo4
+潲	gl4
+潳	wj6
+潶	co
+潷	1u3
+潸	g0
+潺	t06
+潻	gj3
+潼	wj/6
+潽	qj3
+潾	xup6
+潿	jo6
+澀	nk4
+澂	t/6
+澄	t/6 2/4
+澅	cj84
+澆	rul
+澇	xl6
+澈	tk4
+澉	e03
+澌	n
+澍	gj4
+澎	q/ q/6
+澐	mp6
+澒	cj/4
+澓	zj6
+澔	cl4
+澕	ck6
+澖	vu0
+澗	ru04
+澞	m6
+澠	aup3 g/6
+澡	yl3
+澢	2;
+澣	cj03 j03
+澤	yk6
+澥	vu,4
+澦	m4
+澧	xu3
+澨	g4
+澩	vm,6 vul4
+澪	xu/6
+澫	a04
+澬	y
+澭	m/
+澮	dj94
+澯	h04
+澰	xu04
+澱	2u04
+澲	u,4
+澳	l4 m4
+澴	cj06
+澶	t06
+澸	203
+澹	204 w06
+澺	u4
+澼	qu4
+澽	rm4
+澿	fup6
+激	ru
+濁	5ji6
+濂	xu06
+濃	sj/6
+濄	eji
+濆	zp6 qp
+濇	nk4
+濈	ru6
+濉	njo
+濊	cjo4 cji4 jo4
+濋	tj3
+濌	w84
+濍	nj/
+濎	2u/3
+濏	nk4
+濔	au3
+濕	g vu6
+濘	s/4 su/4
+濛	a/6
+濜	rup4
+濝	fu6
+濞	qu4
+濟	ru3 ru4
+濠	cl6
+濡	bj6
+濢	hjo4 yjo3
+濣	ji4
+濤	wl wl6
+濦	up3
+濧	2jo4
+濨	h6
+濩	cji4
+濫	x04
+濬	rmp4
+濭	94
+濮	qj6
+濯	5ji6
+濰	jo6
+濱	1up
+濲	ej3
+濷	zo4
+濺	ru0 ru04
+濻	2jo4 jo6
+濼	xji4 1i6 qi4
+濾	xm4
+濿	xu4
+瀀	u.
+瀁	u;4
+瀄	ru,6
+瀅	u/4 u/6
+瀆	2j6
+瀇	j;3
+瀉	vu,4
+瀊	q06
+瀋	gp3
+瀌	1ul
+瀍	t06
+瀎	au,4
+瀏	xu.6
+瀑	qj4 1l4
+瀔	ej3
+瀕	1up qup6
+瀖	cji4
+瀗	vu04
+瀘	xj6
+瀙	fup
+瀚	c04
+瀛	u/6
+瀜	bj/6
+瀝	xu4
+瀞	ru/4
+瀟	vul
+瀠	u/6
+瀡	njo3
+瀢	jo6
+瀣	vu,4
+瀤	cj96
+瀦	5j
+瀧	xj/6 gj;
+瀨	x94
+瀩	2jo4
+瀪	z06
+瀫	cj6
+瀯	u/6
+瀰	au6
+瀱	ru4
+瀲	xu04
+瀳	ru04
+瀴	u/3
+瀵	zp4
+瀷	u4
+瀸	ru0
+瀹	m,4 ul4
+瀺	t06
+瀻	294
+瀼	b;6
+瀾	x06
+瀿	z06
+灀	gj;4
+灁	m0
+灂	5ji6 rul4
+灃	z/
+灄	gk4
+灅	xo3
+灆	x06
+灈	fm6
+灉	m/
+灊	fu06
+灌	ej04
+灑	n83
+灒	y04
+灕	xu6
+灖	au3
+灘	w0
+灚	rul3
+灛	t03
+灝	cl4
+灞	184
+灟	5j6
+灠	x03
+灡	x06
+灢	s;3
+灣	j0
+灤	xj06
+灦	vu0
+灨	e04
+灩	u04
+灪	m4
+火	cji3
+灰	cjo
+灱	vul
+灴	cj/6
+灶	yl4
+灸	ru.3
+灺	vu,4 2ji4
+灼	5ji6
+災	y9
+炂	5j/
+炃	zp6
+炄	su.3
+炅	rm/3 ejo4
+炆	jp6
+炊	tjo tjo4
+炎	u06
+炑	aj4
+炒	tl3
+炓	xul4
+炔	ejo4 rm,6 fm,
+炕	d;4
+炖	2jp4
+炘	vup
+炙	54
+炚	ej;
+炟	286
+炡	5/
+炤	5l4
+炩	xu/4
+炫	vm04
+炬	rm4
+炭	w04
+炮	ql4 ql6 1l
+炯	rm/3
+炰	ql6
+炱	w96
+炳	1u/3
+炴	u;3
+炵	2j/ wj/
+炷	5j4
+炸	584 586
+為	jo4 jo6
+烅	vm4
+烇	fm04
+烈	xu,4
+烊	u;6
+烋	vul
+烍	vu03
+烎	up6
+烏	j
+烑	ul6
+烒	g4
+烓	jo
+烔	wj/6
+烗	d94
+烘	cj/
+烙	xji4 xl4
+烚	vu86
+烜	vm03
+烝	5/
+烞	qi4
+烟	u0
+烠	cjo3
+烡	ej;
+烤	dl3
+烯	vu
+烰	zj6
+烳	qj3
+烴	wu/
+烶	wu/3
+烷	j06
+烸	c93
+烹	q/
+烺	x;3
+烻	g0
+烽	z/
+烿	bj/6
+焀	cj6
+焂	gj6
+焄	vmp
+焉	u0
+焊	c04
+焋	5j;4
+焌	rmp4
+焍	2u4 wu
+焎	vu,4
+焐	j4
+焓	c06
+焗	rm6
+焙	1o4
+焚	zp6
+焛	xup4
+焜	djp
+焞	tjp
+焟	vu6
+焠	hjo4
+無	j6 ai6
+焢	cj/
+焣	rm4
+焥	ji4 m,
+焦	rul
+焨	z/4
+焮	vup4
+焯	5ji6
+焰	u04
+焱	u04
+焲	u4
+然	b06
+焺	g/
+焿	e/
+煁	tp6
+煂	ck4
+煃	djo3
+煄	5j/
+煆	u8 vu84
+煇	cjo
+煉	xu04
+煊	vm0
+煋	vu/
+煌	cj;6
+煍	rul3
+煎	ru0
+煐	u/
+煒	jo3
+煓	wj0
+煖	sj03 vm0
+煘	t06
+煙	u0
+煚	rm/3
+煜	m4
+煝	ao4
+煞	g8 g84
+煠	u,4 586
+煡	vup4
+煢	fm/6
+煣	b.3
+煤	ao6
+煥	cj04
+煦	vm3
+照	5l4
+煨	jo
+煩	z06
+煪	fu.6
+煬	u;4 u;6
+煮	5j3
+煰	el4
+煲	1l
+煸	1u0
+煻	w;6
+煽	g0 g04
+熀	cj;3
+熁	vu,6
+熂	vu4
+熄	vu6
+熅	mp6
+熆	ck6
+熇	ck4 dl3 cj4
+熉	mp6
+熊	vm/6
+熏	vmp
+熒	u/6
+熔	bj/6
+熗	fu;4
+熙	vu u6
+熚	1u4
+熛	1ul
+熜	hj/ yj/3
+熝	xj4
+熞	ru0
+熟	g.6 gj6
+熠	u4
+熡	x.6
+熤	u4
+熥	wj/
+熧	yj/
+熨	m4 mp4
+熩	cj4
+熪	u6
+熬	l6
+熯	c04
+熰	.
+熱	bk4
+熲	rm/3
+熳	a04
+熵	2u g;
+熸	ru0
+熹	vu
+熼	u4
+熽	vul4
+熾	t4
+熿	cj;6
+燀	t03
+燁	u,4
+燂	fu06
+燃	b06
+燄	u04
+燅	vu06
+燆	ful6
+燈	2/
+燉	2jp4
+燊	gp
+燋	ful3 rul
+燎	xul4 xul6
+燏	m4
+燐	xup6
+燒	gl
+燔	z06
+燕	u0 u04
+燖	vmp6
+燘	ao3
+燙	w;4
+燚	u
+燛	ru/3
+燜	ap ap4
+營	u/6
+燠	m4 l4
+燡	u4
+燢	vm,6
+燤	w94
+燥	yl4 nl4
+燦	h04
+燧	njo4
+燨	vu
+燬	cjo3
+燭	5j6
+燮	vu,4
+燰	jo
+燱	u4
+燲	vu,6
+燴	cjo4
+燸	bj6
+燹	vu03
+燻	vmp
+燼	rup4
+燽	t.6
+燾	wl6 2l4
+燿	ul4 m,4
+爁	x04
+爂	1ul
+爃	bj/6
+爅	ai4
+爆	1l4 1i6
+爇	bji4 bk4
+爊	l6
+爌	dj;4
+爍	gji4
+爐	xj6
+爓	u04
+爔	vu
+爙	b;3 g;4
+爚	m,4 ul4
+爛	x04
+爝	rm,6
+爞	wj/6
+爟	ej04
+爢	au6
+爣	w;3
+爦	x03
+爧	xu/6
+爨	hj04
+爩	m4
+爪	5j83 5l3
+爬	q86
+爭	5/
+爰	m06
+爵	rm,6
+父	zj3 zj4
+爸	184 187
+爹	2u,
+爺	u,6
+爻	ul6 vul6
+爽	gj;3
+爾	-3
+爿	104 fu;6
+牀	tj;6
+牁	ek
+牂	y;
+牄	fu;
+牆	fu;6
+片	qu04
+版	103
+牉	q04
+牋	ru0
+牌	q96
+牏	w.6
+牒	2u,6
+牓	1;3
+牖	u.3
+牘	2j6
+牙	u86
+牚	t/ t/4
+牛	su.6
+牝	qup4
+牞	ru.
+牟	a.6
+牠	w8 wji
+牡	aj3 a.3
+牢	xl6
+牣	bp4
+牧	aj4
+物	j4
+牪	u04
+牬	1o4
+牮	ru04
+牯	ej3
+牰	u.4
+牲	g/
+牳	aj3
+牴	2u3
+牶	fm04
+牷	fm06
+牸	y4
+特	wk4
+牻	a;6
+牼	d/
+牽	fu0
+牾	j6
+牿	ej4
+犀	vu
+犁	xu6
+犄	ru
+犅	e;
+犆	56
+犇	1p
+犈	fm06
+犉	bjp
+犋	rm4
+犌	ru8
+犍	ru0 fu06
+犎	z/
+犐	dk
+犑	rm6
+犒	2u6 dl4
+犓	tj6
+犕	1o4
+犖	xji4
+犗	ru,4
+犘	a86
+犚	jo4
+犛	xu6 al6
+犝	wj/6
+犞	nk4
+犡	xu4
+犢	2j6
+犣	xu,4
+犥	qul3
+犦	1l4
+犧	vu
+犨	t.
+犩	jo4
+犪	djo6
+犬	fm03 fm06
+犮	186 1i6
+犯	z04
+犰	fu.6
+犴	04 c04
+犵	ru,6 fu4
+犺	d;4
+犽	u86
+犿	cj0 z0
+狀	5j;4
+狁	mp3
+狂	dj;6
+狃	su.3
+狄	2u6
+狅	fu/
+狆	5j/4
+狉	qu
+狊	rm6
+狋	su6 u6
+狌	g/ vu/
+狎	vu86
+狐	cj6
+狑	xu/6
+狒	zo4
+狔	su6
+狖	u.4
+狗	e.3
+狘	m,4
+狙	rm
+狚	204
+狟	cj06
+狠	cp3
+狡	rul3
+狣	5l4
+狤	ru6
+狦	g0
+狨	bj/6
+狩	g.4
+狪	wj/
+狫	xl3
+狳	m6
+狴	1u4
+狶	vu3
+狷	rm04
+狸	xu6
+狹	vu86
+狺	up6
+狻	nj0
+狼	x;6
+狽	1o4
+狾	54
+狿	u06
+猀	g8
+猁	xu4
+猇	ul6 vul
+猈	184 qu6
+猊	su6
+猋	1ul
+猌	up4
+猏	ru0
+猑	djp
+猒	u0
+猓	eji3
+猖	t;
+猗	u k3
+猘	54
+猙	5/
+猛	a/3
+猜	h9
+猝	hj4
+猞	gk4
+猢	cj cj6
+猣	yj/
+猥	jo3
+猦	z/
+猧	ji
+猨	m06
+猩	vu/
+猭	m06
+献	vu04
+猰	u84
+猱	sl6
+猲	ck4 vu,
+猳	ru8
+猴	c.6
+猵	1u0 qu04
+猶	u.6
+猷	u.6
+猺	ul6
+猻	njp
+猼	1i6 ql6
+猾	cj86
+猿	m06
+獀	n.
+獂	m06
+獃	29 96
+獄	m4
+獅	g
+獉	5p
+獌	a04 j04
+獍	ru/4
+獎	ru;3
+獐	5;
+獑	t06
+獒	l6
+獗	rm,6
+獘	1u4
+獙	1u4
+獚	cj;6
+獝	m4 vm4
+獞	wj/6
+獟	ul4
+獠	xul6
+獡	gji4
+獢	vul
+獦	ek6
+獧	rm04
+獨	2j6
+獩	cjo4
+獪	dj94
+獫	vu03
+獬	vu,4
+獮	vu03
+獯	vmp
+獰	su/6
+獲	cji4 cj96
+獳	s.6
+獵	xu,4
+獶	sl6
+獷	ej;3
+獸	g.4
+獺	w84
+獻	vu04
+獼	au6
+獽	b;6
+獾	cj0
+獿	sl6
+玀	xji6
+玁	vu03
+玂	fu6
+玃	rm,6
+玄	vm06
+玅	aul4
+玆	y
+率	gj94 gji4 xm4
+玈	xj6
+玉	m4
+玊	nj4 vu.4
+王	j;4 j;6 m4
+玎	2u/
+玒	cj/6
+玓	2u4
+玔	tj04
+玕	e0
+玖	ru.3
+玗	m6
+玝	j3
+玟	aup6 jp6
+玠	ru,4
+玡	u84
+玢	1up zp
+玤	1/3 1;4
+玥	m,4
+玦	rm,6
+玨	rm,6
+玩	j04 j06
+玫	ao6
+玬	203
+玭	qu6 qu06 qup6
+玲	xu/6
+玳	294
+玴	u4
+玵	06
+玶	qu/6
+玷	2u04
+玸	zj6
+玹	vm06
+玻	1i
+玼	h3
+玾	ru83
+玿	gl6
+珀	qi4
+珂	dk
+珃	b03
+珅	gp
+珆	u6
+珇	yj3
+珈	ru8
+珉	aup6
+珊	g0
+珋	xu.3
+珌	1u4
+珍	5p
+珒	rup
+珓	rul4
+珔	ru04
+珖	ej;
+珗	vu0
+珘	5.
+珙	ej/3
+珚	u0
+珛	vu.4
+珜	u;6
+珝	vm3
+珞	xji4
+珠	5j
+珣	vmp6
+珥	-3
+珧	ul6
+珨	vu86
+珩	c/6
+珪	ejo
+珫	tj/
+班	10
+珮	qo4
+珴	k6
+珵	t/6
+珶	2u4
+珸	j6
+珺	rmp4
+珼	1o4
+珽	wu/3
+現	vu04
+琀	c06
+琁	vm06
+球	fu.6
+琅	x;6
+理	xu3
+琇	vu.4
+琈	zj6
+琉	xu.6
+琊	u,6
+琋	vu
+琌	xu/6
+琍	xu4
+琖	503
+琚	rm
+琛	tp
+琝	jp6
+琠	2u03
+琡	tj4
+琢	5ji6
+琣	qo3
+琤	t/
+琥	cj3
+琦	fu6
+琨	djp
+琩	t;
+琪	fu6
+琫	1/3
+琬	j03
+琭	xj4
+琮	hj/6
+琯	ej03
+琰	u03
+琱	2ul
+琲	1o4
+琳	xup6
+琴	fup6
+琵	qu6
+琶	187 q86
+琺	z84
+琿	cjp6
+瑀	m3
+瑁	al4 ao4
+瑂	ao6
+瑄	vm0
+瑆	vu/
+瑊	5p
+瑋	jo3
+瑍	cj04
+瑎	vu,6
+瑏	tj0
+瑐	ru03
+瑑	5j04
+瑒	u;6 t;4
+瑔	fm06
+瑕	vu86
+瑗	m04
+瑙	sl3
+瑚	cj6
+瑛	u/
+瑜	m6
+瑞	bjo4
+瑟	nk4
+瑠	xu.6
+瑢	bj/6
+瑣	nji3
+瑤	ul6
+瑩	u/6
+瑪	a83
+瑭	w;6
+瑮	xu4
+瑯	x;6
+瑰	ejo
+瑱	wu04
+瑲	fu;
+瑳	hji hji3
+瑵	5l3
+瑹	wj6
+瑼	5j0
+瑽	hj/
+瑾	rup3
+瑿	u
+璀	hjo3
+璁	hj/
+璃	xu6
+璅	nji3
+璆	fu.6
+璇	vm06
+璈	l6
+璉	xu06
+璊	a06 ap6
+璋	5;
+璐	xj4
+璒	2/
+璔	y/
+璕	vmp6
+璗	2;4
+璘	xup6
+璚	fm/6
+璜	cj;6
+璞	qj6
+璟	ru/3
+璠	z06
+璡	rup4
+璣	ru
+璥	ru/3
+璦	94
+璧	1u4
+璨	h04
+璩	fm6
+璪	yl3
+璫	2;
+璭	ejp4
+璯	cjo4
+環	cj06
+璱	nk4
+璲	njo4
+璵	m6
+璶	rup4
+璷	zj
+璸	1up
+璺	jp4
+璻	yjo3
+璽	vu3
+璾	ru4
+璿	vm06 vmp6
+瓀	bj03
+瓂	e94
+瓃	xo6
+瓅	xu4
+瓊	fm/6
+瓏	xj/6
+瓔	u/
+瓕	au6
+瓖	vu;
+瓘	ej04
+瓙	2l4
+瓚	y04
+瓛	cj06
+瓜	ej8
+瓝	1l6 1i6
+瓞	2u,6
+瓟	ql6 1i6
+瓠	cj4
+瓡	56
+瓢	qul6
+瓣	104
+瓤	b;6
+瓥	xu4
+瓦	j83
+瓨	cj/6 ru;
+瓬	z;3
+瓮	j/4
+瓴	xu/6
+瓵	u6
+瓶	qu/6
+瓷	h6
+瓻	t
+瓽	2;4
+瓾	a/3
+瓿	q.3
+甂	1u0
+甃	5.4
+甄	5p
+甇	u/
+甈	fu4
+甋	2u4
+甌	.
+甍	a/6
+甏	1;4
+甐	xup6
+甑	y/4
+甒	j3
+甓	qu4
+甔	20
+甕	j/4
+甖	u/
+甗	u03
+甘	e0
+甚	gk6 gp4 gp6
+甜	wu06
+甝	c0
+生	g/
+甡	gp
+產	t03
+甥	g/
+甦	nj
+用	m/4
+甩	gj93
+甪	xj4
+甫	zj3
+甬	m/3
+甭	1/6
+甮	1/6 z/4
+甯	su/4 su/6
+田	wu06
+由	u.6
+甲	ru83
+申	gp
+男	s06
+甸	2u04 wu06
+甹	qu/6
+町	2u/ wu/3
+甽	fm03
+甾	y y9
+甿	a/6
+畀	1u4
+畇	mp6
+畈	z04
+畊	e/ ru/
+畋	wu06
+界	ru,4
+畎	fm03
+畏	jo4
+畑	wu06
+畔	q04
+留	xu.6
+畚	1p3
+畛	5p3
+畜	tj4 vm4
+畝	aj3 a.3
+畟	hk4
+畢	1u4
+畣	286
+畤	54
+略	xm,4
+畦	fu6 vu
+番	z0 qi6 q0
+畫	cj84
+畬	m6 gk
+畯	rmp4
+異	u4
+當	2; 2;3 2;4
+畷	tji4 5ji6
+畸	ru
+畹	j03
+畽	wjp3 wj03
+畾	xo6
+畿	ru fu6
+疀	t8
+疄	xup6
+疆	ru;
+疇	t.6
+疊	2u,6
+疋	qu3 u83 gj
+疏	gj gj4 nj
+疐	54
+疑	u6
+疔	2u/
+疕	1u3
+疘	e; ej/
+疙	ek
+疚	ru.4
+疝	g04
+疢	tp4
+疣	u.6
+疤	18
+疥	ru,4
+疧	vu 5
+疪	1u4
+疫	u4
+疰	5j4
+疱	ql4
+疲	qu6
+疳	e0
+疵	h h6
+疶	vu,4
+疸	203
+疹	5p3
+疺	z86
+疻	53
+疼	w/6
+疽	rm
+疾	ru6
+疿	zo4
+痀	rm
+痁	2u04
+痂	ru8
+痄	584 t6
+病	1u/4
+症	5/4
+痊	fm06
+痋	tj/6
+痌	wj/
+痍	u6
+痎	d9 ru,
+痏	jo3
+痐	cjo6
+痒	u;3
+痔	54
+痕	cp6
+痗	ao4
+痘	2.4
+痙	ru/4
+痚	vul
+痛	wj/4
+痝	a;6
+痞	qu3
+痟	vul
+痠	nj0
+痡	qj
+痢	xu4
+痣	54
+痤	hji6
+痦	j4
+痧	g8
+痭	q/6
+痯	ej03
+痰	w06
+痱	zo4
+痲	a86
+痳	xup6
+痴	t
+痵	ru4
+痶	wu03 2u03
+痷	0
+痸	t4
+痹	1u4
+痺	1u4
+痻	aup6
+痼	ej ej4
+痽	2jo
+痾	k dk
+痿	jo3
+瘀	m
+瘁	hjo4
+瘃	5j3
+瘈	ru4 fu4 54
+瘉	m4
+瘊	c.6
+瘋	z/
+瘌	x84
+瘍	u;6
+瘏	wj6
+瘐	m6
+瘓	cj04
+瘔	dj4
+瘕	ru83
+瘖	up
+瘙	nl4
+瘚	rm,6
+瘛	t4
+瘜	vu6
+瘝	ej0
+瘞	u4
+瘟	jp
+瘠	ru6
+瘡	tj;
+瘢	10
+瘣	xo3 cjo4
+瘤	xu.6
+瘥	hji6 t94
+瘦	g.4
+瘧	sm,4
+瘨	2u0
+瘩	28 286
+瘭	1ul
+瘯	hj4
+瘰	xji3
+瘱	u4
+瘲	yj/4
+瘳	t.
+瘴	5;4
+瘵	594
+瘸	fm,6
+瘺	x.4
+瘼	ai4
+療	xul6
+癃	xj/6
+癆	xl6
+癇	vu06
+癈	zo4
+癉	204
+癌	96 u06
+癒	m4
+癓	jo6
+癖	qu3 qu4
+癗	xo3
+癘	ru xu4
+癙	gj3
+癚	204
+癜	2u04
+癟	1u,3
+癠	ru4
+癡	t
+癢	u;3
+癤	ru,6
+癥	5/
+癩	x94
+癪	ru
+癬	vm03 vu03
+癭	u/3
+癮	up3
+癰	m/
+癱	w0
+癲	2u0
+癵	xj06
+癸	ejo3
+癹	qi
+登	2/
+發	z8
+白	196 1i6
+百	193 1i6
+癿	fu,6
+皁	yl4
+皂	yl4
+的	2k7 2u4 2u6
+皆	ru,
+皇	cj;6
+皈	ejo
+皉	h3
+皊	xu/6
+皋	el
+皎	rul3
+皏	q/3
+皒	k6
+皓	cl4
+皕	1u4
+皖	cj03 j03
+皙	vu
+皚	96
+皜	cl4
+皝	cj;3
+皞	cl4
+皤	qi6
+皦	rul3
+皪	xu4
+皫	qul3
+皭	rul4
+皮	qu6
+皯	e03
+皰	ql4
+皴	hjp
+皵	fm,4
+皸	rmp
+皺	5.4
+皻	58
+皽	503
+皾	2j6
+皿	aup3 au/3
+盂	m6
+盃	1o
+盄	5l
+盅	5j/
+盆	qp6
+盈	u/6
+盉	ck6
+益	u4
+盍	ck6
+盎	;4
+盒	ck6
+盓	m
+盔	djo
+盚	fu.6
+盛	g/4 t/6
+盜	2l4
+盝	xj4
+盞	503
+盟	a/6
+盡	rup4
+監	ru0 ru04
+盤	q06
+盥	ej04
+盦	0
+盧	xj6
+盩	5.
+盪	2;4
+盬	ej3
+盭	xu4
+目	aj4
+盯	2u/
+盰	e03
+盱	vm
+盲	a;6
+盳	a;6
+直	56
+盵	fu4
+盷	wu06
+相	vu; vu;4
+盹	2jp3 2jp4
+盺	vup
+盻	vu
+盼	q04
+盾	2jp4 gjp3
+省	g/3 vu/3
+眃	mp6
+眄	au03
+眅	q0
+眇	aul3
+眈	20
+眉	ao6
+眊	al4
+看	d0 d04
+眐	5/
+眑	ul3
+眒	gp
+眓	cji4
+眕	5p3
+眙	t4 u6
+眚	g/3
+眛	ao4
+眝	5j3
+眞	5p
+真	5p
+眠	au06
+眢	m0
+眣	2u,6
+眥	y4
+眧	tl3
+眨	583
+眩	vm04
+眭	njo vm3
+眯	au3
+眲	-4 sk4
+眳	au/3
+眴	vm04
+眵	t
+眶	dj;4
+眷	rm04
+眸	a.6
+眹	5p4
+眺	wul4
+眻	u;6
+眼	u03
+眽	ai4 a94
+眾	5j/4
+着	5j4 5ji6 5k7 5l 5l6
+睄	gl4 ful6
+睅	c04
+睆	cj03
+睇	2u4
+睊	rm04
+睋	k6
+睍	vu04
+睎	vu
+睏	djp4
+睒	g03
+睕	j03
+睖	xu/6
+睙	xu,4
+睚	u96 u86
+睛	ru/
+睜	5/
+睞	x94
+睟	njo4
+睠	rm04
+睡	gjo4
+睢	njo
+督	2j
+睥	1u4
+睦	aj4
+睧	cjp
+睨	su4
+睩	xj4
+睪	el u4
+睫	ru,6
+睬	h93
+睭	5.3
+睮	m6
+睯	cjp
+睹	2j3
+睽	djo6
+睾	el
+睿	bjo4
+瞀	al4 a.4
+瞁	vm4
+瞂	z8
+瞄	aul6
+瞅	t.3
+瞇	au
+瞈	j/3
+瞉	d.4 e.4
+瞋	tp
+瞌	dk
+瞍	n.3
+瞎	vu8
+瞏	fm/6
+瞑	au/6 au06 au04
+瞕	5;4
+瞗	2ul
+瞙	ai4
+瞚	gjp4
+瞛	hj/
+瞜	x.6
+瞝	t
+瞞	a06
+瞟	qul3
+瞠	t/
+瞢	a/6
+瞣	cj04
+瞥	qu,
+瞧	ful6
+瞨	qj
+瞪	2/4
+瞫	gp3
+瞬	gjp4
+瞭	xul3 xul4
+瞰	d04
+瞱	u,4
+瞲	vm4
+瞳	wj/6
+瞴	j6
+瞵	xup6
+瞶	djo4 ejo4
+瞷	ru04
+瞺	cjo4
+瞻	50
+瞼	ru03
+瞽	ej3
+瞿	fm fm6 rm4
+矄	vmp
+矇	a/6
+矉	1up qup6
+矊	au06
+矍	rm,6
+矎	vm0
+矏	au06
+矐	cji4
+矓	xj/6
+矔	ej04
+矕	a03
+矗	tj4
+矘	w;3
+矙	d04
+矚	5j3
+矛	al6
+矜	ej0 rup fup6
+矞	m4
+矢	g3
+矣	u3
+知	5 54
+矧	gp3
+矨	u/3
+矩	rm3
+矬	hji6
+短	2j03
+矮	93
+矯	rul3
+矰	y/
+矱	cji4 ji4
+矲	193 194 q93 184
+石	204 g6
+矷	y3
+矸	e0
+矹	j4
+矻	dj4
+矼	fu; ru;
+矽	vu4
+砂	g8
+砃	20
+砅	xu4
+砆	zj
+砈	k4
+砉	cji4
+砌	fu4 fu,4
+砍	d03
+砎	ru,4
+砏	zp
+砐	k4
+砑	u84
+砒	qu
+砓	5k6
+研	u04 u06
+砝	z86
+砟	584 yji6
+砠	fm rm
+砡	m4
+砢	dk xji3
+砣	wji6
+砥	2u3
+砦	594
+砧	5p
+砨	k4
+砩	zo4
+砪	aj3
+砫	5j3
+砬	xu4
+砭	1u0
+砮	sj3
+砯	qu/
+砰	q/
+砱	xu/6
+砲	ql4
+砳	xk4
+破	qi4
+砵	1i
+砷	gp
+砸	y86
+硃	5j
+硅	cji4 ejo
+硉	xj4
+硊	djo4 jo3
+硌	xji4 ek4
+硍	dp4
+硎	vu/6
+硒	vu
+硜	d/
+硝	vul
+硞	fm,4
+硠	x;3
+硢	m6
+硤	vu86
+硥	a;3
+硨	tk
+硩	tk4
+硪	k6
+硫	xu.6
+硬	u/4
+硭	a;6
+确	fm,4
+硯	u04
+硰	g8 hji3
+硱	djp3
+硹	nj/
+硻	d/
+硼	q/6
+硾	5jo4
+硿	dj/
+碁	fu6 ru
+碃	fu/4
+碄	xup6
+碅	rmp
+碆	1i qi6
+碇	2u/4
+碉	2ul
+碌	xj4 xj7
+碎	njo4
+碏	fm,4
+碑	1o
+碓	2jo4
+碔	j3
+碕	fu6
+碖	xjp6
+碗	j03
+碘	2u03
+碙	e;
+碚	qo6 1o4
+碞	u06
+碟	2u,6
+碠	2u/4
+碡	2j6
+碢	wji6
+碣	ru,6
+碤	u/
+碥	1u03
+碧	1u4
+碨	jo
+碩	g6 gji4
+碪	5p d04
+碫	2j04
+碬	vu86
+碭	2;4
+碰	q/4
+碲	2u4
+碳	w04
+碴	t86
+確	fm,4
+碻	fm,4
+碼	a83
+碾	su03
+磁	h6
+磃	n
+磄	w;6
+磅	1;4 q; 1/4
+磈	jo3 djo3
+磉	n;3
+磊	xo3
+磋	hji
+磌	wu06
+磍	vu86
+磎	fu vu
+磏	xu06
+磐	q06
+磑	jo4 96
+磔	5k6
+磕	dk
+磚	5j0
+磛	t06
+磝	l6
+磞	q/
+磟	xj4
+磠	xj3
+磡	d04
+磣	tp3
+磥	xo3
+磧	fu4
+磨	ai4 ai6
+磩	fu
+磪	hjo
+磬	fu/4
+磭	tji4
+磯	ru
+磲	fm6
+磳	y/
+磴	2/4
+磷	xup6
+磹	2u04
+磺	cj;6
+磻	q06
+磼	y86
+磽	ful
+磾	2u
+磿	xu4
+礁	rul
+礂	vu
+礄	ful6
+礅	2jp
+礉	ck6
+礌	xo3
+礎	tj3
+礐	fm,4
+礑	2;4
+礒	u3
+礓	ru;
+礔	qu4
+礗	qup
+礙	94
+礛	ru0 x06
+礜	m4
+礝	bj03
+礞	a/6
+礡	1i6
+礤	h83
+礥	vu06
+礦	dj;4 ej/3
+礧	xo3
+礨	xo3
+礩	54
+礪	xu4
+礫	xu4
+礬	z06
+礭	fm,4
+礯	u/
+礱	xj/6
+礴	1i6
+礵	gj;
+礸	y03
+礹	u06
+示	g4 fu6
+礽	b/6
+社	gk4
+礿	m,4
+祀	n4
+祁	fu6
+祂	w8
+祄	vu,4
+祅	ul
+祆	vu0
+祇	5 53 fu6
+祈	fu6
+祉	53
+祊	1/
+祌	tj/
+祏	g6
+祐	u.4
+祑	54
+祒	wul6
+祓	zj6
+祔	zj4
+祕	1u4 au4
+祖	yj3
+祗	5
+祚	yji4
+祛	fm
+祜	cj4
+祝	5j4
+神	gp6
+祟	njo4
+祠	h6
+祡	t96
+祢	au6 su3
+祣	xm3
+祤	m3
+祥	vu;6
+祧	wul
+票	qul4
+祩	5j
+祪	ejo3
+祫	vu86
+祭	594 ru4
+祰	el4
+祲	rup
+祴	e9 ru,4
+祹	wl6
+祺	fu6
+祼	ej04
+祽	yjo4
+祿	xj4
+禁	rup rup4
+禂	2l3
+禈	cjo
+禊	vu4
+禋	up
+禍	cji4
+禎	5p
+福	zj6
+禐	m04
+禒	vu03
+禓	u;6
+禔	wu6
+禕	u
+禖	ao6
+禗	n
+禘	2u4
+禚	5ji6
+禛	5p
+禜	m/3
+禠	n
+禡	a84
+禢	w8
+禤	vm0
+禦	m4
+禧	vu
+禨	ru
+禪	g04 t06
+禫	w03
+禬	cjo4 ejo4
+禭	njo4
+禮	xu3
+禰	au6 su3
+禱	2l3
+禲	xu4
+禳	b;6
+禴	m,4
+禶	y03
+禷	xo4
+禸	b.6
+禹	m3
+禺	m4 m6
+离	t
+禽	fup6
+禾	ck6
+禿	wj
+秀	vu.4
+私	n
+秅	t86
+秈	vu0
+秉	1u/3
+秋	fu.
+种	tj/6
+秎	zp4
+秏	cl4
+科	dk
+秒	aul3
+秕	1u3
+秖	5
+秘	au4 1u4
+秜	su6
+秝	xu4
+秞	u.6
+租	yj
+秠	qu
+秣	ai4
+秤	t/4 qu/6
+秦	fup6
+秧	u;
+秩	54
+秪	5
+秫	gj6
+秬	rm4
+秭	y3
+秶	y
+秷	56
+秸	ru6 ru,
+秺	2j4
+移	u6
+稀	vu
+稂	x;6
+稃	zj
+稄	yk4
+稅	gjo4
+稈	e03
+稊	wu6
+程	t/6
+稌	wj6
+稍	gl
+稐	xjp3
+稑	xj4
+稒	ej4
+稓	yji6
+稔	bp3
+稕	5jp4
+稗	194 1u4
+稘	fu6 ru
+稙	56
+稚	54
+稛	djp3
+稜	x/6
+稞	dk
+稟	1u/3 1up xup3
+稠	t.6
+稢	m4
+稦	u
+稨	1u0
+稫	1u
+種	5j/3 5j/4
+稯	yj/
+稰	vm
+稱	t/ t/4 tp4
+稷	ru4
+稹	5p3
+稻	2l4
+稼	ru84
+稽	fu3 ru
+稿	el3
+穀	ej3
+穂	njo4
+穄	ru4
+穆	aj4
+穇	g0
+穈	ap6
+穊	ru4
+穋	xj4
+穌	jo4 nj
+積	ru
+穎	u/3
+穔	cj;6
+穖	ru3
+穗	njo4
+穘	vul
+穚	rul
+穛	5ji
+穜	wj/6
+穟	njo4
+穠	sj/6
+穡	nk4
+穢	cjo4 jo4
+穧	ru4
+穨	wjo6
+穩	jp3
+穫	cji4 cj4
+穭	xm3
+穮	1ul
+穰	b;6
+穱	rm,6
+穴	vm,4 vm,6
+穵	j8
+究	ru.4
+穸	vu4
+穹	fm/ fm/6
+空	dj/ dj/4
+穻	m
+穾	ul4
+穿	tj0
+窀	5jp
+突	wj6
+窄	593 yk6
+窅	ul3
+窆	1u03
+窇	1l6
+窈	ul3
+窉	1u/3
+窊	j8
+窋	5j6
+窌	rul4
+窏	j
+窐	ejo j8
+窒	54
+窔	ul3
+窕	wul3
+窖	rul4
+窗	tj;
+窘	rm/3 rmp3
+窙	vul
+窞	204
+窟	dj
+窠	dk
+窢	vm4
+窣	nj4
+窨	up4 vmp
+窩	ji
+窪	j8
+窫	u84
+窬	m6
+窮	fm/6
+窯	ul6
+窱	wul4
+窳	m3
+窴	wu06
+窵	2ul4
+窶	rm4 x.6
+窷	xul6
+窸	vu
+窺	djo
+窾	dj03
+窿	xj/6
+竀	t/
+竁	hjo4
+竄	hj04
+竅	ful4
+竇	2.4
+竈	yl4
+竊	fu,4
+立	xu4
+竑	cj/6
+竘	rm3
+站	504
+竟	ru/4
+章	5;
+竣	rmp4
+竤	cj/6
+童	wj/6
+竦	nj/3
+竫	ru/4
+竭	ru,6
+竮	qu/6
+端	2j0
+競	ru/4
+竷	d04
+竹	5j6
+竺	5j6
+竻	xk4
+竽	m6
+竿	e0
+笀	a;6
+笁	5j6
+笄	ru
+笅	vul6
+笆	18
+笈	ru6
+笊	5l4
+笎	m06
+笏	cj4
+笐	e;
+笑	vul4
+笒	hp6
+笓	qu6
+笘	g0
+笙	g/
+笚	vu86
+笛	2u6
+笝	s84
+笞	t
+笠	xu4
+笢	aup3
+笣	1l
+笤	wul6
+笥	n4
+符	zj6
+笨	1p4
+笪	286
+笫	y3
+第	2u4
+笭	xu/6
+笮	yk6 584
+笯	sj6
+笰	zj6
+笱	e.3
+笲	z06
+笳	ru8
+笴	ek3
+笵	z04
+笸	qi3
+笻	fm/6
+筀	ejo4
+筄	ul4
+筅	vu03
+筆	1u3
+筇	fm/6
+筈	ej8
+等	2/3
+筊	rul3
+筋	rup
+筌	fm06
+筍	njp3
+筎	bj6
+筏	z86
+筐	dj;
+筑	5j6
+筒	wj/3
+答	28 286
+策	hk4
+筘	d.4
+筠	mp6
+筡	wj6
+筣	xu4
+筤	x;6
+筥	rm3
+筦	ej03
+筧	ru03
+筩	wj/3
+筭	nj04
+筮	g4
+筰	yji6
+筱	vul3
+筲	gl
+筳	wu/6
+筴	hk4 ru86
+筵	u06
+筶	el3
+筷	dj94
+筸	e0
+箂	x96
+箄	1u4 1o q96
+箅	1u4
+箇	ek4
+箈	t6
+箊	m
+箋	ru0
+箌	5l4
+箍	ej
+箎	t6
+箏	5/
+箐	ru/ fu04
+箑	g84 ru,6
+箔	1i6
+箕	ru
+箖	xup6
+算	nj04
+箘	rmp4
+箙	zj
+箛	ej
+箜	dj/
+箝	fu06
+箠	tjo6
+管	ej03
+箬	bji4
+箭	ru04
+箯	1u0
+箱	vu;
+箴	5p
+箵	g/3
+箷	g u6
+箸	5j4
+箹	m,
+箾	gji4
+節	ru,6
+篁	cj;6
+範	z04
+篆	5j04
+篇	qu0
+築	5j6
+篊	cj/6
+篋	fu,4
+篌	c.6
+篎	aul3
+篔	mp6
+篕	ck6
+篘	t.
+篙	el
+篚	zo3
+篛	bji4
+篜	5/
+篝	e.
+篞	su,4
+篟	fu04
+篠	vul3
+篡	hj04
+篢	ej/
+篣	q;6 q/6
+篤	2j3
+篥	xu4
+篦	1u4
+篧	5ji6
+篨	tj6
+篩	g9
+篪	t6
+篫	5j6
+篰	1j4
+篱	xu6
+篲	cjo4
+篳	1u4
+篴	2u6
+篷	q/6
+篸	np y0 y04 hp
+篹	hj04 5j04 yj03 nj03
+篻	qul4
+篽	m3
+篾	au,4
+篿	5j0 wj06
+簀	djo4 yk6
+簁	vu3
+簂	eji6
+簃	u6
+簅	t03
+簆	d.4
+簇	hj4
+簉	t.4 yl4
+簊	ru
+簋	ejo3
+簌	nj4
+簍	x.3 x.7
+簎	584 hk4
+簏	xj4
+簐	su03
+簑	nji
+簙	1i6
+簜	2;4
+簝	xul6
+簞	20
+簟	2u04
+簠	zj3
+簡	ru03
+簢	aup3 l6
+簣	djo4
+簦	2/
+簧	cj;6
+簨	njp3
+簩	xl6
+簪	y0 yp
+簫	vul
+簬	xj4 2j4
+簭	g4
+簰	q96
+簳	e04
+簷	u06
+簸	1i3 1i4
+簹	2;
+簻	dk
+簼	e.4
+簽	fu0
+簾	xu06
+簿	1j4 1i6
+籀	5.4
+籃	x06
+籅	m6
+籇	cl6
+籈	5p
+籉	w96
+籊	wu4
+籌	t.6
+籍	ru6
+籐	w/6
+籓	z0
+籔	n.3 gj4
+籙	xj4
+籚	xj6
+籛	ru0
+籜	wji4
+籟	x94
+籠	xj/6
+籣	x06
+籤	fu0
+籥	m,4
+籦	5j/
+籧	fm6 rm3
+籩	1u0
+籪	2j04
+籫	yj03
+籬	xu6
+籮	xji6
+籯	u/6
+籲	m4
+米	au3
+籵	z06
+籸	gp
+籹	sm3
+籺	vu,6 vu4
+籽	y3
+籿	hjp4
+粀	5;4
+粁	fu0
+粄	103
+粅	j4
+粈	b.3
+粉	zp3
+粊	1u4
+粌	up3
+粑	18
+粒	xu4
+粔	rm4
+粕	qi4
+粖	ai4
+粗	hj
+粘	su06
+粞	vu
+粟	nj4
+粡	wj/6
+粢	h6 y
+粣	hk4
+粥	5. 5j4 m4
+粧	5j;
+粨	193
+粯	vu04
+粱	xu;6
+粲	h04
+粳	e/ ru/
+粴	xu3
+粵	m,4
+粹	hjo4
+粺	194
+粻	t;6 5;
+粼	xup6
+粽	yj/4 5j/4
+精	ru/
+粿	eji3
+糅	b.3
+糈	vm
+糊	cj cj4 cj6
+糋	ru04
+糌	y06
+糐	zj
+糑	sji4
+糒	1o4
+糔	vu.3
+糕	el
+糖	w;6
+糗	fu.3
+糙	hl hl4
+糜	au6 ao6
+糝	n03
+糞	zp4
+糟	yl
+糠	d;
+糢	ai6
+糧	xu;6
+糨	ru;4
+糪	1i6
+糬	gj3
+糯	sji4
+糰	wj06
+糱	su,4
+糲	xu4
+糴	2u6
+糶	wul4
+糷	x06
+糸	au4
+系	vu4
+糽	5/3
+糾	ru. ru.3
+紀	ru4
+紁	t84
+紂	5.4
+紃	vmp6
+約	m,
+紅	cj/6 ej/
+紆	m
+紇	ck6 ek
+紈	j06
+紉	bp4
+紊	jp4
+紋	jp6
+紌	fu.6
+納	s84
+紎	y
+紏	w.3
+紐	su.3
+紑	z.6
+紒	ru,4 ru4
+紓	gj
+純	tjp6 5jp3
+紕	qu qu6
+紖	up3 5p4
+紗	g8
+紘	cj/6
+紙	53
+級	ru6
+紛	zp
+紜	mp6
+紝	bp6
+紞	203
+紟	rup
+素	nj4
+紡	z;3
+索	nji3
+紨	zj
+紩	54
+紫	y3
+紬	t.6
+紮	586 y8
+累	xo3 xo4 xo6
+細	vu4
+紱	zj6
+紲	vu,4
+紳	gp
+紵	5j4
+紶	fm fm3
+紸	5j4
+紹	gl4
+紺	e04
+紻	u;
+紼	zj6
+紽	wji6
+紾	5p3
+紿	294
+絀	tj4
+絁	g
+終	5j/
+絃	vu06
+組	yj3
+絅	rm/3
+絆	104
+絇	rm4 fm6
+絊	yjo4
+絎	c/4
+絏	vu,4
+結	ru, ru,6
+絑	5j
+絒	t.6
+絓	ej84
+絔	193
+絕	rm,6
+絖	dj;4
+絘	h4
+絛	wl
+絜	ru,6 vu,6
+絝	dj4
+絞	rul3
+絟	fm0
+絡	xji4 xl4
+絢	vm04
+絣	1/ qu/3
+給	eo3 ru3
+絧	wj/6
+絨	bj/6
+絩	wul4
+絪	up
+絫	xo3
+絮	vm4
+絯	c94 e9
+絰	2u,6
+統	wj/3
+絲	n
+絳	ru;4
+絹	rm04
+絺	t
+絻	au03 jp4
+絼	5p3
+絽	xm3
+絿	fu.6
+綀	gj
+綁	1;3
+綃	vul
+綄	j04
+綅	fup vu0
+綆	e/3
+綈	wu3
+綉	vu.4
+綌	vu4
+綍	zj6
+綎	wu/6
+綏	njo
+綑	djp3
+綒	zj
+經	ru/
+綔	cj4
+綖	u06
+綜	yj/ yj/4
+綝	xup3 tp
+綞	tjo6 2ji3
+綟	xu4
+綠	xm4 xj4
+綡	xu;6
+綢	t.6
+綣	fm03
+綦	fu6
+綧	5jp3
+綩	j03
+綪	fu04
+綬	g.4
+維	jo6
+綮	fu/4 fu3
+綯	wl6
+綰	j03
+綱	e;
+網	j;3
+綴	5jo4
+綵	h93
+綷	hjo4
+綸	ej0 xjp6
+綹	xu.3
+綺	fu3
+綻	504
+綼	1o 1u4
+綽	tji4
+綾	xu/6
+綿	au06
+緀	fu fu,4
+緁	ru,6
+緂	w0
+緄	ejp3
+緅	y.
+緆	u4 vu4
+緇	y
+緉	xu;3
+緊	rup3
+緋	zo
+緌	bjo6
+緎	m4
+緒	vm4
+緗	vu;
+緘	ru0
+緙	dk4
+線	vu04
+緛	bj03
+緝	fu4
+緞	2j04
+緟	5j/4
+締	2u4
+緡	aup6
+緣	m06
+緦	n
+緧	fu.
+編	1u0
+緩	cj03
+緪	e/
+緬	au03
+緮	zj4
+緯	jo3
+緰	m6
+緱	e.
+緲	aul3
+練	xu04
+緶	1u04 qu06
+緷	mp4
+緹	wu6
+緺	ej8
+緻	54
+縃	vm
+縈	u/6
+縉	rup4
+縊	u4
+縋	5jo4
+縌	su4
+縍	1;
+縎	ej3
+縏	q06
+縐	5.4
+縑	ru0
+縒	hji3
+縓	fm06
+縔	gj;3
+縕	mp
+縖	vu86
+縗	hjo
+縚	wl
+縛	zj6
+縜	mp6
+縝	5p3
+縞	el3
+縟	bj4
+縠	cj6
+縡	y93
+縢	w/6
+縣	vm06 vu04
+縤	nj4
+縥	5p3
+縩	h94
+縪	1u,4 1u4
+縫	z/4 z/6
+縭	xu6
+縮	nj4 nji
+縯	up3
+縰	vu3 g3
+縱	yj/ yj/4
+縲	xo6
+縳	5j04 tj06
+縴	fu0 fu04
+縵	a04
+縶	56
+縷	xm3
+縸	ai4
+縹	qul3
+縺	xu06
+縻	au6
+縼	vm04
+總	yj/3
+績	ru
+縿	g0
+繀	njo4
+繁	z06 qi6
+繃	1/
+繄	u
+繅	nl
+繆	a.6 au.4 aul4 aj4 xul6
+繇	5.4 ul6 u.6
+繈	fu;3
+繉	cjp6
+繌	g83
+繐	cjo4 njo4
+繑	ful
+繒	y/
+繓	yji3
+織	5
+繕	g04
+繖	n03
+繗	xup6
+繘	m4
+繙	z0
+繚	xul6
+繜	yjp
+繞	bl4
+繟	t03
+繠	bjo3
+繡	vu.4
+繢	cjo4
+繣	cj84
+繨	286
+繩	g/6
+繪	cjo4
+繫	ru4 vu4
+繭	ru03
+繮	ru;
+繯	cj06
+繰	yl3 nl
+繳	rul3 5ji6
+繴	1i4 1u4
+繵	t06 204
+繶	u4
+繸	njo4
+繹	u4
+繺	g93
+繻	vm bj6
+繼	ru4
+繽	1up
+繾	fu03
+纀	qj6
+纁	vmp
+纂	yj03
+纆	ai4
+纇	xo4
+纈	vu,6
+纊	dj;4
+纋	u.
+續	vm4
+纍	xo6
+纏	t06
+纑	xj6
+纓	u/
+纔	h96
+纕	vu;
+纖	vu0
+纗	yjo
+纘	yj03
+纙	xji4
+纚	vu3 g3
+纛	2j6 2l4
+纜	x03 x04
+缶	z.3
+缸	e;
+缹	z.3
+缺	fm,
+缽	1i
+缾	qu/6
+缿	c.4 vu;4
+罃	u/
+罄	fu/4
+罅	vu84
+罇	yjp
+罈	w06
+罋	j/4
+罌	u/
+罍	xo6
+罏	xj6
+罐	ej04
+网	j;3
+罔	j;3
+罕	c03
+罘	z.6 zj6
+罛	ej
+罜	5j3
+罝	rm
+罞	al6 a/6
+罟	ej3
+罠	aup6
+罡	e;
+罣	ej84
+罥	rm04
+罦	zj
+罨	u03
+罩	5l4
+罪	yjo4
+罫	ej84 cj84
+罬	5ji6
+罭	m4
+置	54
+罰	z86
+署	gj3 gj4
+罳	n
+罵	a84
+罶	xu.3
+罷	184 187 qu6
+罹	xu6
+罺	tl
+罻	jo4
+罼	1u4
+罽	ru4
+罾	y/
+罿	wj/6 tj/
+羃	au4
+羅	xji6
+羆	1ul qu6
+羇	ru
+羈	ru
+羉	xj06
+羊	u;6 vu;6
+羋	au, au3
+羌	fu;
+美	ao3
+羑	u.3
+羒	zp6
+羔	el
+羕	u;4
+羖	ej3
+羚	xu/6
+羛	u4
+羜	5j4
+羝	2u
+羞	vu.
+羠	u6
+羡	u6
+羢	bj/6
+羣	fmp6
+群	fmp6
+羥	d/ fu;3
+羦	cj06
+羧	nji yjo
+羨	vu04
+義	u4
+羬	vu06
+羭	m6
+羯	ru,6
+羰	w04 w;
+羱	m06
+羲	vu
+羳	z06
+羵	zp4
+羶	g0
+羷	xu03
+羸	xo6
+羹	e/ x;6
+羺	s.6
+羻	fu;4
+羼	t04
+羽	m3
+羾	ej/4
+羿	u4
+翀	tj/6
+翁	j/
+翂	zp
+翃	cj/6
+翅	t4
+翇	qo4 zj6
+翊	u4
+翋	x8
+翌	u4
+翍	qi qu
+翎	xu/6
+翏	xu.4
+翐	54
+翑	fm6
+習	vu6
+翔	vu;6
+翕	vu4
+翛	gj4 vul
+翜	nk4 g84
+翞	ru;
+翟	2u6 596
+翠	hjo4
+翡	zo3
+翢	wl 2l4 5.
+翣	g84
+翥	5j4
+翦	ru03
+翨	g4
+翩	qu0
+翪	yj/
+翫	j04
+翬	cjo
+翭	c.6
+翮	ck6 ek6
+翯	ck4
+翰	c04
+翱	l6
+翲	qul
+翳	u4
+翴	xu06
+翵	fm6
+翷	xup6
+翸	qp3
+翹	ful4 ful6
+翻	z0
+翼	u4
+翽	cjo4
+翾	vm0
+翿	2l4 wl6
+耀	m,4 ul4
+老	xl3
+考	dl3
+耄	al4
+者	5k3
+耆	fu6
+耇	e.3
+耋	2u,6
+而	-6
+耍	gj83
+耎	bj03
+耏	-6
+耐	s94
+耑	2j0 5j0
+耒	xo3
+耔	y3
+耕	e/ ru/
+耖	tl4
+耗	cl4
+耘	mp6
+耙	184 q86
+耛	t6
+耜	n4
+耞	ru8
+耟	rm4
+耡	tj6
+耤	ru6 ru,4
+耦	.3
+耨	s.4
+耪	q;3
+耬	x.6
+耰	u.
+耳	-3
+耵	wu/ 2u/3
+耶	u, u,6
+耷	28
+耹	fup6
+耽	20
+耾	cj/6
+耿	e/3
+聃	20
+聆	xu/6
+聇	5/
+聈	u.3
+聊	xul6
+聏	-4 -6
+聐	u84
+聒	ej8
+聖	g/4
+聘	qu/4 qup4
+聚	rm4
+聜	2u3
+聝	eji6
+聞	jp4 jp6
+聤	wu/6
+聧	djo6
+聬	j/3
+聯	xu06
+聰	hj/
+聱	l6
+聲	g/
+聳	nj/3
+聵	djo4
+聶	su,4
+職	56
+聸	20
+聹	su/6
+聽	wu/ wu/4
+聾	xj/6
+聿	m4
+肂	n4
+肄	u4
+肅	nj4
+肆	n4
+肇	5l4
+肉	b.4 bj4
+肊	u4
+肋	xk4 xo4
+肌	ru
+肏	hl4
+肐	ek
+肒	cj06
+肓	cj;
+肕	bp4
+肖	vul4
+肘	5.3
+肙	m0
+肚	2j3 2j4
+肛	e;
+肜	bj/6
+肝	e0
+股	ej3
+肢	5
+肣	fup6
+肥	zo6
+肩	ru0
+肪	z;6
+肫	5jp
+肭	s84
+肮	c;6
+肯	dp3 d/3
+肱	ej/
+育	m4
+肴	ul6 vul6
+肵	rup4 ru/4 fu6
+肸	vu4
+肺	zo4 qo4
+肽	w94
+胂	gp
+胃	jo4
+胄	5.4
+胅	2u,6
+胇	zo4
+胈	186
+胉	1i6 qi4
+胊	fm6
+背	1o 1o4
+胍	ej8
+胎	w9
+胏	y3
+胐	dj
+胑	5
+胔	y4
+胕	zj4
+胖	q06 q;4
+胗	5p
+胘	vu06
+胙	yji4
+胚	qo
+胛	ru83
+胜	vu/ g/
+胝	5
+胞	1l
+胠	fm
+胡	cj6
+胣	u3
+胤	up4
+胥	vm
+胦	u;
+胭	u0
+胯	dj84
+胰	u6
+胱	ej;
+胳	ek
+胴	2j/4
+胵	54 t
+胸	vm/
+胹	-6
+胺	0
+胼	qu06
+能	s/6
+胾	y4
+脀	t/6 5/
+脁	wul4
+脂	5
+脅	vu,6
+脆	hjo4
+脈	a94 ai4
+脉	a94 ai4
+脊	ru3 ru6
+脕	j03
+脖	1i6
+脘	ej03 j03
+脛	ru/4
+脝	c/
+脞	hji3
+脟	xu,4 xj03
+脡	wu/3
+脢	ao6
+脣	tjp6
+脤	gp4
+脧	rm0 yjo
+脩	vu.
+脫	wji wjo4
+脬	ql
+脭	t/6
+脯	qj6 zj3
+脰	2.4
+脹	5;4
+脺	hjo4
+脽	gjo6
+脾	qu6
+腃	rm04
+腄	5jo tjo6
+腆	wu03
+腇	so3
+腊	vu6 x84
+腋	u,4 u4
+腌	; u0 8
+腍	bp3
+腎	gp4
+腏	2ji6 tji4
+腐	zj3
+腑	zj3
+腒	rm
+腓	zo6
+腔	fu;
+腕	j04
+腛	j ji4
+腜	ao6
+腞	2jp4 5j04
+腠	h.4
+腡	ej8 xji6
+腢	.3
+腤	0
+腥	vu/
+腦	sl3
+腧	m6 gj4
+腩	s03
+腫	5j/3
+腮	n9
+腯	wj6
+腰	ul
+腱	ru04
+腲	jo3
+腳	rm,6 rul3
+腴	m6
+腶	2j04
+腷	1u4
+腸	t;6
+腹	zj4
+腺	vu04
+腿	wjo3
+膀	1;3 q;6
+膂	xm3
+膃	j84
+膆	nj4
+膇	5jo4
+膈	ek6
+膉	u4
+膊	1i6
+膋	xul6
+膌	ru6
+膍	qu6
+膏	el
+膕	eji6
+膗	tj96
+膘	1ul
+膙	ru;3
+膚	zj
+膛	w;6
+膜	ai4 ai6
+膝	vu
+膞	5j0
+膟	xm4
+膠	rul
+膢	xm6
+膣	54
+膦	xu03 xup6
+膧	wj/6
+膨	q/6
+膩	su4
+膫	xul6
+膬	hjo4
+膮	vul
+膰	z06
+膱	56
+膲	rul
+膳	g04
+膴	cj j6
+膵	hjo4
+膷	vup4 vu;
+膹	zp4 zo4
+膺	u/
+膻	w03 204 g0
+膽	203
+膾	dj94
+膿	sj/6
+臀	wjp6
+臂	1o4 1u4
+臃	m/ m/3
+臄	rm,6
+臅	tj4
+臆	u4
+臇	rm03
+臉	xu03
+臊	nl nl4
+臌	ej3
+臍	fu6
+臏	1up4
+臐	vmp
+臑	bj6 sl4 -6
+臕	1ul
+臗	dj0
+臘	x84
+臙	u0
+臚	xj6
+臛	cj4 cji4
+臝	xji3
+臞	fm6
+臟	y;4
+臠	xj06 xm03
+臡	su6
+臢	y; y8
+臣	tp6
+臥	ji4
+臦	ej;4 j;3
+臧	y;
+臨	xup6
+臩	ej;4
+自	y4
+臬	su,4
+臭	t.4 vu.4
+臮	ru4
+臲	su,4
+至	54
+致	54
+臷	2u,6 54
+臸	54
+臹	vu.
+臺	w96
+臻	5p
+臼	ru.4
+臾	m6 m/3
+臿	t86
+舀	j93 ul3
+舁	m6
+舂	tj/
+舄	vu4
+舅	ru.4 ru.7
+與	m3 m4
+興	vu/ vu/4
+舉	rm3
+舊	ru.4
+舋	vup4
+舌	gk6
+舍	gk3 gk4
+舐	g4
+舑	w0
+舒	gj
+舔	wu03
+舕	204 w04
+舖	qj qj4
+舛	tj03
+舜	gjp4
+舝	vu86
+舞	j3
+舟	5.
+舠	2l
+舡	e; vu;
+舢	g0
+舥	q8
+舨	103
+航	c;6
+舫	z;3
+般	10 1i q06
+舯	5j/
+舲	xu/6
+舳	5j6 5.6
+舴	yk6
+舵	2ji4
+舶	1i6
+舷	vu06
+舸	ek3
+船	tj06
+舺	ru83 ru86
+舼	cj/6
+舽	q;6
+舿	dj8
+艀	zj6
+艂	z/6
+艄	gl
+艅	m6
+艇	wu/3
+艉	jo3
+艋	a/3
+艎	cj;6
+艏	g.3
+艐	yj/
+艑	1u04
+艓	2u,6
+艕	1;4
+艖	t8
+艗	u4
+艘	nl n.
+艙	h;
+艚	hl6
+艛	x.6
+艜	294
+艞	ul4
+艟	wj/6
+艡	2;
+艣	xj3
+艤	u3
+艦	ru04
+艨	a/6
+艩	fu6
+艫	xj6
+艬	t06
+艭	gj;
+艮	ep3 ep4
+良	xu;6
+艱	ru0
+色	nk4 gk4 g93
+艴	zj6
+艵	qu/6
+艷	u04
+艸	hl3
+艼	wu/
+艽	fu.6 rul
+艾	94 u4
+艿	s93
+芀	wul6
+芃	q/6
+芄	j06
+芅	u4
+芊	fu0
+芋	m4
+芍	gl6 gji4
+芎	fm/ fm/6 vm/
+芏	wj3
+芐	vu84 cj4
+芑	fu3
+芒	a;6
+芓	y3
+芔	cjo4
+芘	1u4 qu6
+芙	zj6
+芚	wjp6
+芛	jo3
+芝	5
+芞	fu3
+芟	g0
+芠	jp6
+芡	fu04
+芢	bp6
+芣	z.6
+芤	d.
+芥	ru,4
+芧	vm4 5j4
+芨	ru6
+芩	fup6
+芫	m06
+芬	zp
+芭	18
+芮	bjo4
+芯	vup vup4
+芰	ru4
+花	cj8
+芳	z;
+芴	j4 cj
+芵	rm,6
+芶	e.
+芷	53
+芸	mp6
+芹	fup6
+芺	l3 ul
+芻	tj6
+芼	al4 al6
+芽	u86
+芾	zj6 zo4
+苀	c;6
+苂	up6
+苃	u.3
+苑	m04 m4
+苒	b03
+苓	xu/6
+苔	w9 w96
+苕	wul6
+苖	2u6
+苗	aul6
+苙	xu4
+苛	dk ck6
+苜	aj4
+苞	1l
+苟	e.3
+苠	aup6
+苡	u3
+苣	rm4
+若	bji4 bk3
+苦	dj3
+苧	5j4
+苨	su3
+苪	1u/3
+苫	g0
+苭	ul3
+苯	1p3
+苰	cj/6
+英	u/
+苲	583
+苳	2j/
+苴	rm
+苵	2u,6
+苶	su,6
+苷	e0
+苹	qu/6
+苺	ao6
+苻	zj6
+苾	1u4
+茀	zj6
+茁	5ji6
+茂	al4 a.4
+范	z04
+茄	fu,6 ru8
+茅	al6
+茆	al3
+茇	186 1o4
+茈	y3 t96 h6
+茉	ai4
+茌	t6
+茍	e.3 ru6
+茖	ek6
+茗	au/6
+茙	bj/6
+茛	ep4
+茜	fu04
+茞	tp6
+茠	vu.
+茢	xu,4
+茤	2ji
+茦	hk4
+茧	tj/6
+茨	h6
+茩	e.3
+茪	ej;
+茫	a;6
+茬	t6 t86
+茭	rul
+茯	zj6
+茱	5j
+茲	h6 y
+茳	ru;
+茴	cjo6
+茵	up
+茶	t86
+茷	z86 qo4
+茸	bj/3 bj/6
+茹	bj4 bj6
+茺	tj/
+茻	a;3
+茼	wj/6
+茿	5j6
+荀	vmp6
+荁	cj06
+荂	dj8 cj8
+荃	fm06
+荄	e9
+荅	286
+荇	vu/4
+荈	tj03
+草	hl3
+荊	ru/
+荋	-6
+荌	04
+荍	g. ful6
+荎	t6
+荏	bp3
+荐	ru04
+荑	wu6 u6
+荒	cj;
+荓	qu/6
+荔	xu4
+荖	qo6 xl3
+荳	2.4
+荴	zj
+荵	bp3
+荶	up6
+荷	ck4 ck6
+荸	1i6 1u6
+荺	mp6
+荻	2u6
+荼	gj wj6
+荽	njo
+荾	njo
+荿	t/6
+莁	j6
+莃	vu
+莆	qj6 zj3
+莇	5j4
+莈	ai4
+莉	xu4
+莊	5j;
+莋	ru6
+莍	fu.6
+莎	g8 nji
+莏	nji hji
+莐	tp6
+莒	rm3
+莓	ao6
+莔	a/6
+莕	vu/4
+莖	ru/
+莗	tk
+莘	gp vup
+莙	rmp
+莚	u04 u06
+莛	wu/6
+莝	hji4
+莞	ej0 ej03 j0 j03
+莠	u.3 u.4
+莢	ru86
+莣	j;4
+莤	u.6
+莥	su.3 t.3
+莦	gl
+莧	vu04
+莨	x;6 xu;6
+莩	qul3 zj6
+莪	k6
+莫	ai4 aj4
+莮	s06
+莯	aj4
+莰	d03
+莽	a;3
+莿	h4
+菀	j03 m4 m04
+菁	ru/
+菂	2u
+菃	fm6
+菄	2j/
+菅	ru0
+菆	y.
+菇	ej
+菈	x8
+菉	xj4 xm4
+菊	rm6
+菋	jo4
+菌	rmp4
+菎	djp
+菏	ck6 ek
+菑	y y9
+菔	zj6 1i6
+菕	xjp6
+菖	t;
+菗	t.6
+菘	nj/
+菙	tjo6
+菛	ap6
+菜	h94
+菝	186
+菞	xu6
+菟	wj4
+菠	1i
+菡	c04
+菢	1l4
+菣	fup4
+菤	rm03
+菥	vu
+菧	2u3
+菨	ru,
+菩	qj6
+菪	2;4
+菫	rup3
+菬	5l3
+菮	e/
+華	cj8 cj84 cj86
+菰	ej
+菱	xu/6
+菲	zo zo3
+菳	rup
+菴	04
+菵	j;3
+菶	1/3
+菸	u0 m6
+菹	rm
+菺	ru0
+菻	xup3
+菼	w03
+菽	gj6
+菾	wu06
+菿	2l4
+萁	fu6 ru
+萃	hjo4
+萄	wl6
+萆	1o 1u4
+萇	t;6
+萉	zo6
+萊	x96
+萋	fu
+萌	a/6
+萍	qu/6
+萎	jo jo3
+萏	204
+萐	g84
+萑	cj06
+萒	u03
+萓	u6
+萘	s94
+萛	ru.
+萜	wu,
+萣	2u/4
+萩	fu.
+萫	vu;4
+萬	j04
+萭	m3 rm3
+萯	zj4 1o4
+萰	xu04
+萱	vm0
+萲	m06 vm0
+萳	s06
+萴	yk6
+萵	ji
+萶	tjp3
+萷	vul gl gji4
+萸	m6
+萹	1u03 qu0
+萺	al4
+萻	0
+萼	k4
+落	x84 xji4 xl4
+萿	cji6
+葃	yji6
+葄	yji4
+葅	rm
+葆	1l3
+葇	b.6
+葉	gk4 u,4
+葋	fm6
+葌	ru0
+葍	zj6
+葎	xm4
+葐	qp6
+葑	z/
+葒	cj/6
+葔	c.6
+葖	wj6
+著	5j3 5j4 5ji6 5k7 5l 5l6
+葙	vu;
+葚	gp4 bp4
+葛	ek3 ek6
+葝	ru/4
+葞	au3
+葟	cj;6
+葠	gp
+葡	qj6
+董	2j/3
+葤	5.4
+葥	fu06
+葦	jo3
+葧	1i6
+葨	jo
+葩	q8
+葫	cj6
+葬	y;4
+葭	ru8
+葮	2j04
+葯	ul4
+葰	rmp4
+葳	jo
+葴	vu06 5p
+葵	djo6
+葶	wu/6
+葷	cjp vmp
+葸	vu3
+葹	g
+葺	fu4
+葽	ul
+葾	m0
+蒂	2u4
+蒍	jo3
+蒎	q94
+蒏	u.3
+蒐	n.
+蒑	up
+蒔	g6
+蒗	x;4
+蒘	sj6 bj6
+蒙	a/6
+蒛	fm,
+蒜	nj04
+蒝	m06
+蒞	xu4
+蒟	rm3
+蒠	vu6
+蒡	1;4
+蒢	tj6
+蒤	wj6
+蒨	fu04
+蒩	yj
+蒪	qi4
+蒫	hji
+蒬	m0
+蒮	m4
+蒯	dj93
+蒰	q06
+蒱	qj6
+蒲	qj6
+蒴	gji4
+蒶	zp6
+蒸	5/
+蒹	ru0
+蒺	ru6
+蒻	bji4
+蒼	h;
+蒿	cl
+蓀	njp
+蓁	5p fup6
+蓂	au/6
+蓄	vm4
+蓅	xu.6
+蓆	vu6
+蓇	ej3
+蓉	bj/6
+蓊	j/3
+蓋	ck6 e94 ek3
+蓌	hji4
+蓍	g
+蓎	w;6
+蓏	xji3
+蓐	bj4
+蓑	nji
+蓓	1o4
+蓔	ul3
+蓖	1u4
+蓗	yj/3
+蓛	hk4
+蓧	2ul4
+蓨	vu.
+蓩	j4 al4
+蓪	wj/
+蓫	5j6
+蓬	q/6
+蓮	xu06
+蓯	hj/
+蓰	vu3
+蓱	qu/6
+蓲	. fu.
+蓳	rup4
+蓴	tjp6
+蓶	jo3
+蓷	wjo
+蓹	m4
+蓺	u4
+蓼	xj4 xul3
+蓽	1u4
+蓾	xj3
+蓿	nj4
+蔀	1j4
+蔂	xji6 xo6
+蔇	ru4
+蔈	1ul qul4
+蔉	ejp3
+蔊	c03
+蔋	2u6
+蔌	nj4
+蔍	xj4
+蔎	gk4
+蔏	g;
+蔑	au,4
+蔒	vmp
+蔓	a04
+蔔	1i 1i6 1i7
+蔕	2u4
+蔖	hji6
+蔗	5k4
+蔘	gp n0
+蔙	vm04
+蔚	jo4 m4
+蔜	l6
+蔝	au3
+蔞	x.6
+蔟	hj4
+蔠	5j/
+蔡	h94 n84
+蔣	ru;3
+蔤	au4
+蔥	hj/
+蔦	sul3
+蔧	cjo4
+蔨	rmp4
+蔩	up6
+蔪	ru04 g0
+蔫	u0 su0
+蔬	gj nj
+蔭	up4
+蔯	tp6
+蔰	cj4
+蔱	g8
+蔴	a86
+蔻	d.4
+蔽	1u4 zj6
+蔾	xu6
+蕀	ru6
+蕁	vmp6 w06
+蕃	z0 z06
+蕄	a/6
+蕅	.3
+蕆	t03
+蕇	2u03
+蕈	rmp4 vmp4 vup4
+蕉	rul ful6
+蕊	bjo3
+蕍	m6
+蕎	ful6
+蕑	ru0
+蕓	mp6
+蕔	1l
+蕕	u.6
+蕖	fm6
+蕗	xj4
+蕘	bl6
+蕙	cjo4
+蕛	wu6
+蕝	rm,6 yjo4
+蕞	yjo4
+蕠	bj6
+蕡	zp6
+蕢	djo4
+蕣	gjp4
+蕤	bjo6
+蕥	u83
+蕦	vm
+蕧	zj4
+蕨	rm,6
+蕩	2;4
+蕪	j6
+蕬	n
+蕭	vul
+蕮	vu4
+蕱	gl
+蕵	njp
+蕶	xu/6
+蕷	m4
+蕸	vu86
+蕹	m/
+蕺	ru6
+蕻	cj/4
+蕼	n4
+蕾	xo3
+薀	mp4
+薁	m4
+薂	vu6
+薃	cl4
+薄	1i4 1i6 1l6
+薅	cl
+薆	94
+薇	jo6
+薈	cjo4
+薉	jo4
+薊	ru4
+薋	h6
+薌	vu;
+薍	xj04
+薎	au,4
+薏	u4
+薐	x/6
+薑	ru;
+薔	fu;6
+薕	xu06
+薖	dk
+薘	286
+薙	wu4
+薚	w;6
+薛	vm,
+薜	1i4 1u4
+薝	50
+薞	njp
+薟	xu04
+薠	z06
+薡	2u/3
+薢	ru, vu,4
+薣	ej3
+薤	vu,4
+薦	ru04
+薧	dl3
+薨	cj/
+薩	n84
+薪	vup
+薯	gj3
+薰	vmp
+薱	2jo4
+薳	jo3
+薵	t.6
+薶	a96 ji
+薷	bj6
+薸	qul
+薹	w96
+薺	ru4 fu6
+薽	5p
+薾	-3
+薿	su3
+藀	u/6
+藂	hj/4
+藃	vul cl4
+藄	fu6
+藅	z86
+藆	ru03
+藇	vm4
+藈	djo
+藉	ru,4 ru6
+藋	2u6 2ul4
+藍	x06
+藎	rup4
+藏	h;6 y;4
+藐	aul3
+藑	fm/6
+藒	fu,4
+藕	.3
+藗	nj4
+藘	xm6
+藙	u4
+藚	vm4
+藜	xu6
+藝	u4
+藞	x83
+藟	xo3
+藡	2u6
+藢	53
+藣	1o qu6
+藤	w/6
+藥	ul4
+藦	ai4 ai6
+藨	1ul
+藩	z06
+藪	n.3
+藫	w06
+藬	wjo
+藭	fm/6
+藯	jo4
+藰	xu.6
+藱	cjo6
+藲	gj
+藶	xu4
+藷	5j gj3
+藸	5j tj6
+藹	93
+藺	xup4
+藻	yl3
+藾	x94
+藿	cji4
+蘀	wji4
+蘁	j4 k4
+蘄	fu6
+蘅	c/6
+蘆	xj6
+蘇	nj
+蘉	a;6
+蘊	mp4
+蘋	qu/6 qup6
+蘌	m3
+蘑	ai6
+蘗	1i4 su,4
+蘘	b;6
+蘙	u4
+蘚	vu03
+蘛	m6
+蘜	rm6
+蘞	xu04
+蘟	up3
+蘠	fu;6
+蘡	u/
+蘢	xj/6
+蘣	w.3
+蘤	jo3
+蘥	m,4
+蘦	xu/6
+蘧	fm6
+蘩	z06
+蘪	au6
+蘬	djo
+蘭	x06
+蘮	ru4
+蘱	xo4
+蘲	xo3
+蘴	z/
+蘵	56
+蘶	jo4
+蘸	504
+蘹	cj94
+蘺	xu6
+蘻	ru4
+蘼	au6
+蘾	cj94
+蘿	xji6
+虀	ru
+虃	ru0
+虆	xo3
+虇	fm03
+虈	vul
+虋	ap6
+虌	1u,
+虍	cj
+虎	cj cj3
+虐	sm,4
+虒	n
+虓	vul
+虔	fu06
+處	tj3 tj4
+虖	cj
+虙	zj6
+虛	vm
+虜	xj3 xji3
+虞	m6
+號	cl4 cl6
+虡	rm4
+虢	eji6
+虣	1l4
+虤	u06
+虥	504
+虧	djo
+虩	vu4
+虪	gj6
+虫	cjo3 tj/6
+虭	2ul
+虮	ru
+虯	fu.6
+虰	2u/
+虱	g
+虴	5k6
+虷	e0 c06
+虹	cj/6
+虺	cjo3
+虻	a/6
+虼	ek4
+蚅	k4
+蚇	t3
+蚊	jp6
+蚋	bjo4
+蚌	1;4 1/4
+蚍	1u3 qu6
+蚎	m,4
+蚐	rmp
+蚑	fu4 fu6
+蚓	up3
+蚔	fu6 t6
+蚕	wu03
+蚖	m06
+蚗	rm,6
+蚘	cjo6
+蚙	fu06 fup6
+蚚	fu6
+蚜	u86
+蚝	h4
+蚞	aj4
+蚡	zp6
+蚢	c;6
+蚣	ej/
+蚤	yl3
+蚥	zj3
+蚧	ru,4
+蚨	zj6
+蚩	t
+蚪	2.3
+蚯	fu.
+蚰	u.6
+蚱	584
+蚳	t6
+蚴	u.
+蚵	dk k6
+蚶	c0
+蚷	rm4
+蚸	xu4
+蚹	zj4
+蚺	b06
+蚻	586
+蚼	e.3
+蚽	qu6
+蚾	1i3
+蚿	vu06
+蛀	5j4
+蛁	2ul
+蛂	1u,3
+蛃	1u/3
+蛄	ej
+蛅	b06
+蛆	fm rm
+蛇	gk6 u6
+蛈	wu,4
+蛉	xu/6
+蛋	204
+蛌	ej3
+蛐	fm
+蛑	a.6
+蛓	h4
+蛔	cjo6
+蛖	a;6
+蛗	zj4
+蛘	u;6
+蛙	j8
+蛚	xu,4
+蛛	5j
+蛜	u
+蛝	vu06
+蛞	dji4
+蛟	rul
+蛢	qu/6
+蛣	ru ru,6
+蛤	c86 ek6
+蛦	u6
+蛨	ai4
+蛩	fm/6
+蛪	fu,4
+蛫	ejo3
+蛬	ej/3
+蛭	54
+蛵	vu/
+蛷	fu.6
+蛸	gl vul
+蛹	m/3
+蛺	ru86
+蛻	gjo4 wjo4
+蛾	k6 u3
+蜀	gj3
+蜁	vm06
+蜂	z/
+蜃	gp4
+蜄	5p4
+蜅	zj3
+蜆	vu03 vu04
+蜇	5k6
+蜈	j6
+蜉	zj6
+蜊	xu6
+蜋	x;6
+蜌	1u4
+蜍	tj6 m6
+蜎	m0
+蜑	204
+蜒	u06
+蜓	wu/6
+蜘	5
+蜙	nj/
+蜚	zo zo3
+蜛	rm
+蜜	au4
+蜞	fu6
+蜠	rmp3
+蜡	584 t84
+蜢	a/3
+蜣	fu;
+蜤	n
+蜥	vu
+蜦	xjp6
+蜧	xu4
+蜨	2u,6
+蜩	wul6
+蜪	wl
+蜭	c04
+蜮	m4
+蜰	zo6
+蜱	qu6
+蜲	jo3
+蜳	2jp
+蜴	u4
+蜵	m0
+蜷	fm06
+蜸	fu03
+蜺	su6
+蜻	fu/
+蜼	jo4 xo3
+蜾	eji3
+蜿	j0 j03
+蝀	2j/
+蝁	k4
+蝂	103
+蝃	5ji6 2u4
+蝆	u;3 au3
+蝌	dk
+蝍	ru6 ru,6
+蝎	ck6 vu,
+蝏	wu/6
+蝐	a94 ao4
+蝑	vm
+蝒	au06
+蝓	m6
+蝔	ru,
+蝕	g6
+蝖	vm0
+蝗	cj;6
+蝘	u03
+蝙	1u0
+蝚	b.6
+蝛	jo
+蝜	zj4
+蝝	m06
+蝞	ao4
+蝟	jo4
+蝠	zj6
+蝡	bj03
+蝢	vu,6
+蝣	u.6
+蝤	fu.6 ru.
+蝥	a.6 al6
+蝦	c86 vu8
+蝧	u/
+蝨	g
+蝩	tj/6
+蝪	w;
+蝫	5j
+蝬	yj/
+蝭	wu6
+蝮	zj4
+蝯	m06
+蝳	2j6 294
+蝴	cj6
+蝵	fu.
+蝶	2u,6
+蝷	vu6 xu4
+蝸	ej8
+蝹	mp l3
+蝻	s03
+螁	wjo4 wjp4
+螂	x;6
+螃	q;6
+螄	n
+螅	vu vu6
+螇	vu
+螈	m06
+螉	j/
+融	bj/6
+螏	ru6
+螐	j
+螑	vu.4
+螒	c04
+螓	fup6
+螔	u6
+螖	cj86
+螗	w;6
+螘	u3
+螚	s94
+螛	ck6
+螜	cj6
+螞	a83
+螟	au/6
+螢	u/6
+螣	w/6 wk4
+螪	g;
+螫	5k g4
+螬	hl6
+螭	t
+螮	2u4
+螯	l6
+螰	xj4
+螲	54 2u,6
+螳	w;6
+螴	tp6
+螵	qul
+螶	fm6
+螷	qu6
+螸	m6
+螹	ru04 fu06
+螺	xji6
+螻	x.6
+螼	fup3
+螽	5j/
+螾	up3
+螿	ru;
+蟀	gj94 gji4
+蟃	j04
+蟄	56 5k6
+蟅	5k4
+蟆	a86 a87
+蟈	eji
+蟉	xul4
+蟊	al6
+蟋	vu
+蟌	hj/
+蟎	a03
+蟑	5;
+蟒	a;3
+蟓	vu;4
+蟔	ai4
+蟗	fu.
+蟘	wk4
+蟙	56
+蟛	q/6
+蟜	rul3
+蟝	fm6
+蟞	1u,6
+蟟	xul3
+蟠	q06
+蟡	ejo3
+蟢	vu3
+蟣	ru3
+蟤	5j0
+蟥	cj;6
+蟦	zo4
+蟧	xl6
+蟨	rm,6
+蟪	cjo4
+蟫	up6 w06
+蟬	t06
+蟭	rul
+蟯	bl6
+蟲	tj/6
+蟳	vmp6
+蟴	n
+蟶	t/
+蟷	2;
+蟹	vu,4
+蟺	g04 t06
+蟻	u3
+蟼	ru/3
+蟾	t06
+蟿	fu4
+蠁	vu;4
+蠂	gk4
+蠃	xji3
+蠅	u/6
+蠆	t94
+蠉	vm0
+蠊	xu06
+蠋	5j6
+蠌	yk6
+蠍	vu,
+蠐	fu6
+蠑	bj/6
+蠓	a/3
+蠔	cl6
+蠕	bj03 bj6
+蠖	cji4 ji4
+蠗	5ji6
+蠙	1up qup6
+蠛	au,4
+蠜	z06
+蠝	xo6
+蠟	x84
+蠠	au4
+蠡	xu3 xu6
+蠢	tjp3
+蠣	xu4
+蠤	fu.
+蠥	su,4
+蠦	xj6
+蠨	vul
+蠩	5j
+蠪	xj/6
+蠫	xu4
+蠬	xj/6
+蠮	u,
+蠯	qu6
+蠰	b;6 g;4
+蠱	ej3
+蠲	rm0
+蠳	u/
+蠵	vu
+蠶	h06
+蠷	fm6
+蠸	fm06
+蠹	2j4
+蠻	a06
+蠼	rm,6
+蠽	ru,6
+蠾	5j6
+血	vm,4 vu,3
+衁	cj;
+衃	qo z.6
+衄	sm4
+衈	-4
+衊	au,4
+衋	g4 vu4
+行	c;4 c;6 vu/4 vu/6
+衍	u03
+衎	d04
+衒	vm04
+術	gj4 njo4
+衕	wj/4
+衖	xj/4
+街	ru,
+衙	u86 m6
+衚	cj6
+衛	jo4
+衝	tj/ tj/4
+衡	c/6
+衢	fm6
+衣	u u4
+衧	m6
+表	1ul3
+衩	t84
+衪	u6
+衫	g0
+衭	zj
+衯	zp
+衰	gj9 hjo
+衱	ru,6 ru6
+衲	s84
+衴	203
+衵	b4
+衶	5j/4
+衷	5j/
+衹	fu6 5
+衼	5
+衽	bp4
+衾	fup
+衿	rup
+袀	rmp
+袁	m06
+袂	ao4
+袃	t94
+袈	ru8
+袉	2ji4 wji6
+袋	294
+袌	1l4
+袍	ql6
+袎	ul4
+袑	gl4
+袒	w03
+袓	rm3
+袕	vm,4
+袖	vu.4
+袗	5p3
+袘	u6
+袙	q84
+袚	1i zj6
+袛	2u
+袞	ejp3
+袟	54
+袡	b06
+袢	q04 z06
+袤	al4 a.4
+袧	d. e.
+袨	vm04
+袪	fm
+被	1o4 qu
+袬	m4
+袱	zj6
+袶	ru;4
+袷	ru86 ru,6
+袹	ai4
+袺	ru, ru,6
+袽	bj6
+袾	5j
+裀	up
+裁	h96
+裂	xu,4
+裉	dp4
+裊	sul3
+裋	gj4
+裌	ru86
+裍	djp3
+裎	t/6
+裏	xu3
+裐	rm0
+裒	q.6
+裔	u4
+裕	m4
+裖	tp3 5p3
+裗	xu.6
+裘	fu.6
+裙	fmp6
+裚	ru4
+裛	u4
+補	1j3
+裝	5j;
+裞	gjo4
+裟	g8
+裡	xu3
+裧	w03 t0
+裨	1o 1u4 qu6
+裫	m0
+裬	xu/6
+裮	t;
+裯	t.6
+裰	2ji6
+裱	1ul3
+裲	xu;3
+裳	g; g;7 t;6
+裴	qo6
+裶	zo
+裷	m0
+裸	xji3
+裹	eji3
+裺	u03
+裻	2j3
+裼	vu6 wu4
+製	54
+裾	rm
+褁	56
+褂	ej84
+褅	wu4
+褆	g4
+複	zj4
+褉	vu, vu4
+褊	1u03 qu06
+褋	2u,6
+褌	cjo djp
+褎	vu.4 u.4
+褐	ck6
+褑	m04
+褒	1l
+褓	1l3
+褔	zj4
+褕	m6
+褖	wj04
+褗	u03
+褘	cjo
+褙	1o4
+褚	tj3
+褞	mp3
+褟	286 w8
+褡	28
+褢	cj96
+褣	bj/6
+褥	bj4
+褦	s94
+褧	rm/3
+褩	10
+褪	wjp4 wjo4
+褫	t3
+褬	n;3
+褭	sul3
+褮	u/
+褯	ru,4
+褰	fu0
+褱	cj96
+褲	dj4
+褳	xu06
+褵	xu6
+褶	5k6 vu6 2u,6 vm,6
+褷	g
+褸	xm3
+褻	vu,4
+褼	vu0
+褽	jo4
+褾	1ul3
+襁	fu;3
+襂	np g0
+襄	vu;
+襆	qj6
+襉	ru04
+襋	ru6
+襌	20
+襏	1i
+襐	vu;4
+襑	vup6
+襒	1u,6 1u4
+襓	bl6
+襖	l3
+襗	2ji6 yk6
+襘	cjo4 ejo4
+襙	hl4
+襚	njo4
+襛	sj/6
+襜	t0
+襝	xu04
+襞	1u4
+襟	rup
+襠	2;
+襡	gj6
+襢	w03 504
+襣	1u4
+襤	x06
+襦	bj6
+襩	gj3
+襪	j84
+襫	g4
+襬	193 1o
+襭	vu,6
+襮	1i6
+襯	tp4
+襱	xj/6
+襲	vu6
+襳	vu0
+襴	x06
+襶	294
+襹	g
+襺	ru03
+襻	q04
+襼	u4
+襾	u84 vu84
+西	vu vu7
+要	ul ul4
+覂	z/3
+覃	w06 fup6
+覅	zul4
+覆	zj4
+覈	ck6
+見	ru04 vu04
+規	ejo
+覓	au4
+覕	au,4 qu,
+視	g4
+覗	n
+覘	50
+覛	ai4
+覜	wul4
+覝	xu06
+覞	ul4
+覟	54
+覡	vu6
+覢	g03
+覣	jo
+覤	vu4
+覦	m6
+親	fu/4 fup fup4
+覬	ru4
+覭	au/6
+覯	e.4
+覲	rup3 rup4
+覶	xji6
+覷	fm4
+覹	jo6
+覺	rm,6 rul4
+覽	x03
+覾	gp3
+覿	2u6
+觀	ej0 ej04
+角	rm,6 rul3 xj4
+觓	ru. fu.6
+觔	rup
+觕	hj
+觖	rm,6
+觙	ru6
+觚	ej
+觛	204
+觜	yjo3 y
+觝	2u3
+觟	cj84
+觠	fm06
+觡	ek6
+解	ru,3 ru,4 vu,4
+觤	ejo3
+觥	ej/
+触	cj/6
+觩	fu.6
+觫	nj4
+觬	su6
+觭	ru
+觰	5j 58
+觱	1u4
+觲	vu/
+觳	cj6
+觴	g;
+觶	54
+觷	vm,6
+觸	tj4
+觺	u6
+觻	xu4
+觼	rm,6
+觾	u04
+觿	vu
+言	u06 up6
+訂	2u/4
+訃	zj4
+訄	fu.6 dl
+訇	cj/
+計	ru4
+訊	vmp4
+訌	cj/6
+討	wl3
+訏	vm
+訐	ru,6
+訑	u6
+訒	bp4
+訓	vmp4
+訕	g04
+訖	fu4
+託	wji
+記	ru4
+訛	k6
+訝	u84
+訞	ul
+訟	nj/4
+訢	vup vu
+訣	rm,6
+訥	s84 sk4
+訧	u.6
+訪	z;3
+訬	tl
+設	gk4
+訰	5jp
+許	cj3 vm3
+訴	nj4
+訶	ck
+訹	vm4
+診	5p 5p3
+註	5j4
+証	5/4
+訾	y3
+訿	y3
+詀	50
+詁	ej3
+詄	2u,6 u4
+詅	xu/6
+詆	2u3
+詈	xu4
+詊	q04
+詌	e04
+詎	rm4
+詐	584
+詑	wji
+詒	u6
+詔	5l4
+評	qu/6
+詖	1u4
+詗	vm/4
+詘	tj4 fm
+詙	186
+詛	yj3
+詞	h6
+詠	m/3
+詡	vm3
+詢	vmp6
+詣	u4
+試	g4
+詨	rul
+詩	g
+詫	t84
+詬	e.4
+詭	ejo3
+詮	fm06
+詰	ru,6
+話	cj84
+該	e9
+詳	vu;6
+詴	cjo4 jo
+詵	gp
+詶	t.6
+詷	wj/6
+詹	50
+詺	au/6
+詻	k4
+詼	cjo
+詿	ej84
+誂	2ul4 wul3
+誃	t3
+誄	xo3
+誅	5j
+誆	dj;
+誇	dj8
+誋	ru4
+誌	54
+認	bp4
+誏	x;3
+誑	dj;6
+誒	,4 9 94 vu
+誓	g4
+誕	204
+誖	1o4
+誘	u.4
+誙	c/6 d/
+誚	ful4
+語	m3 m4
+誠	t/6
+誡	ru,4
+誣	j j6
+誤	j4
+誥	el4
+誦	nj/4
+誧	qj3
+誨	cjo3 cjo4
+說	gji gjo4 m,4
+誫	5p4
+誰	gjo6 go6
+課	dk4
+誶	njo4
+誹	zo3
+誺	t
+誻	w84
+誼	u4 u6
+誽	s86
+誾	up6
+調	2ul4 wul6
+諀	qu3
+諂	t03
+諃	tp
+諄	5jp
+諅	ru
+諆	fu
+談	w06
+諉	jo3
+請	fu/3
+諍	5/
+諏	y.
+諑	5ji6
+諒	xu;4
+諓	ru04
+諔	5j4 tj4
+諕	cl6 vu84
+論	xjp4 xjp6
+諗	gp3
+諘	1ul3
+諙	cj94
+諛	m6
+諜	2u,6
+諝	vm3
+諞	qu06
+諟	g4
+諠	vm0
+諡	g4
+諢	cjp4
+諤	k4
+諦	2u4
+諧	vu,6
+諨	zj6
+諫	ru04
+諭	m4
+諮	y
+諰	vu3
+諱	cjo4
+諲	up
+諳	0
+諴	vu06
+諵	s06
+諶	tp6
+諷	z/ z/4
+諸	5j
+諺	u04
+諼	vm0 gj04
+諾	sji4
+諿	fu4
+謀	a.6
+謁	u,4
+謂	jo4
+謄	w/6
+謅	y.
+謆	g04
+謇	ru03
+謈	1i6 1l4 qi4
+謊	cj;3
+謋	cji4
+謍	u/6
+謎	au6 ao4
+謏	n.3 vul3
+謐	au4
+謑	vu4
+謒	fu;
+謓	tp
+謔	sm,4
+謕	n wu6
+謖	nj4
+謗	1;4
+謘	t6
+謙	fu0
+謚	g4 u4
+講	ru;3
+謜	m04
+謝	vu,4 vu,7
+謞	vm,4
+謠	ul6
+謢	cj4
+謣	m6 vm
+謤	1ul
+謥	hj/4
+謦	fu/4
+謧	xu6
+謨	ai6
+謪	g;
+謫	5k6
+謬	au.4
+謮	yk6
+謯	58 ru,
+謰	xu06
+謱	x.6
+謳	.
+謵	vu6
+謶	5ji6
+謷	l6
+謹	rup3
+謺	5k6
+謻	u6
+謼	cj vul
+謽	ru;4
+謾	a06
+譀	c04
+譁	cj86
+譂	t03
+譅	nk4
+譆	vu
+譇	gk 58
+譈	2jo4
+證	5/4
+譊	sl6
+譋	x06
+譎	rm,6
+譏	ru
+譐	yjp3
+譑	rul3
+譒	1i4
+譓	cjo4
+譔	5j04
+譕	j6 ai6
+譖	yp4
+譗	586
+識	54 g4
+譙	ful6
+譚	w06
+譜	qj3
+譝	g/6
+譟	yl4
+譣	fu0 vu03
+譥	rul4
+警	ru/3
+譧	xu06
+譨	s.4
+譪	94
+譫	50
+譬	qu4
+譭	cjo3
+譯	u4
+議	u4
+譴	fu03
+護	cj4
+譸	5.
+譹	cl6
+譺	su3
+譻	u/
+譽	m4
+譾	ru03
+譿	cjo4
+讀	2.4 2j6
+讂	vm04
+讄	xo3
+讅	gp3
+讆	jo4
+讈	xu4
+變	1u04
+讋	5k6
+讌	u04
+讎	t.6
+讒	t06
+讓	b;4
+讔	up3
+讕	x06
+讖	tp4
+讘	5k6
+讙	cj0
+讚	y04
+讜	2;3
+讞	u04
+讟	2j6
+谷	ej3 m4
+谹	cj/6
+谼	cj/6
+谽	c0
+谾	cj/
+谿	fu vu
+豁	cj86 cji cji4
+豂	xul6
+豃	c03
+豅	xj/6
+豆	2.4
+豇	ru;
+豈	d93 fu3
+豉	g4 t3
+豊	xu3
+豋	2/
+豌	j0
+豍	1u
+豎	gj4
+豏	vu04
+豐	z/
+豔	u04
+豕	g3
+豖	tj4
+豗	cjo
+豚	wjp6
+豜	ru0
+豝	18
+豟	k4
+象	vu;4
+豢	cj04
+豤	dp3
+豥	e9
+豦	fm6
+豨	vu
+豩	1up
+豪	cl6
+豫	m4
+豬	5j
+豭	ru8
+豯	vu
+豰	cj4
+豱	jp
+豲	cj06
+豳	1up
+豵	yj/
+豶	zp6
+豷	u4
+豸	54
+豹	1l4
+豺	t96
+豻	04 c04
+豽	s84
+貀	2ji4
+貁	u.4
+貂	2ul
+貄	n4
+貅	vu.
+貆	cj06
+貉	ck6 cl6 ai4
+貊	ai4
+貌	al4
+貍	xu6
+貏	1u3 1o4
+貐	m3
+貑	ru8
+貒	wj0
+貓	al
+貔	qu6
+貕	vu
+貗	rm4 xm6
+貘	ai4
+貙	tj tj6
+貚	w06
+貜	rm,6
+貝	1o4
+貞	5p
+負	zj4
+財	h96
+貢	ej/4
+貣	wk4
+貤	u6
+貥	c;6
+貧	qup6
+貨	cji4
+販	z04
+貪	w0
+貫	ej04
+責	594 yk6
+貯	5j3
+貰	g4
+貲	y
+貳	-4
+貴	ejo4
+貵	qu0
+貶	1u03
+買	a93
+貸	294 wk4
+貹	g/4
+貺	dj;4
+費	zo4 1u4
+貼	wu,
+貽	u6
+貾	t t6
+貿	al4 a.4
+賀	ck4
+賁	1p 1u4 zp4
+賂	xj4
+賃	bp4 xup4
+賄	cjo3 cjo4
+賅	e9
+資	y
+賈	ej3 ru83 ru84
+賊	yk6 yo6
+賌	e9
+賏	u/4
+賑	5p4
+賒	gk
+賓	1up
+賕	fu.6
+賗	tj04
+賙	5.
+賚	x94
+賜	h4 n4
+賝	tp
+賞	g;3
+賟	wu03
+賠	qo6
+賡	e/
+賢	vu06
+賣	a94
+賤	ru04
+賥	njo4
+賦	zj4
+賧	w04
+賨	hj/6
+質	54 56
+賬	5;4
+賭	2j3
+賮	rup4
+賱	mp3
+賳	y9
+賴	x94
+賵	z/4
+賸	g/4
+賹	94
+賺	5j04 yj04
+賻	zj4
+購	e.4
+賽	n94
+賾	yk6
+贂	tp3
+贄	54
+贅	5jo4
+贆	1ul
+贇	mp
+贈	y/4
+贉	w03
+贊	y04
+贍	g04
+贏	u/6
+贐	rup4
+贓	y;
+贔	1u4
+贕	2j6
+贖	gj6
+贗	u04
+贙	vm04
+贛	e04 ej/4
+赤	t4
+赦	gk4
+赧	s03
+赨	vm/6 wj/6
+赩	vu4
+赫	ck4
+赬	t/
+赭	5k3
+赮	vu86
+赯	w;6
+走	y.3
+赲	xu4
+赳	ru. ru.3
+赴	zj4
+赶	e03 fu06
+起	fu3
+赸	g04
+赹	fm/6
+赻	vu03
+赽	rm,6
+趀	h
+趁	tp4
+趄	rm fu,4
+超	tl
+越	m,4
+趌	ru,6
+趍	t6
+趎	tj6
+趏	ej8
+趐	vm,4
+趑	y
+趒	wul6
+趓	2ji3
+趔	xu,4
+趕	e03
+趖	nji
+趙	5l4
+趛	up3
+趜	rm6
+趟	w;4
+趠	tji4 5ji6 tl4
+趡	hjo3
+趣	fm4 hj4
+趥	fu.
+趧	wu6
+趨	fm hj4
+趪	cj;6
+趫	ful6
+趬	ful6
+趮	yl4
+趯	m,4 wu4
+趲	y04
+足	rm4 yj6
+趴	q8
+趵	1l4 1i
+趶	dj4
+趷	ck6 dk
+趹	rm,6
+趺	zj
+趼	ru03 u06
+趾	53
+趿	n84 w8
+跁	q86
+跂	fu6
+跅	wji4
+跆	w96
+跇	u4 t4
+跈	su03
+跋	186
+跌	2u,6
+跍	dj
+跎	wji6
+跏	ru8
+跐	h3 h93
+跑	ql3
+跓	5j4
+跕	2u,6 wu,
+跖	5 5k4
+跗	zj
+跘	q06
+跙	rm3
+跚	g0
+跛	1i3 1u4
+跜	su6
+距	rm4
+跟	ep
+跠	u6
+跡	ru
+跢	294 2ji4
+跣	vu03
+跤	rul
+跦	tj6 5j
+跧	fm06
+跨	dj84
+跩	5j93 g4
+跪	ejo4
+跫	fm/6
+跬	djo3
+跮	t4
+路	xj4
+跰	1/4
+跱	54
+跲	ru86
+跳	wul4
+跴	h93
+跺	2ji4
+跼	rm6
+跽	ru4
+跾	gj6
+跿	wj6
+踀	tj4
+踂	su,4
+踃	vul
+踅	t4 vm,6
+踆	fmp hjp
+踉	xu;4 xu;6
+踊	m/3
+踏	w84
+踐	ru04
+踑	fu6
+踒	ji
+踓	jo3
+踔	5ji6
+踕	ru,6
+踖	ru6 fm,4
+踗	su,
+踘	rm6
+踙	rm
+踚	xjp6
+踛	xj4
+踜	x/4
+踝	cj96 cj84
+踞	rm4
+踟	t6
+踠	j04
+踡	fm06
+踢	wu
+踣	1i6
+踤	yj6
+踥	fu,4
+踦	ru3 fu6 u3
+踧	hj4
+踩	h93
+踪	yj/
+踫	q06 q/4
+踮	2u04
+踰	m6
+踱	2ji4
+踳	tjp3 tj03
+踴	m/3
+踵	5j/3
+踶	2u4 54
+踸	tp3
+踹	tj94 gj04
+踼	w;6
+踽	rm3
+踾	zj6
+踿	yj6
+蹀	2u,6
+蹁	qu06
+蹂	b.6
+蹄	wu6
+蹅	t83
+蹇	ru03
+蹈	2l4
+蹉	hji
+蹊	vu
+蹋	w84
+蹌	fu; fu;4
+蹍	503
+蹎	2u0
+蹐	ru6
+蹓	xu. xu.4
+蹔	504 y04
+蹕	1u4
+蹖	tj/
+蹗	xj4
+蹙	hj4
+蹚	w;
+蹛	294
+蹜	nji nj4
+蹝	vu3
+蹞	djo3
+蹟	ru
+蹠	56
+蹡	fu;
+蹢	2u6 56
+蹣	a06 q06
+蹤	yj/
+蹥	xu06
+蹦	1/4
+蹧	yl
+蹩	1u,6
+蹪	wjo6
+蹬	2/4
+蹭	h/4
+蹯	z06
+蹲	2jp hjp6
+蹳	1i
+蹴	hj4
+蹶	rm,3 rm,6
+蹸	xup6
+蹺	ful ful4
+蹻	ful rul3 rm,6
+蹼	qj6
+躁	yl4
+躂	28 w84
+躄	1u4
+躅	5j6
+躆	rm4
+躇	tj6
+躈	ful4
+躉	2jp3
+躊	t.6
+躋	ru ru4
+躌	j3
+躍	m,4
+躎	su03
+躐	xu,4
+躑	56
+躒	xu4 xji4
+躓	54
+躔	t06
+躕	tj6
+躖	2j04
+躗	jo4
+躘	xj/6
+躚	vu0
+躝	x06
+躞	vu,4
+躟	b;6
+躠	vu,4 n84
+躡	su,4
+躣	fm6
+躤	ru,4
+躥	hj0
+躦	yj0
+躨	djo6
+躩	rm,6
+躪	xup4
+身	gp rm0
+躬	ej/
+躱	2ji3
+躲	2ji3
+躺	w;3
+躽	u03
+軀	fm
+軂	xl4
+軉	m4
+車	rm tk
+軋	e86 u84 586
+軌	ejo3
+軍	rmp
+軏	j4 m,4
+軑	2u4 294
+軒	vm0
+軓	z04
+軔	bp4
+軗	gj
+軘	wjp6
+軛	k4
+軜	s84
+軝	fu6
+軞	al6
+軟	bj03
+軠	bp4
+軡	fu06 fup6
+軥	fm6
+軧	2u3
+軨	xu/6
+軩	294
+軫	5p3
+軬	z04
+軯	q/
+軱	ej
+軴	5j4
+軵	bj/3 zj3
+軶	k4
+軷	186 1i6
+軸	5.6 5j6
+軹	53
+軺	ul6
+軻	dk
+軼	u4
+軾	g4
+軿	qu/6
+輀	-6
+輂	rm6
+較	rul3 rul4 rm,6
+輅	xj4
+輆	d93
+輇	fm06
+輈	5.
+載	y93 y94
+輊	54
+輍	m4
+輎	gl
+輒	5k6
+輓	j03
+輔	zj3
+輕	fu/
+輖	5.
+輗	su6
+輘	xu/6
+輚	504
+輛	xu;4
+輜	y
+輝	cjo
+輞	j;3
+輟	tji4
+輠	eji3
+輣	q/6
+輤	fu04
+輥	cjp4 ejp3
+輦	su03
+輩	1o4
+輪	xjp6
+輬	xu;6
+輮	b.6
+輯	ru6
+輲	tj06
+輳	h.4
+輴	tjp
+輵	ek6
+輶	u.6
+輷	cj/
+輸	gj
+輹	zj4
+輻	zj6
+輾	503 su03
+輿	m6
+轀	jp
+轂	ej3
+轃	5p
+轄	vu86
+轅	m06
+轆	xj4
+轇	ru.
+轈	tl6
+轉	5j03 5j04
+轋	cjp6
+轍	5k6 tk4
+轎	rul4
+轏	504
+轐	qj6 1j6
+轑	xl3
+轒	zp6
+轓	z0
+轔	xup6
+轕	ek6
+轖	nk4
+轗	d03
+轘	cj04
+轙	u3
+轚	ru6
+轝	m6
+轞	vu04
+轟	cj/
+轠	xo6
+轡	qo4
+轢	xu4
+轣	xu4
+轤	xj6
+辛	vup
+辜	ej
+辟	1u4 qu4
+辣	x84
+辦	104
+辨	1u04
+辭	h6
+辮	1u04
+辯	1u04
+辰	tp6
+辱	bj3 bj4
+農	sj/6
+辴	5p3
+辿	t0
+迂	m
+迄	fu4
+迅	vmp4
+迆	u3
+迋	j;4 ej;3
+迍	5jp
+迎	u/6
+近	rup4
+迒	c;6
+迓	u84
+返	z03
+迕	j4
+迗	k6
+迠	tk4
+迡	su4
+迢	wul6
+迣	54
+迤	u3 u6
+迥	rm/3
+迦	ru8
+迨	294
+迪	2u6
+迫	qi4
+迭	2u,6
+迮	yk6 yji4
+述	gj4
+迴	cjo6
+迶	u.4
+迷	au6
+迸	1/4 1u/3
+迺	s93
+迻	u6
+迼	ru,6
+追	5jo 2jo
+迾	xu,4
+迿	vmp4
+退	wjo4
+送	nj/4
+适	ej8 dji4
+逃	wl6
+逄	q;6
+逅	c.4 e.4
+逆	su4
+逋	1j
+逌	u.6
+逍	vul
+透	w.4
+逐	5j6
+逑	fu.6
+途	wj6
+逕	ru/4
+逖	wu4
+逗	2.4
+這	5k4 5o4
+通	wj/
+逛	ej;4
+逜	j4
+逝	g4
+逞	t/3
+速	nj4
+造	yl4 hl4
+逡	fmp
+逢	z/6 q/6
+連	xu06
+逤	nji4 g8
+逭	cj04
+逮	293 294 2u4
+逯	xj4
+週	5.
+進	rup4
+逴	tji4
+逵	djo6
+逶	jo
+逸	u4
+逼	1u
+逽	sji4
+逾	m6
+逿	2;4
+遁	2jp4
+遂	njo4
+遄	tj06
+遇	m4
+遉	5p
+遊	u.6
+運	mp4
+遍	1u04 qu04
+過	eji4
+遏	k4
+遐	vu86
+遑	cj;6
+遒	fu.6
+道	2l4
+達	286 w84
+違	jo6
+遘	e.4
+遙	ul6
+遛	xu.6
+遜	vmp4 njp4
+遝	w84
+遞	2u4
+遠	m03 m04
+遢	w84 w87
+遣	fu03
+遧	5;
+遨	l6
+適	g4 2u6
+遫	nj4 t4
+遭	yl
+遮	5k 5k7
+遯	2jp4
+遰	54 2u4
+遲	t6 54
+遳	hji
+遴	xup6
+遵	yjp
+遶	bl4
+遷	fu0
+選	vm03
+遹	m4
+遺	jo4 u6
+遻	j4 k4
+遼	xul6
+遽	rm4
+遾	g4
+避	1u4 1o4
+邀	ul
+邁	a94
+邂	vu,4
+邃	njo4
+還	c96 cj06 vm06
+邅	50
+邇	-3
+邈	aul3
+邊	1u0
+邋	x86 xu,4
+邍	m06
+邏	xji6
+邐	xu3
+邑	u4
+邔	fu3
+邕	m/
+邗	c06
+邘	m6
+邙	a;6
+邛	fm/6
+邞	zj
+邟	d;4
+邠	1up
+邡	z;
+邢	vu/6
+那	s8 s83 s84 so3 so4 sji6
+邥	gp3
+邦	1;
+邧	m06
+邪	vu,6 vu86 vm6 u,6 m6
+邯	c06
+邰	w96
+邱	fu.
+邲	1u4
+邳	qo6
+邴	1u/3
+邵	gl4
+邶	1o4
+邸	2u3
+邽	ejo
+邾	5j
+邿	g
+郁	m4
+郃	ck6 ek6
+郅	54
+郇	vmp6 cj06
+郈	c.4
+郊	rul
+郋	vu
+郎	x;6
+郔	u06
+郕	t/6
+郖	2.
+郗	t
+郘	xm3
+郙	zj3
+郚	j6
+郛	zj6
+郜	el4
+郝	ck4 cl3
+郟	ru86
+郠	e/3
+郡	rmp4
+郢	u/3
+郣	1i6
+郤	vu4
+郥	1o4
+部	1j4
+郩	vul6
+郪	fu
+郫	qu6
+郬	fu/
+郭	eji
+郯	w06
+郰	y.
+郱	qu/6
+郲	x96
+郳	su6
+郴	tp
+郵	u.6
+郹	rm6
+郺	m/
+郻	ful
+郼	u
+都	2. 2j
+郾	u03
+郿	ao6
+鄀	bji4
+鄁	1o4
+鄂	k4
+鄄	rm04
+鄅	m3
+鄆	mp4
+鄇	c.4
+鄈	djo6
+鄉	vu; vu;4
+鄋	n.
+鄍	au/6
+鄎	vu4
+鄏	bj4
+鄐	tj4
+鄑	y rup4
+鄒	y.
+鄔	j
+鄖	mp6
+鄗	cl4 ful
+鄘	m/
+鄙	1u3 1u4
+鄚	ai4
+鄛	tl6
+鄜	zj
+鄝	xul3
+鄞	up6
+鄟	5j0
+鄠	cj4
+鄡	ful
+鄢	u0
+鄣	5;
+鄤	z04 a04
+鄦	vm3
+鄧	2/4
+鄨	1u4
+鄩	vup6
+鄪	1u4
+鄫	h/6
+鄬	jo6
+鄭	5/4
+鄮	al4
+鄯	g04
+鄰	xup6
+鄱	qi6
+鄲	20
+鄳	a/6 au/3
+鄴	u,4
+鄵	hl
+鄶	dj94
+鄸	a/6
+鄹	y.
+鄺	dj;4 ej;3
+鄻	xu03
+鄾	u.
+鄿	fu6
+酀	u0
+酁	t06
+酃	xu/6
+酄	cj0
+酅	vu vu4
+酆	z/
+酇	y04
+酈	xu4
+酉	u.3
+酊	2u/ 2u/3
+酋	fu.6
+酌	5ji6
+配	qo4
+酎	5.4
+酏	u3 u6
+酐	c;3 e0
+酒	ru.3
+酓	u03
+酕	al6
+酖	20 5p4
+酗	vm4
+酘	w.6
+酚	zp
+酟	wu0
+酠	fu83
+酡	wji6
+酢	yji4 hj4
+酣	c0
+酤	ej
+酥	nj
+酩	au/6
+酪	xji4 xl4
+酬	t.6
+酮	wj/6
+酯	53
+酲	t/6
+酳	up4
+酴	wj6
+酵	vul4 rul4
+酶	ao6
+酷	dj4
+酸	nj0
+酹	xo4
+酺	qj6
+醀	jo6
+醁	xj4
+醂	x03
+醃	u0
+醄	wl6
+醅	qo
+醆	503
+醇	tjp6
+醉	yjo4
+醊	tji4
+醋	hj4 yji4
+醍	wu6
+醏	2j
+醐	cj6
+醑	vm3
+醒	vu/3
+醓	w03
+醙	n.
+醚	au6
+醛	fm06
+醜	t.3
+醝	hji6
+醞	mp4
+醟	m/4
+醠	;4
+醡	584
+醢	c93
+醣	w;6
+醥	qul3
+醧	m4
+醨	xu6
+醩	yl
+醪	xl6
+醫	u
+醬	ru;4
+醭	qj 1j6
+醮	rul4
+醯	vu vu4
+醰	w06
+醱	qi4
+醲	sj/6
+醳	u4
+醴	xu3
+醵	rm4
+醷	u4
+醹	bj6
+醺	vmp
+醼	u04
+醽	xu/6
+醾	au6
+釀	su;4
+釁	vup4
+釂	rul4
+釃	vu3 xu6 n
+釅	u04
+釆	1u04
+采	h93 h94
+釉	u.4
+釋	g4
+里	xu3
+重	5j/4 tj/6
+野	u,3
+量	xu;4 xu;6
+釐	vu xu6
+金	rup
+釓	e86
+釔	u3
+釕	xul3
+釗	5l
+釘	2u/ 2u/4
+釙	qi4
+釚	fu.6
+釜	zj3
+針	5p
+釢	s93
+釣	2ul4
+釤	g04
+釦	d.4
+釧	tj04
+釨	y3
+釩	z06
+釪	m6
+釫	cj86
+釬	c04
+釭	e; ej/
+釮	fu6
+釱	2u4
+釳	vu4
+釴	u4
+釵	t9
+釷	wj3
+釸	vu4
+釹	sm3
+釽	qu
+釿	up6
+鈀	183
+鈁	z;
+鈂	tp6
+鈃	ru0 vu/6
+鈄	w.3
+鈅	m,4
+鈆	u06
+鈇	zj
+鈉	s84
+鈊	vup
+鈌	rm,6
+鈍	2jp4
+鈏	up3
+鈐	fu06
+鈑	103
+鈒	ru6 nk4
+鈔	tl
+鈕	su.3
+鈖	zp
+鈗	mp3
+鈙	fup6
+鈚	qu6
+鈜	cj/6
+鈞	rmp
+鈣	e94
+鈤	b4
+鈥	cji3 cji6
+鈦	w94
+鈧	d;4
+鈭	y
+鈮	su6
+鈰	g4
+鈱	aup6
+鈲	ej
+鈳	dk
+鈴	xu/6
+鈶	u6
+鈷	ej ej3
+鈸	186 1i6
+鈹	qu qu6
+鈺	m4
+鈽	1j4
+鈾	u.4 u.6
+鈿	2u04 wu06
+鉀	ru83
+鉅	rm4
+鉆	50
+鉈	gk6 wji6 w8
+鉉	vm04
+鉊	5l
+鉋	1l4
+鉌	ck6
+鉍	1u4
+鉎	g/
+鉏	tj6
+鉐	g6
+鉑	1i6
+鉒	5j4
+鉓	t4
+鉔	y8
+鉖	wj/6
+鉗	fu06
+鉚	xu.3 al3
+鉛	fu0 u06
+鉞	m,4
+鉠	u;
+鉡	104
+鉢	1i
+鉣	ru,6
+鉤	e.
+鉥	gj4
+鉦	5/
+鉧	aj3
+鉬	aj4
+鉭	204
+鉯	u3
+鉰	n
+鉲	d8
+鉶	vu/6
+鉸	rul3
+鉹	t3
+鉺	-3
+鉻	ek4
+鉼	1u/3
+鉽	g4
+鉾	a.6
+鉿	ru86 c8
+銀	up6
+銂	5.
+銃	tj/4
+銅	wj/6
+銆	ai4
+銇	xo4
+銈	ru
+銊	vm4
+銋	bp6
+銌	yjp4
+銍	54
+銎	fm/
+銑	vu03
+銓	fm06
+銔	qu
+銕	u6
+銖	5j
+銗	c.6 vu;4
+銘	au/6
+銙	dj83
+銚	ul6 2ul4
+銛	vu0
+銜	vu06
+銝	vu.
+銠	xl3
+銡	ru6
+銣	bj6
+銤	au3
+銥	u
+銦	up
+銧	ej;
+銨	0
+銩	2u.
+銪	u.3
+銫	nk4
+銬	dl4
+銲	c04
+銳	bjo4
+銴	g4
+銵	d/
+銶	fu.6
+銷	vul
+銹	vu.4
+銻	wu4
+銼	hji4
+鋀	2.4
+鋁	xm3
+鋂	ao6
+鋃	x;6
+鋄	j03
+鋅	vup
+鋆	mp6
+鋇	1o4
+鋈	j4
+鋉	nj4
+鋊	m4
+鋋	t06
+鋌	wu/3 2u/4
+鋍	1i6
+鋎	c04
+鋏	ru86
+鋐	cj/6
+鋑	hj0
+鋒	z/
+鋓	t0
+鋕	54
+鋗	vm0
+鋘	j6
+鋙	j6
+鋝	xm,4
+鋞	vu/6
+鋟	fup fu0
+鋠	gp4
+鋡	c06
+鋤	tj6
+鋦	rm6
+鋧	vu04
+鋨	k6
+鋩	a;6
+鋪	qj qj4
+鋮	t/6
+鋯	el4
+鋰	xu3
+鋱	wk4
+鋷	yjo4
+鋸	rm rm4
+鋹	t;3
+鋺	m0
+鋻	ru04
+鋼	e;
+鋾	wl6
+鋿	t;6
+錀	xjp6
+錁	eji3 dk4
+錂	xu/6
+錄	xj4
+錆	fu;
+錈	rm04
+錉	aup6
+錋	q/6
+錌	04
+錍	qu6
+錎	vu04
+錏	u84
+錐	5jo
+錒	k 8
+錓	dj/
+錔	w84
+錕	djp
+錖	2j3
+錘	tjo6
+錙	y
+錚	5/
+錛	1p
+錞	tjp6 2jo4
+錟	w06 vu0
+錠	2u/4
+錡	fu6
+錢	fu06 ru03
+錣	5ji6 5jo4
+錤	fu6
+錥	m4
+錦	rup3
+錧	ej03
+錨	al6
+錩	t;
+錫	vu6
+錭	wl6
+錮	ej4
+錯	hj4 hji4
+錱	5p
+錳	a/3
+錴	xj4
+錵	cj8
+錶	1ul3
+錸	x96
+錹	dp3
+錼	s94
+鍅	z83
+鍆	ap6
+鍇	d93
+鍉	2u t6
+鍊	xu04
+鍋	eji
+鍌	vu03
+鍍	2j4
+鍎	wj6
+鍏	jo6
+鍐	hj/
+鍑	zj4
+鍒	b.6
+鍔	k4
+鍖	tp3
+鍗	wu6
+鍘	586
+鍚	u;6
+鍛	2j04
+鍜	vu8
+鍞	d/
+鍠	cj;6
+鍡	jo3
+鍣	5l
+鍤	t86
+鍥	fu,4
+鍧	cj/
+鍪	a.6
+鍬	ful
+鍭	c.6
+鍰	cj06
+鍱	u,4
+鍵	ru04
+鍶	n
+鍷	djo
+鍹	vm0
+鍺	5k3
+鍻	ru,6
+鍼	5p
+鍾	5j/
+鎀	vu.
+鎂	ao3
+鎃	q94
+鎈	t8
+鎉	w84
+鎊	1;4
+鎌	xu06
+鎍	nji3
+鎏	xu.6
+鎑	u,4
+鎒	s.4
+鎔	bj/6
+鎕	w;6
+鎖	nji3
+鎗	fu; t/
+鎘	ek6 xu4
+鎙	gji4
+鎚	tjo6
+鎛	1i6
+鎝	286 w83 n84
+鎞	1u4 qu
+鎟	n;3
+鎡	y
+鎢	j j4
+鎣	u/4
+鎤	cj;3
+鎥	wul6
+鎦	xu.6
+鎧	d93
+鎨	njp3
+鎩	g8 g94
+鎪	n.
+鎬	cl4 el3
+鎮	5p4
+鎰	u4
+鎱	m06
+鎲	w;3
+鎳	su,4
+鎴	vu6
+鎵	ru8
+鎷	a83
+鏀	xj3
+鏂	d.
+鏃	hj4 yj6
+鏄	wj06
+鏇	vm04
+鏈	xu04
+鏊	l6
+鏌	ai4
+鏍	xji6
+鏎	1u4
+鏏	jo4
+鏐	xu.6
+鏑	2u6
+鏒	ful
+鏕	xj4
+鏖	l6
+鏗	d/
+鏘	fu;
+鏙	hjo
+鏚	fu4
+鏜	w; w;6
+鏝	a04
+鏞	m/
+鏟	t03
+鏡	ru/4
+鏢	1ul
+鏣	gj4
+鏤	x.4
+鏦	hj/
+鏧	xj/6
+鏨	y04
+鏬	vu84
+鏮	d;
+鏵	cj86
+鏶	ru6
+鏷	qj6
+鏸	cjo4
+鏹	fu;
+鏺	qi
+鏻	xup6
+鏽	vu.4
+鏾	n03
+鏿	t/
+鐀	djo4
+鐃	sl6
+鐆	njo4
+鐇	z06
+鐊	u;6
+鐋	w;4
+鐌	vu;4
+鐍	rm,6
+鐎	rul
+鐏	yjp
+鐐	xul6
+鐒	xl6
+鐓	2jp
+鐔	w06
+鐕	y0
+鐖	ru
+鐘	5j/
+鐙	2/
+鐠	qj3
+鐨	zo4
+鐩	njo4
+鐪	xj3
+鐫	rm0
+鐬	cjo4
+鐮	xu06
+鐰	ful
+鐱	fu0
+鐲	5ji6
+鐳	xo6
+鐵	wu,3
+鐶	cj06
+鐷	u,4
+鐸	2ji6
+鐹	eji3
+鐺	2; t/
+鐻	rm4
+鐼	zp6
+鐽	286
+鐿	u4
+鑀	94
+鑄	5j4
+鑅	c/6
+鑆	5jo4
+鑇	ru
+鑈	su,
+鑊	cji4
+鑋	fu/4
+鑌	1up
+鑏	su/6
+鑐	vm
+鑑	ru04
+鑒	ru04
+鑕	54
+鑗	xu6
+鑛	dj;4
+鑝	q/6
+鑞	x84
+鑠	gji4
+鑢	xm4
+鑣	1ul
+鑤	1l4
+鑨	xj/6
+鑩	k4
+鑪	xj6
+鑫	vup
+鑭	x04
+鑮	1i6
+鑯	ru0
+鑰	m,4 ul4
+鑱	t06
+鑲	vu; b;6
+鑳	ru04
+鑴	vu vu4
+鑵	ej04
+鑶	h;6
+鑷	su,4
+鑸	xo3
+鑼	xji6
+鑽	yj0 yj03 yj04
+鑾	xj06
+鑿	yji4 yl6
+钀	su,4
+钁	rm,6
+钂	w;3
+钃	gj3
+長	5;3 5;4 t;6
+镺	l3
+镻	2u,6
+镼	fm
+镽	xul6
+門	ap6
+閂	gj0
+閃	g03
+閆	u04
+閈	c04
+閉	1u4
+開	d9
+閌	d;4
+閍	1/
+閎	cj/6
+閏	bjp4
+閐	n04
+閑	vu06
+閒	ru04 vu06
+間	ru0 ru04
+閔	aup3
+閘	586
+閛	q/
+閞	1u04
+閟	1u4
+閡	ck6
+閣	ek6
+閤	ck6 ek6
+閥	z86
+閨	ejo
+閩	aup3
+閫	djp3
+閬	x;3
+閭	xm6
+閮	wu/6
+閱	m,4
+閵	xup4
+閶	t;
+閷	g94
+閹	u0
+閺	aup6 jp6
+閻	u06
+閼	k4 u0 m4
+閽	cjp
+閾	m4
+閿	jp6
+闀	vu;4
+闃	fm4
+闅	jp6
+闆	103
+闇	04
+闈	jo6
+闉	up
+闊	dji4
+闋	fm,4
+闌	x06
+闍	2j gk6
+闐	wu06
+闑	su,4
+闒	w84
+闓	d93
+闔	ck6
+闕	fm, fm,4
+闖	tj;3 tj;4 tp4
+闘	2.4
+闚	djo
+闛	w;6
+關	ej0
+闞	d04 c03
+闟	vu w84
+闠	cjo4
+闡	t03
+闢	qu4
+闣	2;4
+闤	cj06
+闥	w84
+阜	zj4
+阞	xk4
+阠	gp vup4
+阡	fu0
+阢	j4
+阣	u4
+阤	wji6 54 u3
+阨	k4 94
+阪	103
+阬	d/
+阭	mp3
+阮	bj03
+阯	53
+阰	qu6
+阱	ru/3
+防	z;6
+阹	fm
+阺	2u3
+阻	yj3
+阼	yji4
+阽	2u04 u06
+阿	8 84 87 k
+陀	wji6
+陂	qi qu6
+陃	1u/3
+附	zj4
+陊	2ji4
+陋	x.4
+陌	ai4
+降	ru;4 vu;6
+陎	gj
+陏	2ji4
+限	vu04
+陑	-6
+陔	e9
+陘	vu/6
+陛	1u4
+陜	vu86
+陝	g03
+陞	g/
+陟	54
+陡	2.3
+院	m04
+陣	5p4
+除	tj6
+陪	qo6
+陫	qo6
+陬	y.
+陭	u u3
+陯	xjp6
+陰	up 0
+陱	rm6
+陲	tjo6
+陳	tp6 5p4
+陴	qu6
+陵	xu/6
+陶	wl6 ul6
+陷	vu04
+陸	xj4 xu.4
+陼	5j3
+陽	u;6
+陾	b/6
+隀	tj/6
+隃	m6 ul6
+隄	wu6
+隅	m6
+隆	xj/6
+隇	jo
+隈	jo
+隉	su,4
+隊	2jo4
+隋	njo6
+隍	cj;6
+階	ru,
+隑	e9
+隒	u03
+隓	cjo
+隔	ek6
+隕	mp3 m06
+隗	jo3
+隘	94 k4
+隙	vu4
+際	ru4
+障	5;4
+隞	l6
+隡	n84
+隢	bl4
+隤	wjo6
+隧	njo4
+隨	njo6
+隩	m4 l4
+險	vu03
+隬	su3
+隮	ru
+隰	vu6
+隱	up3 up4
+隳	cjo
+隴	xj/3
+隸	xu4
+隹	5jo
+隻	5
+隼	5jp3
+隿	u4
+雀	fm,4 ful3
+雁	u04
+雂	fup6
+雄	vm/6
+雅	u83
+集	ru6
+雇	ej4
+雈	cj06
+雉	54
+雊	e.4
+雋	rm04 rmp4
+雌	h h6
+雍	m/
+雎	rm
+雒	xji4
+雓	m6
+雔	t.6
+雕	2ul
+雖	njo
+雗	c04
+雘	cji4 ji4
+雙	gj;
+雚	ej04
+雛	tj6
+雜	y86
+雝	m/
+雞	ru
+雟	njo6
+雡	xu.4
+離	xu6
+難	s04 s06
+雥	y86
+雨	m3
+雩	m6
+雪	vm,3 vm,4
+雫	s83
+雯	jp6
+雰	zp
+雱	q;6
+雲	mp6
+雵	u;
+零	xu/6 xu06
+雷	xo6
+雸	06
+雹	1l6 1i6
+雺	a/6
+電	2u04
+需	vm bj6
+霂	aj4
+霄	vul
+霅	586
+霆	wu/6
+震	5p4
+霈	qo4
+霉	ao6
+霋	fu
+霍	cji4
+霎	g84
+霏	zo
+霑	50
+霓	su6
+霖	xup6
+霘	2j/4
+霙	ru u/
+霜	gj;
+霝	xu/6
+霞	vu86
+霟	cj/6
+霠	up
+霢	ai4
+霣	mp3
+霤	xu.4
+霥	a/4
+霦	1up
+霧	j4
+霨	jo4
+霩	dji4
+霪	up6
+霫	vu6
+霬	u4
+霮	204
+霰	vu04
+露	x.4 xj4
+霵	ru6
+霸	184 qi4
+霹	qu
+霺	jo6
+霽	ru4
+霾	a96
+霿	a/4
+靂	xu4
+靃	cji4 njo3
+靄	93
+靆	294
+靇	xj/6
+靈	xu/6
+靉	94
+靋	xu4
+青	fu/ ru/
+靖	ru/4
+靘	fu/4
+靚	ru/4
+靛	2u04
+靜	ru/4
+非	zo
+靠	dl4
+靡	au3 au6
+面	au04
+靦	au03 wu03
+靨	u,4
+革	ek6 ru6
+靪	2u/
+靬	ru0
+靮	2u6
+靰	j4
+靲	fup6
+靳	rup4
+靴	vm,
+靶	183
+靷	up3
+靸	n83 w8
+靺	ai4
+靻	yj3
+靼	286
+靽	104
+靾	u4
+靿	ul4
+鞀	wl6
+鞂	ru86
+鞃	cj/6
+鞄	ql6 1l
+鞅	u; u;3
+鞈	ru86
+鞊	ru6
+鞋	vu,6
+鞍	0
+鞎	cp6
+鞏	ej/3
+鞔	j03 a06
+鞗	wul6
+鞘	ful4 gl
+鞙	vm04 rm0
+鞚	dj/4
+鞜	w84
+鞝	5;3
+鞞	1u/3 1o
+鞠	rm6
+鞡	x8
+鞢	vu,4
+鞣	b.6
+鞤	1;
+鞥	/ u4
+鞦	fu.
+鞨	ck6
+鞪	aj4 a.6
+鞫	rm6
+鞬	ru0
+鞭	1u0
+鞮	2u
+鞳	w84
+鞶	q06
+鞷	ek6
+鞹	dji4 djo
+鞻	x.6
+鞿	ru
+韁	ru; e;
+韃	286
+韄	cji4 cj4
+韅	vu03
+韆	fu0
+韇	2j6
+韉	ru0
+韋	jo6
+韌	bp4
+韍	zj6
+韎	ao4
+韏	rm04
+韐	ek6
+韓	c06
+韔	t;4
+韕	tjp6
+韖	b.6
+韗	vmp4 mp4
+韘	gk4
+韙	jo3
+韜	wl
+韝	e.4
+韞	mp4
+韟	el
+韡	jo3
+韣	gj3 2j6
+韥	2j6
+韭	ru.3
+韰	vu,4
+韱	vu0
+音	up
+韶	gl6
+韸	q/6
+韹	cj;6
+韺	u/
+韻	mp4
+韽	0 up
+韾	up
+響	vu;3
+頀	cj4
+頁	u,4 vu,6
+頂	2u/3
+頃	fu/ fu/3
+頄	fu.6 q04 djo6
+項	vu;4
+順	gjp4
+頇	c0
+須	vm
+頊	vm4
+頌	nj/4 bj/6
+頍	djo3
+頎	fu6
+頏	c;6
+預	m4
+頑	j06
+頒	10
+頓	2jp4 2j6
+頖	q04
+頗	qi3
+領	xu/3
+頛	xo3
+頜	c04 ek6
+頝	ful ful3
+頞	k4
+頠	jo3
+頡	ru,6 vu,6
+頤	u6
+頦	c96 dk dk6
+頧	2jo
+頩	qu/
+頫	wul4 zj3
+頭	w.6 w.7
+頯	djo6
+頰	ru86
+頲	wu/3
+頵	rmp
+頷	c04
+頸	ru/3 e/3
+頹	wjo6
+頻	qup6
+顁	2u/4
+顄	c04
+顅	fu0
+顆	dk
+顈	rm/3
+顉	fup3
+顊	u6
+題	wu6
+額	k6
+顎	k4
+顏	u06
+顐	cjp6
+顑	d03
+顒	m/6
+顓	5j0
+顗	u3
+願	m04
+顙	n;3
+顛	2u0
+顜	ru;3
+類	xo4
+顠	qul4
+顢	a06
+顣	fu hj4
+顤	ul6 vul
+顥	cl4
+顧	ej4
+顩	fu0
+顪	cjo
+顫	504 t04
+顯	vu03
+顰	qup6
+顱	xj6
+顲	x03
+顳	su,4
+顴	fm06
+風	z/
+颩	1ul 2u. hji
+颬	vu8
+颭	503
+颮	1ul ql6
+颯	n84
+颱	w96
+颲	xu,4
+颳	ej8
+颶	rm4
+颸	n
+颺	u;6
+颻	ul6
+颼	n.
+颽	d93
+颾	nl
+颿	z06
+飀	xu.6
+飁	vu6
+飂	xul6
+飄	qul
+飆	1ul
+飉	xul6
+飋	nk4
+飌	z/
+飛	zo
+食	g6 n4 u4
+飢	ru
+飣	2u/4
+飥	wji6
+飧	njp
+飩	wjp6 2jp4
+飪	bp4
+飫	m4
+飭	t4
+飯	z04
+飲	up3 up4
+飴	u6
+飶	1u4
+飹	xu.3
+飺	h6
+飼	n4
+飽	1l3
+飾	g4
+餀	c94
+餂	wu03
+餃	rul3
+餅	1u/3
+餇	wj/6
+餈	h6
+餉	vu;3
+養	u;3 u;4
+餌	-3
+餐	h0
+餑	1i6
+餒	so3
+餓	k4
+餔	1j
+餕	rmp4
+餖	2.4
+餗	nj4
+餘	m6
+餚	ul6 vul6
+餛	cjp6
+餞	ru04
+餟	5jo4
+餡	vu04
+餤	w06 204
+餥	zo3
+餧	jo4
+館	ej03
+餩	k4
+餪	sj03
+餫	cjp6 mp4
+餬	cj6
+餭	cj;6
+餮	wu,4
+餯	cjo4
+餰	ru0
+餱	c.6
+餲	ck6 94
+餳	vu/6 w;6
+餵	jo4
+餺	1i6
+餼	vu4
+餽	djo4
+餾	xu.4
+餿	n.
+饁	u,4
+饃	ai4
+饅	a06
+饇	m4
+饈	vu.
+饉	rup3
+饋	djo4
+饌	5j04
+饎	t4 vu
+饐	u4
+饑	ru
+饒	bl6
+饓	t/
+饔	m/
+饕	wl
+饗	vu;3
+饘	50
+饙	zp
+饛	a/6
+饜	u04
+饞	t06
+饟	vu;3
+饡	y04 yj04 y94
+首	g.3
+馗	djo6
+馘	eji6 vm4
+香	vu;
+馜	su3
+馝	1u4
+馞	1i6
+馡	zo
+馣	u03
+馥	zj4
+馦	vu0
+馨	vu/ vup
+馬	a83
+馭	m4
+馮	qu/6 z/6
+馯	c04
+馰	2u4
+馱	2ji4 wji6
+馲	wji xji4 5k6
+馳	t6
+馴	vmp4 vmp6
+馵	5j4
+馹	b4
+馺	n84
+馽	56
+駁	1i6
+駂	1l3
+駃	dj94 rm,6
+駇	jp6
+駉	rm/
+駋	5l
+駌	m0
+駍	q/
+駎	5.4
+駏	rm4
+駐	5j4
+駑	sj6
+駒	rm
+駓	qu
+駔	y;3 yj4 h;3
+駕	ru84
+駖	xu/6
+駗	5p
+駘	w96 294
+駙	zj4
+駛	g3
+駜	1u4
+駝	wji6
+駟	n4
+駢	qu06
+駣	wl6
+駤	54
+駥	bj/6
+駧	2j/4
+駩	fm06
+駪	gp
+駬	-3
+駭	c94 vu,4
+駮	1i6
+駰	up
+駱	xji4
+駴	vu,4
+駶	rm6
+駷	nj/3
+駸	fup
+駹	a;6
+駺	xu;6 x;6
+駻	c04
+駼	wj6
+駽	vm04
+駾	wjo4
+駿	rmp4
+騁	t/3
+騂	vu/
+騃	96
+騄	xj4
+騅	5jo
+騆	5.
+騇	gk4
+騉	djp
+騊	wl6
+騋	x96
+騍	dk4
+騎	fu6 ru4
+騏	fu6
+騑	zo
+騔	ek3 ru,6
+騕	ul3
+騖	j4
+騙	qu04
+騚	fu06
+騛	zo
+騜	cj;6
+騞	cji4
+騠	wu6
+騢	vu86
+騣	yj/
+騤	djo6
+騥	b.6
+騧	ej8
+騪	n.
+騫	fu0 ru03
+騬	t/6
+騭	54
+騮	xu.6
+騰	w/6
+騱	vu
+騲	hl3
+騴	u04
+騵	m06
+騶	y.
+騷	nl
+騸	g04
+騹	xu6
+騺	54
+騽	vu6
+騾	xji6
+騿	5;
+驀	ai4
+驁	l4 l6
+驂	h0
+驃	qul4
+驄	hj/
+驅	fm
+驆	1u4
+驈	m4
+驉	vm
+驊	cj86
+驌	nj4
+驍	vul
+驎	xup6
+驏	t03 504
+驐	2jp
+驒	wji6
+驔	w06 2u04
+驕	rul
+驖	wu,3
+驗	u04
+驙	50
+驚	ru/
+驛	u4
+驟	y.4
+驠	u04
+驢	xm6
+驤	vu;
+驥	ru4
+驦	gj;
+驧	rm6
+驨	vu
+驩	cj0
+驪	xu6
+驫	1ul
+骨	ej3 ej6
+骫	jo3
+骭	e04
+骯	; d;3
+骰	g93 w.6
+骱	vu,4
+骳	1u4
+骴	h
+骷	dj
+骸	c96
+骹	ful
+骻	dj84
+骼	ek6
+骾	e/3
+骿	qu06
+髀	1u4
+髁	dk4
+髂	d84
+髆	1i6
+髇	vul
+髊	hji y4 h
+髍	ai6
+髏	x.6
+髐	sl6 vul
+髑	2j6
+髒	y;
+髓	njo3
+體	wu3
+髕	1up4
+髖	dj0
+高	el
+髜	ful
+髟	1ul g0
+髡	djp
+髣	z;3
+髦	al6
+髧	204
+髫	wul6
+髬	qu
+髭	y
+髮	z83
+髯	b03 b06
+髲	qu4 1u4
+髳	al6 a/6
+髶	bj/6
+髷	fm
+髹	vu.
+髺	ej84
+髻	ru4
+髼	q/6
+髽	5j8
+髾	gl
+鬁	xu4
+鬃	yj/
+鬄	wu4
+鬅	q/6
+鬆	nj/
+鬈	fm06
+鬊	gjp4
+鬋	ru0
+鬌	2ji3
+鬍	cj6
+鬎	x84
+鬐	fu6
+鬑	xu06
+鬒	5p3
+鬖	n0
+鬗	a06
+鬘	a06
+鬙	n/
+鬚	vm
+鬟	cj06
+鬠	dj94
+鬢	1up4
+鬣	xu,4
+鬤	b;6
+鬥	2.4
+鬦	2.4
+鬧	sl4
+鬨	cj/4
+鬩	vu4
+鬪	2.4
+鬫	d04 c03
+鬬	2.4
+鬭	2.4
+鬮	ru.
+鬯	t;4
+鬱	m4
+鬲	ek6 xu4
+鬵	fu06 vup6
+鬷	yj/
+鬺	g;
+鬻	m4 5j4
+鬼	ejo3
+鬾	ru4
+鬿	fu6
+魁	djo6
+魂	cjp6
+魃	186
+魄	qi4 wji4
+魅	ao4
+魆	vm4
+魈	vul
+魊	m4
+魋	wjo6
+魌	fu
+魍	j;3
+魎	xu;3
+魏	jo4
+魑	t
+魒	qul
+魔	ai6
+魕	ru3
+魖	vm
+魘	u03
+魙	503
+魚	m6
+魛	2l
+魟	cj/
+魠	wji
+魡	2ul4
+魤	k6
+魦	g8
+魧	c;6
+魨	wjp6
+魩	ai4
+魬	z03 104
+魯	xj3
+魰	jp6
+魱	cj6
+魴	z;6
+魵	zp4
+魶	s84
+魷	u.6
+魺	ck6 ek3
+魻	vu86
+魼	fm
+魽	c0
+魾	qu6
+鮀	wji6
+鮂	fu.6
+鮅	1u4
+鮆	ru4
+鮇	jo4
+鮈	rm
+鮐	w96
+鮑	1l4
+鮒	zj4
+鮓	583 584
+鮕	ej
+鮚	ru,6
+鮞	-6
+鮟	0
+鮠	jo6
+鮡	wul 5l4
+鮢	5j
+鮤	xu,4
+鮥	xji4
+鮦	wj/6
+鮨	fu6
+鮪	jo3
+鮫	rul
+鮭	ejo vu,6
+鮮	vu0 vu03
+鮯	ek6
+鮵	2ji6
+鮶	rmp
+鮸	au03 j03
+鮹	gl
+鮽	m6
+鮿	5k6
+鯀	ejp3
+鯁	e/3
+鯃	j6
+鯄	fu.6
+鯆	zj3
+鯇	j03 cj04
+鯈	t.6 u.6
+鯉	xu3
+鯊	g8
+鯓	gp
+鯔	y
+鯕	fu6
+鯖	fu/ 5/
+鯗	vu;3
+鯙	tjp6
+鯚	ru4
+鯛	2ul
+鯜	fu,4
+鯞	5.3
+鯠	x96
+鯡	zo zo4
+鯢	su6
+鯤	djp
+鯥	xj4
+鯦	ru.4
+鯧	t;
+鯨	ru/
+鯪	xu/6
+鯫	y.
+鯬	xu6
+鯰	su03
+鯷	g4 wu6
+鯸	c.6
+鯽	ru4
+鰅	m6
+鰆	tjp
+鰇	b.6
+鰈	2u,6
+鰉	cj;6
+鰋	u03
+鰍	fu.
+鰎	ru04
+鰒	zj4
+鰓	n9 vu3
+鰔	ru03
+鰗	cj6
+鰜	ru0
+鰝	cl4
+鰡	xu.6
+鰣	g6
+鰤	g
+鰥	ej0
+鰨	w84
+鰩	ul6
+鰫	bj/6
+鰬	fu06
+鰭	fu6
+鰱	xu06
+鰲	l6
+鰳	xk4
+鰴	cjo
+鰶	ru4
+鰷	wul6
+鰹	ru0
+鰻	a04 a06
+鰼	vu6
+鰽	fu.6
+鰾	1ul4
+鰿	ru
+鱀	ru4
+鱁	5j6
+鱄	5j0
+鱆	5;
+鱇	d;
+鱈	vm,3
+鱉	1u,
+鱋	fm
+鱌	vu;4
+鱍	1i
+鱎	rul
+鱐	nj4
+鱒	yjp yjp4
+鱔	g04
+鱕	z0
+鱖	ejo4 rm,6
+鱗	xup6
+鱘	vmp6
+鱙	aul6
+鱞	ej0
+鱟	c.4
+鱠	dj94
+鱢	nl
+鱣	50 g04
+鱦	g/6
+鱧	xu3
+鱨	t;6
+鱭	ru4
+鱮	vm4
+鱱	xu4
+鱳	xu4
+鱴	au,4
+鱵	5p
+鱷	k4
+鱸	xj6
+鱹	ej04
+鱺	xu6
+鳥	sul3 2ul3
+鳦	u3
+鳧	zj6
+鳩	ru.
+鳪	1j3
+鳭	2ul
+鳱	e0
+鳲	g
+鳳	z/4
+鳴	au/6
+鳵	1l3
+鳶	m0
+鳷	5
+鳺	zj
+鳻	zp
+鳼	jp6
+鳽	ru0 u06
+鳿	m4
+鴀	z.3
+鴃	rm,6 rm6
+鴄	qu
+鴅	cj0
+鴆	5p4
+鴇	1l3
+鴈	u04
+鴉	u8
+鴐	ru8
+鴒	xu/6
+鴔	zj6
+鴕	wji6
+鴗	xu4
+鴘	1u04
+鴙	54
+鴛	m0
+鴝	fm6
+鴞	vul
+鴟	5 t
+鴠	204
+鴢	u.4
+鴣	ej
+鴥	m4
+鴦	u;
+鴨	u8
+鴮	j
+鴯	-6
+鴰	ej8
+鴱	94
+鴳	u04
+鴴	c/6
+鴷	xu,4
+鴸	5j
+鴻	cj/6
+鴽	bj6
+鴾	a.6
+鴿	ek
+鵀	bp4
+鵁	rul
+鵂	vu.
+鵃	5.
+鵅	xji4
+鵊	ru86
+鵋	ru4
+鵌	m6 wj6
+鵏	1j
+鵑	rm0
+鵒	m4
+鵓	1i6
+鵔	vmp4 rmp4
+鵖	1u4
+鵗	vu
+鵘	rmp4
+鵙	rm6
+鵚	wj wj6
+鵛	ru/
+鵜	wu4 wu6
+鵝	k6
+鵟	dj;6
+鵠	cj6 ej3
+鵡	j3
+鵧	1u/4 qu/6
+鵨	gj
+鵩	zj6
+鵪	0
+鵫	5l4
+鵬	q/6
+鵯	1o
+鵰	2ul
+鵱	xj4
+鵲	fm,4 ful3
+鵳	ru0
+鵴	rm6
+鵵	wj4
+鵷	m0
+鵸	fu6
+鵹	xu6
+鵻	5jo
+鵽	2ji4
+鵿	g/
+鶀	fu6
+鶁	ru/
+鶂	su6 u4
+鶄	ru/
+鶅	y
+鶆	x96
+鶇	2j/
+鶈	fu
+鶉	tjp6
+鶊	e/
+鶋	rm
+鶌	fm
+鶐	gj4
+鶒	t3
+鶔	b.6
+鶖	fu.
+鶗	wu6
+鶘	cj6
+鶙	wu6
+鶚	k4
+鶛	ru,
+鶜	al6
+鶝	zj6
+鶞	tjp
+鶟	wj6
+鶠	u03
+鶡	ck6
+鶢	m06
+鶣	1up4 qu0
+鶤	mp4
+鶦	cj6
+鶧	u/
+鶩	aj4 j4
+鶪	rm6
+鶬	h;
+鶭	z;3
+鶯	u/
+鶱	vm0 vu0
+鶲	j/
+鶳	g
+鶴	ck4 cl6
+鶵	tj6
+鶶	w;6
+鶷	vu84
+鶸	bji4
+鶹	xu.6
+鶺	ru6
+鶻	cj6 ej6
+鶼	ru0
+鶾	c04
+鶿	y h6
+鷁	su4 u4
+鷂	ul4
+鷃	u04
+鷄	ru
+鷅	qul3 xu4
+鷇	d.4
+鷊	su4 u4
+鷋	wj6
+鷌	a83
+鷍	rul
+鷏	5p
+鷐	tp6
+鷓	5k4
+鷕	ul3
+鷖	u
+鷗	.
+鷘	t4
+鷙	54
+鷚	xul6 xu.4
+鷝	1u4
+鷞	gj;
+鷟	5ji6
+鷡	j6
+鷢	rm,6
+鷣	up6
+鷤	w06 wu6
+鷥	n
+鷦	rul
+鷨	cj8
+鷩	1u4 1u,
+鷫	nj4
+鷬	cj;6
+鷭	z06
+鷮	rul
+鷯	xul6
+鷰	u04
+鷲	ru.4
+鷳	vu06
+鷴	vu06
+鷵	wj6
+鷶	a93
+鷷	yjp
+鷸	m4
+鷹	u/
+鷺	xj4
+鷻	wj06
+鷽	vm,6
+鷾	u4
+鷿	qu4
+鸁	xji6
+鸂	fu vu
+鸃	u6
+鸄	ru
+鸆	m6
+鸇	50
+鸉	u;6
+鸋	su/6
+鸍	au6
+鸏	a/6 a;6
+鸐	2u6
+鸑	m,4
+鸒	m6
+鸓	xo3
+鸔	1i6
+鸕	xj6
+鸗	xj/6
+鸙	m,4
+鸚	u/
+鸛	ej04
+鸝	xu6
+鸞	xj06
+鹵	xj3
+鹹	vu06
+鹺	hji6
+鹼	ru03
+鹽	u06
+鹿	xj4
+麀	u.
+麂	ru3
+麃	1ul ql6
+麆	5j4
+麇	rmp fmp6
+麈	5j3
+麉	fu0 ru0
+麊	au6
+麋	au6
+麌	j6 m3
+麍	xu.6
+麎	tp6
+麑	su6
+麒	fu6
+麓	xj4
+麔	ru.4
+麗	xu4 xu6
+麙	u06
+麚	ru8
+麛	au6
+麜	xu4
+麝	gk4
+麟	xup6
+麠	ru/
+麡	fu6
+麤	hj
+麥	a94 ai4
+麩	zj
+麪	au04
+麭	ql4
+麮	fm4
+麰	a.6
+麴	fm6
+麵	au04
+麶	t xu6
+麷	z/
+麻	a86
+麼	a86 ai6 ai7 ak7
+麾	cjo
+黀	y.
+黂	zp6
+黃	cj;6
+黈	w.3
+黌	cj/6
+黍	gj3
+黎	xu6
+黏	su06
+黐	t xu6
+黑	co co3 ck4
+黒	co
+黓	u4
+黔	fu06
+黕	5p3 203
+黖	vu4
+默	ai4
+黚	fu06
+黛	294
+黜	tj4
+黝	u.3
+點	2u03
+黟	u
+黠	vu86
+黤	u03
+黥	fu/6 ru/
+黦	m4 u,4
+黧	xu6
+黨	2;3
+黭	u03 03
+黮	w06
+黯	04
+黰	5p3
+黲	h03
+黳	u
+黴	ao6
+黵	203
+黶	u03
+黷	2j6
+黹	53
+黺	zp3
+黻	zj6
+黼	zj3
+黽	aup3
+黿	m06
+鼀	hj4
+鼁	fm4
+鼆	a;6 a/3
+鼇	l6
+鼉	wji6
+鼊	1u4
+鼎	2u/3
+鼏	au4
+鼐	s94
+鼒	y
+鼓	ej3 ej7
+鼕	2j/
+鼖	zp6
+鼘	m0
+鼙	qu6
+鼚	t;
+鼛	el
+鼜	fu4
+鼞	w;
+鼠	gj3
+鼢	zp6
+鼣	zo4
+鼤	jp6
+鼥	186
+鼩	fm6
+鼪	g/
+鼫	g6
+鼬	u.4
+鼭	g6
+鼮	wu/6
+鼯	j6
+鼰	su04
+鼱	ru/
+鼲	cjp6
+鼳	rm6
+鼴	u03
+鼵	wj6
+鼶	n
+鼷	vu
+鼸	vu03
+鼻	1u6
+鼽	fu.6
+鼾	c0
+齀	j4
+齁	c.
+齆	j/4
+齇	58
+齈	sj/6
+齉	s;4
+齊	59 fu6 y ru4
+齋	59
+齌	ru4
+齍	ru y
+齎	ru
+齏	ru
+齒	t3
+齔	tp4
+齕	ck6
+齖	u86
+齗	dp3 up6
+齘	vu,4
+齙	ql6 1l
+齛	g4
+齜	y
+齝	t
+齞	su04 u03
+齟	rm3
+齠	wul6
+齡	xu/6
+齣	tj
+齤	fm06
+齥	vu,4
+齦	dp3 up6
+齧	su,4
+齪	tji4
+齫	djp3
+齬	m3
+齮	u3
+齯	su6
+齰	hji4 yk6
+齱	y.
+齲	fm3
+齵	m6 .6
+齶	k4
+齷	ji4
+齸	u4
+齹	t
+齺	y.
+齻	2u0
+齾	u84
+龍	xj/6
+龐	q;6
+龑	u03
+龒	xj/6
+龔	ej/
+龕	d0
+龜	ejo fu. rmp
+龠	m,4
+龢	ck6
+龤	vu,6
+兀	j4
+嗀	cji4
+𡻈	5p

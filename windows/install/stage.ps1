@@ -1,5 +1,5 @@
 ﻿# Assembles the install folder (dist\AquaType-win) from the build and the restored payload:
-#   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\terra_pinyin.dict.yaml
+#   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\char_readings_tw.tsv  data\terra_pinyin.dict.yaml
 #   install.ps1  uninstall.ps1  licenses\*
 #   powershell -File windows\install\stage.ps1 [-Build <build folder>]
 # -Build: the 64-bit build to take the binaries from (default windows\build), e.g. windows\build-ort for one configured
@@ -34,6 +34,7 @@ if (Test-Path "$build\onnxruntime.dll") {
 $ds = "$repo\packaging\payload\dict_store"
 Copy-Item "$ds\dictionary_fallback.v1.aqds", "$ds\dictionary_fallback.v1.aqds.manifest.json" "$out\data\dict_store"
 Copy-Item "$repo\data\char_to_keys.json" "$out\data"
+Copy-Item "$repo\data\char_readings_tw.tsv" "$out\data"   # Taiwan's readings, which replace Terra Pinyin's for the characters it has (packaging\build_char_readings.py)
 Copy-Item "$repo\packaging\payload\rime\terra_pinyin.dict.yaml" "$out\data"   # a character's other readings: the engine reads it beside char_to_keys.json
 Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1" $out
 Copy-Item "$repo\LICENSE", "$repo\NOTICE.txt" "$out\licenses"

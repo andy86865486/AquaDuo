@@ -2,8 +2,9 @@
 // child process and talks to it in JSON lines over stdin/stdout - in C++, on the decoder's C API (aquadecoder.dll, the
 // CPU backend).  Every rule below is the Swift engine's; the comments there carry the reasons.
 //   AquaTypeEngine --command serve-ui-jsonl --fallback-aqds F --fallback-manifest M
-//                  [--decoder-dir D] [--metallib L] [--char-to-keys C] [--char-readings R] [--state-dir S]
-//                  (R: a character's other readings, terra_pinyin.dict.yaml; by default the one beside C, if there)
+//                  [--decoder-dir D] [--metallib L] [--char-to-keys C] [--char-readings R] [--char-readings-tw T] [--state-dir S]
+//                  (R: a character's other readings, terra_pinyin.dict.yaml; T: Taiwan's, char_readings_tw.tsv, which
+//                  replace R's for the characters it has; by default the ones beside C, if there)
 //   AquaTypeEngine --check-char-coverage C
 //   AquaTypeEngine --selftest [--raw K] --decoder-dir D ...
 //   AquaTypeEngine --version
@@ -154,12 +155,30 @@ struct CharKeyIndex {
     // other keys win, by three characters or more, is listed in `disagreements` (the engine logs it).  Those keys were
     // once the conversion itself; a syllable no such character has was lost (欸 ei1 eh1, 切 qie1, 聽 ting4), and one or two
     // characters the table reads the Taiwan way decided a whole syllable (啊 a1 as ㄧㄚ, 台 tai1 as ㄉㄞ).
+    // Terra Pinyin reads as the Mainland does (期 qi1, 微 wei1, 蒙 meng3).  A character in Taiwan's list (`taiwan`,
+    // data/char_readings_tw.tsv: McBopomofo's readings and the Ministry's, packaging/build_char_readings.py) has those as
+    // its readings instead, all of them.  Terra Pinyin still says how much each is used: its share for the same keys, else
+    // for the same syllable in another tone; one it has no share for sorts after (as used least).
     std::set<std::string> minor;      // raw + '\t' + char
-    size_t added = 0; std::vector<std::string> disagreements;
-    void add_readings(const std::wstring& path, double min_share = 5.0) {
+    size_t added = 0, taiwan_added = 0, taiwan_chars = 0, demoted = 0; std::vector<std::string> disagreements;
+    std::map<std::string, std::vector<std::string>> taiwan;   // char -> keys
+    void read_taiwan(const std::wstring& path) {
+        const std::string text = read_file(path); size_t at = 0;
+        while (at < text.size()) {
+            size_t end = text.find('\n', at); if (end == std::string::npos) end = text.size();
+            std::string line = text.substr(at, end - at); at = end + 1; if (!line.empty() && line.back() == '\r') line.pop_back();
+            const size_t tab = line.find('\t'); if (line.empty() || line[0] == '#' || tab == std::string::npos) continue;
+            std::vector<std::string> keys; size_t k = tab + 1;
+            while (k < line.size()) { size_t sp = line.find(' ', k); if (sp == std::string::npos) sp = line.size(); if (sp > k) keys.push_back(line.substr(k, sp - k)); k = sp + 1; }
+            if (code_points(line.substr(0, tab)).size() == 1 && !keys.empty()) taiwan[line.substr(0, tab)] = keys;
+        }
+    }
+    static std::string toneless(const std::string& k) { return !k.empty() && std::string("3467").find(k.back()) != std::string::npos ? k.substr(0, k.size() - 1) : k; }
+    // terra: Terra Pinyin's dictionary ("" for none); `taiwan` read first
+    void add_readings(const std::wstring& terra, double min_share = 5.0) {
         std::map<std::string, std::vector<std::pair<std::string, double>>> readings; std::map<std::string, std::string> table;
         for (auto& [raw, chs] : by_raw) for (auto& ch : chs) table[ch] = raw;
-        const std::string text = read_file(path); bool body = false; size_t at = 0;
+        const std::string text = terra.empty() ? std::string() : read_file(terra); bool body = false; size_t at = 0;
         while (at < text.size()) {
             size_t end = text.find('\n', at); if (end == std::string::npos) end = text.size();
             std::string line = text.substr(at, end - at); at = end + 1; if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -176,7 +195,25 @@ struct CharKeyIndex {
         for (auto& [ch, rs] : readings) if (rs.size() == 1) votes[rs[0].first][table[ch]]++;
         for (auto& [py, v] : votes) { const auto k = pinyin::keys(py); const int agree = k && v.count(*k) ? v.at(*k) : 0;
             for (auto& [keys, n] : v) if (n >= 3 && n > agree) { disagreements.push_back(py); break; } }
-        for (auto& [ch, rs] : readings) {
+        std::set<std::string> chars; for (auto& [ch, rs] : readings) chars.insert(ch);
+        for (auto& [ch, ks] : taiwan) if (table.count(ch)) chars.insert(ch);
+        static const std::vector<std::pair<std::string, double>> none;
+        for (auto& ch : chars) {
+            const auto r = readings.find(ch); const auto& rs = r == readings.end() ? none : r->second;
+            if (const auto tw = taiwan.find(ch); tw != taiwan.end()) {
+                std::vector<std::pair<std::string, double>> terra_keys;
+                for (auto& [py, share] : rs) if (const auto k = pinyin::keys(py)) terra_keys.push_back({*k, share < 0 ? 100 : share});
+                auto share_of = [&](const std::string& k) { double exact = -1, same = -1;
+                    for (auto& [t, s] : terra_keys) { if (t == k) exact = std::max(exact, s); else if (toneless(t) == toneless(k)) same = std::max(same, s); }
+                    return exact >= 0 ? exact : same >= 0 ? same : 0.0; };
+                const std::string& own = table[ch]; const double own_share = share_of(own); std::map<std::string, double> by_keys;
+                for (auto& k : tw->second) if (k != own) by_keys[k] = share_of(k);
+                for (auto& [keys, s] : by_keys) { by_raw[keys].push_back(ch); added++; taiwan_added++; if (s < own_share) minor.insert(keys + "\t" + ch); }
+                // The table's own reading, when Taiwan does not read the character so (期 ㄑㄧ, 微 ㄨㄟ, 息 ㄒㄧ): still typed, as
+                // some are said (垃圾 ㄌㄚ ㄐㄧ), but after the characters that read it so (七 妻 before 期).  The table is the Mac's too.
+                if (std::find(tw->second.begin(), tw->second.end(), own) == tw->second.end()) { minor.insert(own + "\t" + ch); demoted_.insert(own + "\t" + ch); demoted++; }
+                taiwan_chars++; continue;
+            }
             if (rs.size() < 2) continue;
             const std::string& own = table[ch]; double own_share = 0; std::map<std::string, double> by_keys;
             for (auto& [py, share] : rs) { const auto k = pinyin::keys(py); if (!k) continue; const double s = share < 0 ? 100 : share;
@@ -186,6 +223,9 @@ struct CharKeyIndex {
         }
     }
     bool is_minor(const std::string& raw, const std::string& ch) const { return minor.count(raw + "\t" + ch) != 0; }
+    // the table's reading of a character Taiwan reads otherwise (期 ㄑㄧ): the engine does not take it from the model either
+    std::set<std::string> demoted_;   // raw + '\t' + char
+    bool is_demoted(const std::string& raw, const std::string& ch) const { return demoted_.count(raw + "\t" + ch) != 0; }
     const std::vector<std::string>& chars(const std::string& raw) const { static const std::vector<std::string> none; auto it = by_raw.find(raw); return it == by_raw.end() ? none : it->second; }
     std::vector<std::string> coverage_gaps() const {
         static const std::string keyboard = "1234567890-qwertyuiop asdfghjkl;zxcvbnm,./"; std::vector<std::string> missing;
@@ -320,6 +360,14 @@ struct Engine {
             else if (output.size() < limit) { index_by_text[key] = output.size(); output.push_back({text, {source}, consumed}); }
         };
         std::string visible = visible_path; std::optional<json> model_top;
+        // One syllable typed: the model reads some characters as the Mainland does (期 ㄑㄧ, 微 ㄨㄟ) and puts them first.  A
+        // character typed by a reading Taiwan does not give it (CharKeyIndex::is_demoted) is not taken from the model; it
+        // comes with the table's characters, after the ones that read so (七 妻 before 期).  Words and sentences are the model's.
+        std::string one_syllable; { std::string pending; int n = 0;
+            for (char k : req.raw_keys) { pending += k; if (bopomofo::ends_syllable(k)) { std::string keys; for (char c : pending) if (c != ' ') keys += c;
+                if (!keys.empty()) { n++; one_syllable = keys; } pending.clear(); } }
+            if (n != 1 || !pending.empty()) one_syllable.clear(); }
+        auto from_model = [&](const std::string& t) { return one_syllable.empty() || !char_index || code_points(t).size() != 1 || !char_index->is_demoted(one_syllable, t); };
         if (decoder) if (auto rows = decoder->decode(req.client_id, req.raw_keys, req.committed)) {
             rerank_by_lexicon(*rows);
             visible = decoder_visible_path; decoder->keep_rows(*rows, req.client_id);
@@ -330,9 +378,9 @@ struct Engine {
             std::set<std::string> model_texts; for (auto& row : *rows) if (row.contains("text") && row["text"].is_string()) model_texts.insert(row["text"].get<std::string>());
             for (size_t rank = 0; rank < rows->size(); rank++) { const json& row = (*rows)[rank]; if (!row.contains("text") || !row["text"].is_string()) continue;
                 const std::string text = row["text"].get<std::string>(); std::string fused; const bool has = memory && memory->fuse(text, reading_ids(row), now, &fused);
-                if (has && (rank == 0 || !model_texts.count(fused))) add(fused, src_model);
-                add(text, src_model);
-                if (has && rank != 0 && model_texts.count(fused)) add(fused, src_model); }
+                if (has && (rank == 0 || !model_texts.count(fused)) && from_model(fused)) add(fused, src_model);
+                if (from_model(text)) add(text, src_model);
+                if (has && rank != 0 && model_texts.count(fused) && from_model(fused)) add(fused, src_model); }
         }
         limit = SIZE_MAX;
         const std::string& raw = req.raw_keys; const int raw_count = (int)raw.size();
@@ -586,11 +634,17 @@ static Engine make_engine(const Args& a) {
     CreateDirectoryW(widen(state).c_str(), nullptr);                    // the user's profile is already private to them
     if (const char* p = a.get("--char-to-keys")) { try { e.char_index = std::make_unique<CharKeyIndex>(widen(p)); } catch (...) {} }
     if (!e.char_index) log("[engine] char_to_keys.json not found; the third source has no character table");
-    if (e.char_index) {                                                 // the other readings: --char-readings, or the dictionary beside char_to_keys.json
-        std::wstring r = a.get("--char-readings") ? widen(a.get("--char-readings")) : widen(a.get("--char-to-keys"));
-        if (!a.get("--char-readings")) { const size_t slash = r.find_last_of(L"\\/"); r = (slash == std::wstring::npos ? L"" : r.substr(0, slash + 1)) + L"terra_pinyin.dict.yaml"; }
-        if (GetFileAttributesW(r.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            try { e.char_index->add_readings(r); log("[engine] other readings: " + std::to_string(e.char_index->added));                if (!e.char_index->disagreements.empty()) { std::string l = "[engine] the character table types these syllables otherwise than the pinyin rules:";
+    if (e.char_index) {                                                 // the other readings: --char-readings / --char-readings-tw, or the files beside char_to_keys.json
+        const std::wstring c = widen(a.get("--char-to-keys")); const size_t slash = c.find_last_of(L"\\/"); const std::wstring dir = slash == std::wstring::npos ? L"" : c.substr(0, slash + 1);
+        std::wstring r = a.get("--char-readings") ? widen(a.get("--char-readings")) : dir + L"terra_pinyin.dict.yaml";
+        const std::wstring tw = a.get("--char-readings-tw") ? widen(a.get("--char-readings-tw")) : dir + L"char_readings_tw.tsv";
+        if (GetFileAttributesW(tw.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            try { e.char_index->read_taiwan(tw); } catch (const std::exception& ex) { log(std::string("[engine] Taiwan's readings not read: ") + ex.what()); }
+        }
+        if (GetFileAttributesW(r.c_str()) == INVALID_FILE_ATTRIBUTES) r.clear();
+        if (!r.empty() || !e.char_index->taiwan.empty()) {
+            try { e.char_index->add_readings(r); log("[engine] other readings: " + std::to_string(e.char_index->added) + " (Taiwan's " + std::to_string(e.char_index->taiwan_added)
+                    + ", for " + std::to_string(e.char_index->taiwan_chars) + " characters; " + std::to_string(e.char_index->demoted) + " table readings Taiwan does not have sort after)");                if (!e.char_index->disagreements.empty()) { std::string l = "[engine] the character table types these syllables otherwise than the pinyin rules:";
                     for (auto& py : e.char_index->disagreements) l += " " + py; log(l); } }
             catch (const std::exception& ex) { log(std::string("[engine] other readings not read: ") + ex.what()); }
         }
