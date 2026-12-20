@@ -1,10 +1,12 @@
 ﻿# Assembles the install folder (dist\AquaType-win) from the build and the restored payload:
 #   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\char_readings_tw.tsv  data\terra_pinyin.dict.yaml
+#   webgpu\* (onnxruntime_providers_webgpu.dll, dxcompiler.dll, D3D12\*: the GPU for 運算方式, in AQ_WITH_ORT builds)
 #   install.ps1  uninstall.ps1  licenses\*
-#   powershell -File windows\install\stage.ps1 [-Build <build folder>]
+#   powershell -File windows\install\stage.ps1 [-Build <build folder>] [-WebGpu <folder>]
 # -Build: the 64-bit build to take the binaries from (default windows\build), e.g. windows\build-ort for one configured
 # with -DAQ_WITH_ORT=ON, which also ships onnxruntime.dll and data\decoder\syl.onnx.
-param([string]$Build = "")
+# -WebGpu: the WebGPU execution provider's release files (default ..\webgpu-release beside the repo, when it is there).
+param([string]$Build = "", [string]$WebGpu = "")
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
 $build = if ($Build) { (Resolve-Path $Build).Path } else { "$repo\windows\build" }
@@ -30,6 +32,37 @@ if (Test-Path "$build\onnxruntime.dll") {
         Copy-Item "$ortDir\LICENSE" "$out\licenses\LICENSE-onnxruntime.txt"
         if (Test-Path "$ortDir\ThirdPartyNotices.txt") { Copy-Item "$ortDir\ThirdPartyNotices.txt" "$out\licenses\ThirdPartyNotices-onnxruntime.txt" }
     }
+}
+# The WebGPU execution provider (windows/docs/compute-device-spec.md §6), for 運算方式 「顯示卡」 and 「自動」: ONNX Runtime's
+# MIT plugin (PyPI onnxruntime-ep-webgpu 0.6.0) with its whole D3D12\ folder (Agility SDK; without it the program crashes
+# when Developer Mode is on), and DirectXShaderCompiler's release dxcompiler.dll (GitHub v1.10.2611; the plugin's own 1.8
+# fails to compile with Developer Mode on).  The decoder finds them in webgpu\ beside itself.  Taken from a folder laid
+# out as webgpu\ and licenses\ - ..\webgpu-release, whose README says where each file comes from - and, like syl.onnx,
+# never kept in the repo.  Each file must be the one checked on 2026-12-20 (SHA256 below), so nothing else ships by
+# mistake: the copies in Windows ML's package look alike and may not be redistributed.
+$webgpuFiles = [ordered]@{
+    'webgpu\onnxruntime_providers_webgpu.dll' = '6bf102c322d6bad5b1b5a04b0b0c3d43191f70f428ad1d6b4c43719674fc57d9'
+    'webgpu\dxcompiler.dll'                   = '518cca724267f5d89e1ab5610b70cdcb29311ed65bb9f20ce956f451e7245238'
+    'webgpu\D3D12\D3D12Core.dll'              = '97e081df6724064c1d1a6cc9de0e9cf5817ada128eca6e0e8201e79be15a4f9a'
+    'webgpu\D3D12\d3d12SDKLayers.dll'         = '67d4065b544f19419ee765c305f5b5e6d127b126fb7e52d1958c57bbd243ee39'
+    'licenses\webgpu\LICENSE'                 = 'c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674'
+    'licenses\webgpu\ThirdPartyNotices.txt'   = 'bf8073fd6a112ac2a656bb60799652127e881689e51d37ad20df446cd5188b2d'
+    'licenses\dxc\LICENSE-LLVM.txt'           = '729615317e28dd03907e46f0fc3b5e88f7853cee61d1a1471d2749335516b46f'
+    'licenses\dxc\LICENCE-MIT.txt'            = '903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c'
+}
+$webgpuSrc = if ($WebGpu) { (Resolve-Path $WebGpu).Path } elseif (Test-Path "$repo\..\webgpu-release\webgpu") { (Resolve-Path "$repo\..\webgpu-release").Path } else { $null }
+if (-not (Test-Path "$build\onnxruntime.dll")) { $webgpuSrc = $null }   # the GPU runs the ONNX graph: nothing to do without ONNX Runtime
+if ($webgpuSrc) {
+    foreach ($f in $webgpuFiles.Keys) {
+        $from = Join-Path $webgpuSrc $f
+        if (-not (Test-Path $from)) { throw "$from is missing (-WebGpu: a folder with webgpu\ and licenses\, see windows/docs/compute-device-spec.md §6)" }
+        $hash = (Get-FileHash -Algorithm SHA256 $from).Hash.ToLower()
+        if ($hash -ne $webgpuFiles[$f]) { throw "$from is not the release file checked for AquaType (SHA256 $hash); see windows/docs/compute-device-spec.md §6" }
+        $to = Join-Path $out $f; New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item $from $to
+    }
+    "WebGPU execution provider from $webgpuSrc"
+} elseif (Test-Path "$build\onnxruntime.dll") {
+    Write-Warning "no WebGPU execution provider (-WebGpu <folder>, or ..\webgpu-release): this install cannot use the GPU"
 }
 $ds = "$repo\packaging\payload\dict_store"
 Copy-Item "$ds\dictionary_fallback.v1.aqds", "$ds\dictionary_fallback.v1.aqds.manifest.json" "$out\data\dict_store"

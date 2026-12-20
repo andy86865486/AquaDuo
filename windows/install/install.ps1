@@ -16,7 +16,8 @@ $stamp = Get-Date -Format yyyyMMddHHmmss
 Get-Process AquaTypeEngine -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Target\*" } | Stop-Process -Force   # only the installed one
 New-Item -ItemType Directory -Force $Target, "$Target\x86" | Out-Null
 # Loaded files cannot be overwritten, but they can be renamed; old renamed copies go once nothing holds them.
-foreach ($f in "$Target\AquaTypeTSF.dll", "$Target\x86\AquaTypeTSF.dll", "$Target\AquaTypeEngine.exe", "$Target\aquadecoder.dll", "$Target\aquadecoder_avx2.dll", "$Target\aquadecoder_sse.dll", "$Target\vcomp140.dll", "$Target\onnxruntime.dll", "$Target\AquaTypeSettings.exe") {
+foreach ($f in "$Target\AquaTypeTSF.dll", "$Target\x86\AquaTypeTSF.dll", "$Target\AquaTypeEngine.exe", "$Target\aquadecoder.dll", "$Target\aquadecoder_avx2.dll", "$Target\aquadecoder_sse.dll", "$Target\vcomp140.dll", "$Target\onnxruntime.dll", "$Target\AquaTypeSettings.exe",
+             "$Target\webgpu\onnxruntime_providers_webgpu.dll", "$Target\webgpu\dxcompiler.dll", "$Target\webgpu\D3D12\D3D12Core.dll", "$Target\webgpu\D3D12\d3d12SDKLayers.dll") {
     if (Test-Path $f) { try { Remove-Item $f -Force } catch { Rename-Item $f ((Split-Path $f -Leaf) + ".old-$stamp") } }
 }
 Get-ChildItem $Target -Recurse -Filter '*.old-*' -ErrorAction SilentlyContinue | ForEach-Object { try { Remove-Item $_.FullName -Force } catch {} }
@@ -40,6 +41,12 @@ if (Test-Path $dll32) {                                 # the 32-bit copy, for 3
 }
 
 if ($RegisterOnly) { "registered in $Target (not added to the keyboards)"; return }
+# An earlier build's switcher (切換運算模式.bat) chose the CPU or the GPU with user environment variables.  The settings
+# app's 運算方式 does that now (the installed engine ignores the variables), so they go, rather than linger with a path
+# that may no longer be there.  (AQ_SYL_GPU and AQ_SYL_GPU_EP stay for measuring, set in a shell for aq_check.)
+foreach ($v in 'AQ_SYL_GPU', 'AQ_SYL_GPU_EP') {
+    if ($null -ne [Environment]::GetEnvironmentVariable($v, 'User')) { [Environment]::SetEnvironmentVariable($v, $null, 'User'); "cleared the user environment variable $v" }
+}
 Add-Type -Namespace AquaType -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string psz, uint flags);'
 if (-not [AquaType.Input]::InstallLayoutOrTip("0404:$clsid$prof", 0)) { Write-Warning "could not add the keyboard; add it in Settings > Time & language > Language > 中文(台灣) > Keyboards" }
 

@@ -1,6 +1,6 @@
 # AquaType Windows：運算方式（CPU／顯示卡）規格
 
-狀態：設計談定於 2026-12-20，同一天實作了 §3、§4.2–4.3、§5（branch `windows-onnx`），§6 的打包還沒。安裝精靈（§4.1 的「安裝時量測」、
+狀態：設計談定於 2026-12-20，同一天實作了 §3、§4.2–4.3、§5、§6（branch `windows-onnx`）。安裝精靈（§4.1 的「安裝時量測」、
 §6 的授權同意）還沒做，見 §7。量測放在安裝時做、WebGPU 元件跟著 AquaType 一起提供，這兩點是同一天依使用者意見改的。
 WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShaderCompiler 正式版）。
 
@@ -13,6 +13,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 - 解碼器：`decoder/native/cpu/v2_model_cpu.cpp`（`OrtSyl::set_device()`、`open_gpu()`、`set_threads()`、`webgpu_ep_path()`）、
   `cpu_ops.cpp`（`default_threads()`、`set_thread_limit()`）、`decoder/native/v2_session.cpp`（`set_low_impact()`）。
   C API：`aq_set_device()`、`aq_device_name()`、`aq_set_low_impact()`（`decoder/native/aquadecoder.h`）。
+- 打包：`windows/install/stage.ps1`（`-WebGpu`）、`install.ps1`、`uninstall.ps1`。
 
 ## 1. 為什麼要改
 
@@ -189,14 +190,30 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 
 ## 6. WebGPU 元件
 
-- 開發和自己測試時，做法照 Gemini 版（`..\gemini\AquaType-win`），使用者已經在 i5-3570 上用過：
-  - `webgpu\onnxruntime_providers_webgpu.dll`（13.5 MB）和 `webgpu\dxcompiler.dll`（17.6 MB）放在安裝資料夾裡，
-    安裝包多約 31 MB。
-  - 授權檔放在 `licenses\webgpu\`（`LICENSE.txt`、`ThirdPartyNotices.txt`）。
-  - install.ps1／uninstall.ps1 的檔案清單加上這兩個 DLL。
-- 解碼器找元件的順序：`AQ_SYL_GPU_EP` → 解碼器自己資料夾裡的 `webgpu\` → Windows ML 下載的套件（package family
-  `Microsoft.WinML.ONNX.WebGPU.EP.2`）。這樣不必再靠環境變數指路徑。
-- `stage.ps1` 把 `webgpu\` 和授權檔一起複製；來源路徑當參數給，DLL 不放進 repo（跟 `syl.onnx`、權重一樣）。
+做好的打包（2026-12-20，用下面授權分析的第 1 條）：
+- 安裝資料夾裡放：
+  - `webgpu\onnxruntime_providers_webgpu.dll`：ONNX Runtime 官方 MIT 版的 WebGPU plugin（PyPI `onnxruntime-ep-webgpu` 0.6.0）。
+  - `webgpu\D3D12\D3D12Core.dll`、`d3d12SDKLayers.dll`：同一個 wheel 裡的 Agility SDK。一定要附，少了它，開發人員模式開啟時
+    整個程式會當掉。
+  - `webgpu\dxcompiler.dll`：DirectXShaderCompiler 在 GitHub 的正式版 v1.10.2611（wheel 附的 1.8 在開發人員模式開啟時會編譯
+    shader 失敗）。不附 `dxil.dll`。
+  - 授權檔：`licenses\webgpu\LICENSE`、`ThirdPartyNotices.txt`（WebGPU plugin，MIT），`licenses\dxc\LICENSE-LLVM.txt`、
+    `LICENCE-MIT.txt`（DXC）。
+- `stage.ps1 -WebGpu <資料夾>` 從一個有 `webgpu\` 和 `licenses\` 的資料夾複製這些檔案；沒給時用 repo 旁邊的
+  `..\webgpu-release`（有的話）。那個資料夾的 README 寫了每個檔案的來源和 SHA256。
+  - 每個檔案都要跟 2026-12-20 驗證過的那份 SHA256 一樣，不一樣就停下來。這樣不會不小心附到別的版本，例如 Windows ML 套件
+    裡長得很像、但不能散布的那幾個 DLL。換新版時要一起更新 `stage.ps1` 裡的表。
+  - 只有含 ONNX Runtime 的建置（`build-ort`）才附；找不到元件時只出警告，這樣裝出來的版本不能用顯示卡。
+  - 這些 DLL 不放進 repo（跟 `syl.onnx`、權重一樣）。
+- `install.ps1`：更新時會被佔用的檔案清單加上這 4 個 DLL（先改名放一邊，等沒人用了再刪），並清掉使用者環境變數
+  `AQ_SYL_GPU`／`AQ_SYL_GPU_EP`（§3）。`uninstall.ps1` 整個資料夾刪掉，也清這兩個變數。
+- 解碼器找元件的順序（`webgpu_ep_path()`）：`AQ_SYL_GPU_EP`（檔案在才用）→ 解碼器自己資料夾裡的 `webgpu\` → Windows ML
+  下載的套件（package family `Microsoft.WinML.ONNX.WebGPU.EP.2`）。這樣不必再靠環境變數指路徑。在這台實測過：有 `webgpu\`
+  時用它；拿掉後改用 Windows ML 的套件。安裝好的引擎不理會 `AQ_SYL_GPU_EP`（§3），所以實際上是後兩個。
+- 安裝包多約 46 MB（plugin 13.4 MB、dxcompiler 21.4 MB、`D3D12\` 11 MB）。
+
+以下是當初的授權分析和實測，選第 1 條的根據。
+
 - **授權要先確認**（`licenses\webgpu\LICENSE.txt` 是 Microsoft 的「Windows App SDK／Windows ML WebGPU Execution
   Provider」授權，不是開源授權）。它允許再散布，但有條件：
   1. 只有「Windows App SDK NuGet 套件會放進應用程式的檔案」才算可以散布的程式碼。**查過不符合**：Gemini 附的兩個 DLL 跟
@@ -270,10 +287,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
   - DirectML 比 CPU 還慢。
   - 只有 WebGPU 比 CPU 快。
   - 所以不經過 Windows ML、直接用 WebGPU 元件，不會比較差。
-- **建議（2026-12-20 實測後）：用第 1 條**。附官方 MIT 版的 `onnxruntime_providers_webgpu.dll` 和整個 `D3D12\`，
-  `dxcompiler.dll` 改用 DirectXShaderCompiler 在 GitHub 上的正式版（目前 v1.10.2611，不附 `dxil.dll`）。授權檔放
-  `licenses\webgpu\`（WebGPU 元件的 MIT LICENSE 和 ThirdPartyNotices，DXC 的 LICENSE-LLVM 和 LICENCE-MIT）。不自己編。
-- 在 release 換掉之前，開發和自己測試照 Gemini 的做法附上。
+- **決定（2026-12-20 實測後）：用第 1 條**，已經照這樣打包（本節開頭）。不自己編，也不再照 Gemini 的做法附 Windows ML 的檔案。
 
 ## 7. 這次不做（之後再說）
 
@@ -287,7 +301,8 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 
 ## 8. 還沒解決的問題
 
-- WebGPU 元件的授權條件（§6）。
+- WebGPU 元件的授權：已經選第 1 條（MIT 和 LLVM／NCSA，不附 `dxil.dll`），授權檔跟著安裝。release 前還要確認
+  `ThirdPartyNotices.txt` 涵蓋到 D3D12 Agility SDK 的條款。
 - **顯示卡和遊戲**：顯示卡這邊沒辦法設優先權，每鍵會在 GPU 上插進幾毫秒的工作，遊戲裡會不會頓要實測。
 - 全螢幕偵測認 `QUNS_BUSY`，所以全螢幕看影片、簡報模式也會讓一步（2 個執行緒、快速檔）。這是規格的寫法，實機上覺得太敏感
   再改成只認 `QUNS_RUNNING_D3D_FULL_SCREEN`。
@@ -295,10 +310,28 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 
 ## 9. 驗證
 
-- 這台 Xeon（AVX2、16 核、RTX 3080）：
-  - 量測後自動應該選 CPU，速度跟現在一樣（乾淨 20 句每鍵約 93 ms、p95 約 120 ms），第一名和前三名不變。
-  - 優先權改低後，在背景有負載時量一次延遲。
-  - 手動選顯示卡要能用，而且是用安裝資料夾裡附的 WebGPU 元件。
+- 這台 Xeon（AVX2、16 核、RTX 3080），2026-12-20 實作後：
+  - 量測（§4.1）：CPU 每鍵 89 ms、顯示卡 112 ms，自動選 CPU（規則 3）。
+  - 乾淨 20 句（`aq_check`，`OMP_WAIT_POLICY=PASSIVE`）：第一名 17、前三名 20，每鍵 p50／p95 91／118 ms，跟改之前（92／118）
+    一樣。執行緒維持 8 個。`--abort` 也通過（332 次中止有 313 次生效，20/20 句第一名相同）。
+  - `composer_test`：76 項全過。
+  - 優先權改低後，在背景有負載時量了延遲（§5.2 的表）。
+  - 手動選顯示卡可以用，而且用的是安裝資料夾裡附的 WebGPU 元件（`stage.ps1` 打包出來的資料夾實測，開發人員模式關閉）。
+    每鍵都走顯示卡時，乾淨 20 句連續送鍵是 17、20，p50 76 ms。
+  - 引擎在各種情況的判斷（`--installed` 加自己的 pipe，看 `ComputeState`）：
+    | 情況 | 結果 |
+    |---|---|
+    | 自動，這台的量測 | CPU（規則 3） |
+    | CPU | CPU |
+    | 顯示卡 | 顯示卡（RTX 3080） |
+    | 自動，還沒量測 | CPU（規則 5） |
+    | 自動，還沒量測，`AQ_ISA=sse`（模擬沒有 AVX2） | 顯示卡（規則 5） |
+    | 自動，假的量測 CPU 420／顯示卡 60 ms | 顯示卡（規則 2） |
+    | 顯示卡，`AQ_SYL_ONNX=0`（注音模型不在 ONNX Runtime 上） | CPU，「找不到可用的顯示卡」 |
+    | 顯示卡，拿掉 `webgpu\` | 顯示卡，改用 Windows ML 的套件（尋找順序第 3 個） |
+
+    每種情況都設了 `AQ_SYL_GPU=always`，引擎都忽略了它。
+  - 還沒在實機上測的：安裝後的設定 App 操作、「重新量測」按鈕、全螢幕讓一步、打字手感。測試清單在另一個工作階段做。
 - i5-3570＋RX 6500 XT：只能由使用者在那台實測。量測後自動應該選顯示卡，打字不能有可見延遲，玩遊戲時打字不能讓遊戲頓。
-  那台目前設了 Gemini 版的使用者環境變數，新版安裝時要確認已經清掉。
+  那台目前設了 Gemini 版的使用者環境變數，新版安裝時會清掉，要確認。
 - 新平台（Intel 12～14 代、Ryzen 7000／9000）：手邊沒有電腦，目前沒辦法測，§4.3 的門檻之後再調。
