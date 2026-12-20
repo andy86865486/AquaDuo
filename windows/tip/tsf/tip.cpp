@@ -26,6 +26,16 @@ bool in_app_container() {
     return !ok || ac != 0;
 }
 
+// 中/英 of this app, kept while another input method is in use: switched away and back, the app types as it did
+// (Microsoft Bopomofo's way); only an app that starts anew gets 預設輸入模式.  Each app keeps its own: this is the
+// DLL's memory in the app's process.  Written whenever the mode changes (keep_mode), read by ActivateEx: each thread
+// of the app has its own text service, and one that comes on later (a new window) takes the mode the app last had.
+// Lost if Windows unloads the DLL meanwhile: then 預設輸入模式 again.
+//   bit 0: there is one; bit 1: 英 (the lasting mode, not Shift+letter's); bit 2: Windows had the input method off
+//   (Ctrl+Space); bit 3: ... off while composing, the composition having gone on in English (english_while_off_)
+std::atomic<int> g_app_mode{0};
+enum : int { kModeKept = 1, kModeAscii = 2, kModeOff = 4, kModeEnglishWhileOff = 8 };
+
 // The composer runs inside other people's apps: an exception (a malformed reply, an allocation failure) must end
 // at the TSF boundary, never unwind into the app.
 template <class F> void guard(F&& f) { try { f(); } catch (...) {} }
@@ -141,10 +151,12 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
         km->Release(); }
     ITfCategoryMgr* cat = nullptr;
     if (SUCCEEDED(CoCreateInstance(CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfCategoryMgr, (void**)&cat))) { cat->RegisterGUID(GUID_DisplayAttributeInput, &attr_atom_); cat->RegisterGUID(GUID_DisplayAttributeTarget, &target_atom_); cat->Release(); }
-    // the keyboard starts open: this is a Chinese input method and nothing else turns it on
+    // the keyboard starts open: this is a Chinese input method and nothing else turns it on.  Unless it was off (Ctrl+Space)
+    // when this app last switched away from it: then off again, as it was left (g_app_mode).
+    const int kept = g_app_mode.load();
     ITfCompartmentMgr* cm = nullptr;
     if (SUCCEEDED(tm_->QueryInterface(IID_ITfCompartmentMgr, (void**)&cm))) { ITfCompartment* c = nullptr;
-        if (SUCCEEDED(cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, &c))) { VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = 1; c->SetValue(id_, &v); c->Release(); }
+        if (SUCCEEDED(cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, &c))) { VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = (kept & kModeOff) ? 0 : 1; c->SetValue(id_, &v); c->Release(); }
         cm->Release(); }
 
     WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = msg_proc; wc.hInstance = g_module; wc.lpszClassName = kMsgClass; RegisterClassExW(&wc);
@@ -162,9 +174,11 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     settings_msg_ = RegisterWindowMessageW(aqtip::kSettingsChangedMessage);
     if (settings_msg_) ChangeWindowMessageFilterEx(msg_hwnd_, settings_msg_, MSGFLT_ALLOW, nullptr);   // the settings app may run at a higher integrity than this app
     reload_settings();
-    // 預設輸入模式: the mode to start in.  Only here, when the input method comes on in this app (or is switched back to):
-    // a change in the settings window leaves the mode of apps already typing alone.
-    composer_->set_ascii(composer_->settings().start_english);
+    // 預設輸入模式: the mode to start in, the first time the input method comes on in this app.  Switched away and back,
+    // the app has the mode it was left in (g_app_mode).  A change in the settings window leaves the mode of apps already
+    // typing alone.
+    if (kept & kModeKept) { composer_->set_ascii((kept & kModeAscii) != 0); english_while_off_ = (kept & kModeEnglishWhileOff) != 0; }
+    else composer_->set_ascii(composer_->settings().start_english);
     panel_.on_select = [this](int i) { on_select(i); };
     panel_.on_page = [this](bool d) { on_page(d); };
     panel_.on_hover = [this](int i) { if (composer_) guard([&] { if (composer_->hover(i)) panel_.update(composer_->panel()); }); };
@@ -267,6 +281,10 @@ void TextService::sync_input_mode() {
     VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = composer_->ascii_mode() ? TF_CONVERSIONMODE_ALPHANUMERIC : TF_CONVERSIONMODE_NATIVE;
     setting_mode_ = true; c->SetValue(id_, &v); setting_mode_ = false; c->Release();
     if (mode_button_) mode_button_->update();
+    keep_mode();
+}
+void TextService::keep_mode() {
+    if (composer_) g_app_mode = kModeKept | (composer_->ascii_global() ? kModeAscii : 0) | (!keyboard_open() ? kModeOff : 0) | (english_while_off_ ? kModeEnglishWhileOff : 0);
 }
 STDMETHODIMP TextService::OnChange(REFGUID g) {
     if (g == GUID_COMPARTMENT_KEYBOARD_OPENCLOSE && !setting_mode_ && composer_) {      // Windows turned the input method off or on
@@ -276,24 +294,25 @@ STDMETHODIMP TextService::OnChange(REFGUID g) {
             // here while the composition lasts, as English that joins it.  (Turning it on again from inside this
             // notification does not hold.)
             if (!composer_->ascii_mode()) { guard([&] { composer_->set_ascii(true); }); english_while_off_ = true; }
-            if (mode_button_) mode_button_->update(); return S_OK;
+            if (mode_button_) mode_button_->update(); keep_mode(); return S_OK;
         }
         if (keyboard_open() && english_while_off_) guard([&] { composer_->set_ascii(false); });   // on again (Ctrl+Space back): Chinese
         english_while_off_ = false;
         if (!keyboard_open() && comp_ && comp_ctx_) { ITfContext* c = comp_ctx_; c->AddRef();   // off: what was being composed goes in first
             run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->focus_lost(); if (comp_) end_composition(ec); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
             c->Release(); }
-        panel_.hide(); if (mode_button_) mode_button_->update(); return S_OK;
+        panel_.hide(); if (mode_button_) mode_button_->update(); keep_mode(); return S_OK;
     }
     if (g != GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION || setting_mode_ || !composer_) return S_OK;
     ITfCompartment* c = mode_compartment(); if (!c) return S_OK;
     VARIANT v; VariantInit(&v);
-    if (c->GetValue(&v) == S_OK && v.vt == VT_I4) { const bool ascii = (v.lVal & TF_CONVERSIONMODE_NATIVE) == 0; if (ascii != composer_->ascii_mode()) guard([&] { composer_->set_ascii(ascii); }); if (mode_button_) mode_button_->update(); }
+    if (c->GetValue(&v) == S_OK && v.vt == VT_I4) { const bool ascii = (v.lVal & TF_CONVERSIONMODE_NATIVE) == 0; if (ascii != composer_->ascii_mode()) guard([&] { composer_->set_ascii(ascii); }); if (mode_button_) mode_button_->update(); keep_mode(); }
     c->Release(); return S_OK;
 }
 
 STDMETHODIMP TextService::Deactivate() {
     if (comp_ && comp_ctx_) { ITfContext* c = comp_ctx_; c->AddRef(); run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->focus_lost(); if (comp_) end_composition(ec); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }); c->Release(); }
+    keep_mode();                                                     // 中/英 as the app leaves it, for when it switches back
     panel_.hide();
     if (mode_button_) { ITfLangBarItemMgr* lbm = nullptr; if (tm_ && SUCCEEDED(tm_->QueryInterface(IID_ITfLangBarItemMgr, (void**)&lbm))) { lbm->RemoveItem(mode_button_); lbm->Release(); }
         mode_button_->Release(); mode_button_ = nullptr; }

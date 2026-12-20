@@ -70,6 +70,7 @@ private:
     void on_select(int index); void on_page(bool down);
     static LRESULT CALLBACK msg_proc(HWND, UINT, WPARAM, LPARAM);
     void sync_input_mode();                                          // the composer's mode -> the system's indicator
+    void keep_mode();                                                // ... and to this app's memory of it (tip.cpp g_app_mode)
     void reload_settings();                                          // HKCU\Software\AquaType -> the composer and the panel
     void toggle_mode();                                              // the indicator's click, as a Shift tap
     void show_menu(POINT at);                                        // the indicator's right click
