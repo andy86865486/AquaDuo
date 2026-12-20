@@ -20,7 +20,7 @@ namespace {
 using aqtip::Settings;
 
 enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme,
-          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct };
+          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory };
 // The controls 整句直出 does not use (spec §6: it keeps its own punctuation and Space): greyed out while it is ticked.
 const int kNotInSentence[] = {kPunctStyle, 204, kPunctCommit, kSpacePaging, kRememberPunct};
 
@@ -30,7 +30,10 @@ struct Choice { int id, label_id; const wchar_t* label; std::vector<const wchar_
 struct Section { const wchar_t* title; std::vector<Choice> choices; std::vector<Item> items; };
 const std::vector<Section> kSections = {
     {L"輸入方式", {{kStartMode, 202, L"預設輸入模式", {L"中文", L"英文"},
-                   [](const Settings& s) { return s.start_english ? 1 : 0; }, [](Settings& s, int i) { s.start_english = i == 1; }}},
+                   [](const Settings& s) { return s.start_english ? 1 : 0; }, [](Settings& s, int i) { s.start_english = i == 1; }},
+                  // 中英模式記憶 (windows/docs/input-mode-memory.md): Microsoft Bopomofo's way first, as the default
+                  {kModeMemory, 205, L"中英模式記憶", {L"每個程式各自記住", L"全部程式共用"},
+                   [](const Settings& s) { return s.mode_memory; }, [](Settings& s, int i) { s.mode_memory = i; }}},
                  {{kSentence, L"整句直出（直接顯示整句；← → 回到某個字，↓ 改選）", &Settings::sentence_preedit}}},
     {L"標點符號", {{kPunctStyle, 204, L"標點符號習慣", {L"Mac", L"Windows（微軟注音）"},
                     [](const Settings& s) { return s.punctuation_style; }, [](Settings& s, int i) { s.punctuation_style = i; }}},

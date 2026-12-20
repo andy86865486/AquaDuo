@@ -55,9 +55,11 @@ public:
     // ones that would not show.
     virtual bool drawable(const std::wstring&) { return true; }
     // 記住上次選的標點: the symbol last picked from a punctuation's list for a key ("" for none), and keeping a new one.
-    // Kept across apps and restarts (the text service stores them with the settings).
+    // Asked for while a key is handled, so from what the host already has: the engine keeps them for every app (the
+    // composer sends it each new one, share_punctuation) and they reach the host with its answers (shared_punctuation).
     virtual std::wstring punctuation_memory(const std::string& /*key*/) { return {}; }
     virtual void remember_punctuation(const std::string& /*key*/, const std::wstring& /*symbol*/) {}
+    virtual void shared_punctuation(const std::map<std::string, std::wstring>& /*by_key*/) {}   // all of the engine's, as it answered
 };
 
 // A part of the composition (spec §3): a clause (bopomofo keys and the Chinese picked for them), or a separator: a
@@ -120,6 +122,17 @@ public:
     bool ascii_global() const { return ascii_global_; }            // the lasting mode, without what holds for this field only
     void reset_session_mode() { ascii_session_ = false; }
     void set_ascii(bool ascii) { ascii_global_ = ascii; ascii_session_ = false; }   // the mode chosen from outside (the taskbar indicator)
+
+    // State every app shares, kept by the engine (windows/docs/input-mode-memory.md): 中/英 when 中英模式記憶 is
+    // 「全部程式共用」, and the remembered punctuation.  Nothing here waits for the engine: a question goes out, and its
+    // answer is read with the others (pump) whenever it comes; a key meanwhile goes by what the app already has.
+    // Off (the default) for a host that must not reach the engine for this: the secure desktop, an AppContainer app.
+    void set_sharing(bool on) { sharing_ = on; }
+    void ask_shared_state();                                         // on activation and focus, and when the engine comes up
+    void share_ascii(bool ascii);                                    // the lasting 中/英 chosen here: for every app
+    // The engine's 中/英 from its latest answer, once: 1 英, 0 中, -1 it has none yet (started since).  Not when the mode
+    // was chosen here after the question went out: the answer is older than that choice.
+    std::optional<int> take_shared_ascii() { auto a = shared_ascii_; shared_ascii_.reset(); return a; }
     PanelView panel() const;
     const std::string& panel_raw() const { return panel_raw_; }   // the keys the shown candidates answer
     bool panel_visible() const {
@@ -245,6 +258,8 @@ private:
     bool pressed_while_waiting(const Key& k) const { return k.time && waited_to_ && k.time - waited_from_ <= waited_to_ - waited_from_; }
     std::vector<std::pair<std::string, std::string>> pieces_;          // (text, keys) committed in parts
     bool ascii_global_ = false, ascii_session_ = false;
+    bool sharing_ = false, asking_ascii_ = false; std::optional<int> shared_ascii_;
+    void share_punctuation(const std::string& key, const std::wstring& sym);
     bool single_quote_open_ = false, double_quote_open_ = false;
     // 整句直出: the caret (in characters, -1 = at the end), the characters picked by hand (by position), the list open
     int caret_ = -1; std::map<int, std::wstring> locks_;

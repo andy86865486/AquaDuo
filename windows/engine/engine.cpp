@@ -342,12 +342,88 @@ public:
     void warm_up() { compose("u04vu/6", ""); compose("5j/ 2u6ru03g4jp6ej4", ""); aq_reset(handle); }
 };
 
+// ---------------------------------------------------------------- what every app's text service shares
+// The engine is the one process every app's text service talks to, so the state that should hold in all apps lives
+// here (windows/docs/input-mode-memory.md): not in HKCU, which a packaged app (Windows 11's Notepad) sees as a private
+// copy of its own, so what the text service wrote there inside it held for that app only.
+//   中/英 (設定「中英模式記憶」＝「全部程式共用」, the Mac's way): the lasting mode last chosen in any app.  In memory only:
+//     an engine that starts anew (logon, or the settings app restarting it) has none, and the first text service to
+//     ask gives it its own; 預設輸入模式 thus holds once per session, as on the Mac once per input method process.
+//   記住上次選的標點: the symbol last picked from a punctuation's list, by key; kept in shared_state.json in the state
+//     folder.  The first time, the values the text service used to keep in HKCU\Software\AquaType\PunctuationMemory are
+//     taken over (the engine is no packaged app: it reads the real HKCU).
+// The messages (aquatype-ui-shared-state/v1), answered at once on the connection's own thread rather than behind a
+// decode in the dispatcher: the text service asks on activation and focus, and must never wait for the answer.
+//   {"op":"get","client_id":C}                      -> {"op":"state","client_id":C,"ascii":true|false|null,"punctuation":{key:sym}}
+//   {"op":"set","client_id":C,"ascii":bool}         (no answer)
+//   {"op":"set","client_id":C,"punctuation":{key:sym}}   (no answer)
+namespace contract { const char* shared_schema = "aquatype-ui-shared-state/v1"; }
+class SharedState {
+public:
+    explicit SharedState(const std::wstring& dir) : path_(dir + L"\\shared_state.json") {
+        try {
+            const json j = json::parse(read_file(path_));
+            if (j.contains("punctuation") && j["punctuation"].is_object())
+                for (auto& [k, v] : j["punctuation"].items()) if (v.is_string() && valid(k, v.get<std::string>())) punct_[k] = v.get<std::string>();
+            return;
+        } catch (...) {}                                                 // none yet (or unreadable): from the registry, then a file of its own
+        HKEY key = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\AquaType\\PunctuationMemory", 0, KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
+            for (DWORD i = 0;; i++) {
+                wchar_t name[64], data[32]; DWORD nn = 64, dn = sizeof data, type = 0;
+                if (RegEnumValueW(key, i, name, &nn, nullptr, &type, (BYTE*)data, &dn) != ERROR_SUCCESS) break;
+                if (type != REG_SZ || dn < sizeof(wchar_t)) continue;
+                std::wstring sym(data, dn / sizeof(wchar_t)); while (!sym.empty() && sym.back() == 0) sym.pop_back();
+                const std::string k = narrow(name), v = narrow(sym); if (valid(k, v)) punct_[k] = v;
+            }
+            RegCloseKey(key);
+            log("[engine] shared state: " + std::to_string(punct_.size()) + " remembered punctuation taken over from the registry");
+        }
+        save();
+    }
+    std::optional<ojson> handle(const json& j) {
+        const std::string op = j.value("op", std::string());
+        std::lock_guard<std::mutex> g(m_);
+        if (op == "get") {
+            ojson out; out["schema"] = contract::shared_schema; out["op"] = "state"; out["client_id"] = j.value("client_id", std::string());
+            out["ascii"] = ascii_ ? ojson(*ascii_) : ojson(nullptr);
+            ojson p = ojson::object(); for (auto& [k, v] : punct_) p[k] = v; out["punctuation"] = p;
+            return out;
+        }
+        if (op != "set") { log("[engine] shared state: unknown op"); return std::nullopt; }
+        if (j.contains("ascii") && j["ascii"].is_boolean()) ascii_ = j["ascii"].get<bool>();
+        if (j.contains("punctuation") && j["punctuation"].is_object()) {
+            bool changed = false;
+            for (auto& [k, v] : j["punctuation"].items())
+                if (v.is_string() && valid(k, v.get<std::string>()) && (punct_.size() < 256 || punct_.count(k)) && punct_[k] != v.get<std::string>()) { punct_[k] = v.get<std::string>(); changed = true; }
+            if (changed) save();
+        }
+        return std::nullopt;
+    }
+private:
+    // a key as the text service names it ("w:C[": ASCII), a symbol of a few characters
+    static bool valid(const std::string& k, const std::string& v) {
+        if (k.empty() || k.size() > 32 || v.empty() || v.size() > 32 || !valid_utf8(v)) return false;
+        for (unsigned char c : k) if (c < 0x21 || c > 0x7E) return false;
+        return true;
+    }
+    void save() {                                                        // the whole file, replaced at once
+        ojson out; ojson p = ojson::object(); for (auto& [k, v] : punct_) p[k] = v; out["punctuation"] = p;
+        const std::string s = out.dump(1) + "\n"; const std::wstring tmp = path_ + L".tmp";
+        FILE* f = _wfopen(tmp.c_str(), L"wb"); if (!f) { log("[engine] shared state not saved"); return; }
+        const bool ok = std::fwrite(s.data(), 1, s.size(), f) == s.size(); std::fclose(f);
+        if (!ok || !MoveFileExW(tmp.c_str(), path_.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileW(tmp.c_str()); log("[engine] shared state not saved"); }
+    }
+    std::wstring path_; std::mutex m_; std::optional<bool> ascii_; std::map<std::string, std::string> punct_;
+};
+
 // ---------------------------------------------------------------- the engine
 static std::vector<int32_t> reading_ids(const json& row) { std::vector<int32_t> r; if (row.contains("reading") && row["reading"].is_array()) for (auto& v : row["reading"]) r.push_back(v.get<int32_t>()); return r; }
 
 struct Engine {
     std::unique_ptr<AQDSFallbackStore> fallback; std::unique_ptr<CharKeyIndex> char_index; std::unique_ptr<DecoderSession> decoder;
     std::unique_ptr<CharFrequency> freq; std::unique_ptr<PersonalMemoryStore> memory;
+    std::unique_ptr<SharedState> shared;                                  // 中/英 and remembered punctuation, for every app
 
     ojson respond(const contract::Request& req) {
         using namespace contract;
@@ -539,7 +615,11 @@ public:
     explicit Dispatcher(Engine& e) : engine_(e) {}
     void push(std::string line, Reply reply) {
         std::string client; bool request = false;
-        try { const json j = json::parse(line); request = j.value("schema", std::string()) == contract::request_schema; client = j.value("client_id", std::string()); } catch (...) {}
+        try { const json j = json::parse(line); const std::string schema = j.value("schema", std::string());
+            if (schema == contract::shared_schema) {              // answered here and now, never behind a decode
+                if (engine_.shared) if (auto r = engine_.shared->handle(j)) { try { reply(r->dump() + "\n"); } catch (...) {} }
+                return; }
+            request = schema == contract::request_schema; client = j.value("client_id", std::string()); } catch (...) {}
         std::lock_guard<std::mutex> g(m_);
         if (request && running_request_ && running_client_ == client && engine_.decoder) aq_abort(engine_.decoder->handle);
         q_.push_back({std::move(line), std::move(reply), std::move(client), request}); cv_.notify_one();
@@ -655,6 +735,7 @@ static Engine make_engine(const Args& a) {
     if (!e.freq) log("[engine] no character frequency table; the third source falls back to code-point order");
     log(std::string("[engine] ready decoder=") + (e.decoder ? "true" : "false") + " chars=" + std::to_string(e.char_index ? e.char_index->count : 0) + " freq=" + (e.freq ? "true" : "false") + " state=" + state);
     e.memory = std::make_unique<PersonalMemoryStore>(state);
+    e.shared = std::make_unique<SharedState>(widen(state));
     log("[engine] personal memory rows=" + std::to_string(e.memory->rows().size()));
     return e;
 }
@@ -694,7 +775,8 @@ static int run(int argc, char** argv) {
     while (std::getline(std::cin, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty()) continue;
-        dispatcher.push(std::move(line), [](const std::string& s) { std::fwrite(s.data(), 1, s.size(), stdout); std::fflush(stdout); });
+        // (a shared-state answer is written from this thread, the others from the worker's: one at a time)
+        dispatcher.push(std::move(line), [](const std::string& s) { static std::mutex out; std::lock_guard<std::mutex> g(out); std::fwrite(s.data(), 1, s.size(), stdout); std::fflush(stdout); });
     }
     dispatcher.stop(); worker.join();
     return 0;

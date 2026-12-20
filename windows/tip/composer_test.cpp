@@ -20,6 +20,7 @@ struct RecordingHost : Host {
     bool secure_input() override { return false; }
     std::wstring punctuation_memory(const std::string& k) override { auto it = memory.find(k); return it == memory.end() ? std::wstring() : it->second; }
     void remember_punctuation(const std::string& k, const std::wstring& sym) override { memory[k] = sym; }
+    void shared_punctuation(const std::map<std::string, std::wstring>& by_key) override { for (auto& [k, v] : by_key) memory[k] = v; }
 };
 
 static std::string u8(const std::wstring& w) { if (w.empty()) return {}; int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr); std::string s(n, 0); WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], n, nullptr, nullptr); return s; }
@@ -190,6 +191,27 @@ int main(int argc, char** argv) {
         s.remember_punctuation = false; c.set_settings(s); c.key(ctrl_key(VK_OEM_4)); press(c, VK_RETURN); }, L"「「【");
     check("記住: a remembered mark that ends nothing stays", [](Composer& c, RecordingHost& h) { Settings s; s.punctuation_style = 1; s.remember_punctuation = true; c.set_settings(s);
         h.memory["w:C,"] = L"﹐"; type(c, "rup wu0 "); c.key(ctrl_key(VK_OEM_COMMA)); if (!c.composing()) throw 1; press(c, VK_RETURN); }, L"今天﹐");
+    // State every app shares, kept by the engine (windows/docs/input-mode-memory.md): another composer on a connection of
+    // its own stands for another app.  The engine of this run started with no 中/英 (-1), and keeps what it is told.
+    auto other_app = [&](const std::function<void(Composer&, RecordingHost&)>& body) { RecordingHost h2; PipeEngine e2(pipe, EngineLaunch{}); Composer c2(h2, e2); c2.set_sharing(true); body(c2, h2); };
+    auto answer = [](Composer& c) { c.ask_shared_state(); for (int i = 0; i < 100; i++) { c.pump(); if (auto a = c.take_shared_ascii()) return *a; Sleep(10); } return -9; };
+    check("shared: 中/英 from app to app", [&](Composer& c, RecordingHost& h) { c.set_sharing(true);
+        int got = answer(c); if (got != -1) throw 10 + got;                           // a new engine: none yet
+        c.share_ascii(true); other_app([&](Composer& c2, RecordingHost&) { if (answer(c2) != 1) throw 2; c2.share_ascii(false); });
+        if (answer(c) != 0) throw 3;
+        // chosen here after the question went out: the answer, older than the choice, decides nothing
+        c.ask_shared_state(); c.share_ascii(true); for (int i = 0; i < 50; i++) { c.pump(); Sleep(10); } if (c.take_shared_ascii()) throw 4;
+        other_app([&](Composer& c2, RecordingHost&) { if (answer(c2) != 1) throw 5; });
+        c.set_sharing(false); c.ask_shared_state(); for (int i = 0; i < 30; i++) { c.pump(); Sleep(10); } if (c.take_shared_ascii()) throw 6;   // not sharing: nothing asked
+        c.set_sharing(true); c.share_ascii(false); h.committed = L"ok"; }, L"ok");
+    check("shared: punctuation picked in one app types in another", [&](Composer& c, RecordingHost& h) { Settings s; s.punctuation_style = 1; s.remember_punctuation = true; c.set_settings(s); c.set_sharing(true);
+        c.key(ctrl_key(VK_OEM_6)); for (int i = 0; i < 5; i++) press(c, VK_DOWN); const std::wstring picked = h.preedit; if (picked.empty() || picked == L"】") throw 1;
+        press(c, VK_RETURN); if (h.committed != picked) throw 2;
+        other_app([&](Composer& c2, RecordingHost& h2) { c2.set_settings(s); answer(c2); if (h2.memory["w:C]"] != picked) throw 3;
+            c2.key(ctrl_key(VK_OEM_6)); press(c2, VK_RETURN); if (h2.committed != picked) throw 4; });
+        std::string file; if (FILE* f = _wfopen((state + L"\\shared_state.json").c_str(), L"rb")) { char b[4096]; file.assign(b, std::fread(b, 1, sizeof b, f)); std::fclose(f); }
+        if (file.find("\"w:C]\"") == std::string::npos) throw 5;                   // kept on disk, for the next engine
+        h.committed = L"ok"; }, L"ok");
     check("Backspace back over a mark", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); settle(c); press(c, VK_OEM_COMMA, true); type(c, "cl3"); settle(c);
         press(c, VK_BACK); if (h.preedit != L"今天，") { h.committed = L"1 preedit:" + h.preedit; return; }
         press(c, VK_BACK); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ") { h.committed = L"2 preedit:" + h.preedit; return; }

@@ -16,6 +16,9 @@ enum class ShiftSide { Either, Left, Right };
 struct Settings {
     bool sentence_preedit = false;       // 整句直出: the composition shows the sentence; ← → ↓ to go back and pick (Microsoft Bopomofo's way).  Off, as AquaType: the bopomofo, and the list of sentences to pick from
     bool start_english = false;          // 預設輸入模式: the mode the input method starts in, in each app (Chinese, as on the Mac; English, a choice Microsoft Bopomofo offers)
+    // 中英模式記憶 (windows/docs/input-mode-memory.md): 0 each app keeps its own 中/英 (Microsoft Bopomofo's way; 預設輸入模式
+    // when an app first has the input method), 1 one 中/英 for every app, the last chosen in any (the Mac's way; kept by the engine)
+    int mode_memory = 0;
     bool shift_left = true;              // a tap on the left Shift switches 中/英 (both, as on the Mac; one of them, as Microsoft Bopomofo lets you choose)
     bool shift_right = true;             // a tap on the right Shift switches 中/英
     bool caps_english = true;            // CapsLock on types English (AquaType's and Microsoft Bopomofo's way); off: CapsLock is ignored
@@ -34,7 +37,7 @@ struct Settings {
     bool remember_punctuation = false;   // 記住上次選的標點: a symbol picked from a punctuation's list is what that key types next time
 
     bool operator==(const Settings& o) const {
-        return sentence_preedit == o.sentence_preedit && start_english == o.start_english && shift_left == o.shift_left && shift_right == o.shift_right
+        return sentence_preedit == o.sentence_preedit && start_english == o.start_english && mode_memory == o.mode_memory && shift_left == o.shift_left && shift_right == o.shift_right
             && caps_english == o.caps_english && initial_symbol == o.initial_symbol && bopomofo_candidate == o.bopomofo_candidate
             && fuzzy_en_eng == o.fuzzy_en_eng && fuzzy_an_ang == o.fuzzy_an_ang && fuzzy_retroflex == o.fuzzy_retroflex && lexicon_priority == o.lexicon_priority
             && candidate_size == o.candidate_size && candidate_theme == o.candidate_theme && punctuation_style == o.punctuation_style
@@ -49,10 +52,10 @@ struct Settings {
     float candidate_text_size() const { return candidate_size == 0 ? 13.f : candidate_size == 2 ? 18.f : 15.f; }   // medium: the Mac's 15 pt
 };
 
-// 記住上次選的標點: the symbol last picked from a punctuation's list, by the key that typed it, in
-// HKCU\Software\AquaType\PunctuationMemory (one string value per key; "" for none).
+// 記住上次選的標點 as earlier builds kept it, in HKCU\Software\AquaType\PunctuationMemory (one string value per key; ""
+// for none).  Only read now, while the engine's answer has not come: the engine keeps them for every app (a packaged app
+// sees its own private copy of this key), and took these over the first time it ran.
 std::wstring punctuation_memory(const std::string& key);
-void remember_punctuation(const std::string& key, const std::wstring& symbol);
 
 // Windows' light or dark mode for apps (Settings > Personalization > Colors, 「應用程式模式」): the settings window follows
 // it, and so does the candidate window when its theme says so.  False under high contrast, which has colors of its own.

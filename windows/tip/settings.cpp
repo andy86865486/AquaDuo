@@ -22,7 +22,8 @@ Settings Settings::load() {
     get_bool(L"InitialSymbol", &s.initial_symbol); get_bool(L"BopomofoCandidate", &s.bopomofo_candidate);
     get_bool(L"FuzzyEnEng", &s.fuzzy_en_eng); get_bool(L"FuzzyAnAng", &s.fuzzy_an_ang); get_bool(L"FuzzyRetroflex", &s.fuzzy_retroflex);
     get_bool(L"LexiconPriority", &s.lexicon_priority);
-    DWORD v; if (get(L"CandidateSize", &v) && v <= 2) s.candidate_size = (int)v;
+    DWORD v; if (get(L"ModeMemory", &v) && v <= 1) s.mode_memory = (int)v;
+    if (get(L"CandidateSize", &v) && v <= 2) s.candidate_size = (int)v;
     if (get(L"CandidateTheme", &v) && v <= 2) s.candidate_theme = (int)v;
     if (get(L"PunctuationStyle", &v) && v <= 1) s.punctuation_style = (int)v;
     get_bool(L"PunctuationCommit", &s.punctuation_commit); get_bool(L"SpacePaging", &s.space_paging); get_bool(L"RememberPunctuation", &s.remember_punctuation);
@@ -34,7 +35,7 @@ bool Settings::save() const {
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kSettingsKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) return false;
     bool ok = true;
     auto put = [&](const wchar_t* name, DWORD v) { ok = RegSetValueExW(k, name, 0, REG_DWORD, (const BYTE*)&v, sizeof v) == ERROR_SUCCESS && ok; };
-    put(L"SentencePreedit", sentence_preedit); put(L"StartEnglish", start_english); put(L"CapsLockEnglish", caps_english);
+    put(L"SentencePreedit", sentence_preedit); put(L"StartEnglish", start_english); put(L"ModeMemory", (DWORD)mode_memory); put(L"CapsLockEnglish", caps_english);
     put(L"ShiftLeftToggle", shift_left); put(L"ShiftRightToggle", shift_right);
     put(L"ShiftToggle", shift_left || shift_right);   // for an older build reading the same key: it has one switch for both
     put(L"InitialSymbol", initial_symbol); put(L"BopomofoCandidate", bopomofo_candidate);
@@ -52,13 +53,6 @@ std::wstring punctuation_memory(const std::string& key) {
     if (RegGetValueW(HKEY_CURRENT_USER, kPunctMemoryKey, wide_ascii(key).c_str(), RRF_RT_REG_SZ, nullptr, buf, &n) != ERROR_SUCCESS) return {};
     return buf;
 }
-void remember_punctuation(const std::string& key, const std::wstring& symbol) {
-    HKEY k = nullptr;
-    if (symbol.empty() || symbol.size() > 8 || RegCreateKeyExW(HKEY_CURRENT_USER, kPunctMemoryKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) return;
-    RegSetValueExW(k, wide_ascii(key).c_str(), 0, REG_SZ, (const BYTE*)symbol.c_str(), (DWORD)((symbol.size() + 1) * sizeof(wchar_t)));
-    RegCloseKey(k);
-}
-
 bool apps_dark_mode() {
     HIGHCONTRASTW hc{sizeof hc};
     if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON)) return false;

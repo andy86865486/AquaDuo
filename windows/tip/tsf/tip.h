@@ -40,7 +40,7 @@ public:
     // ITfCompositionSink
     STDMETHODIMP OnCompositionTerminated(TfEditCookie ec, ITfComposition* comp) override;
     // ITfThreadFocusSink
-    STDMETHODIMP OnSetThreadFocus() override { return S_OK; }
+    STDMETHODIMP OnSetThreadFocus() override;
     STDMETHODIMP OnKillThreadFocus() override;
     // ITfDisplayAttributeProvider
     STDMETHODIMP EnumDisplayAttributeInfo(IEnumTfDisplayAttributeInfo** e) override;
@@ -70,7 +70,9 @@ private:
     void on_select(int index); void on_page(bool down);
     static LRESULT CALLBACK msg_proc(HWND, UINT, WPARAM, LPARAM);
     void sync_input_mode();                                          // the composer's mode -> the system's indicator
-    void keep_mode();                                                // ... and to this app's memory of it (tip.cpp g_app_mode)
+    void keep_mode();                                                // ... and to this app's memory of it (tip.cpp g_app_mode), and every app's (g_shared_ascii)
+    bool mode_shared() const { return composer_ && composer_->settings().mode_memory == 1; }   // 中英模式記憶: 全部程式共用
+    void on_shared_ascii(int ascii);                                 // the engine's answer: every app's 中/英 (-1: it has none yet)
     void reload_settings();                                          // HKCU\Software\AquaType -> the composer and the panel
     void toggle_mode();                                              // the indicator's click, as a Shift tap
     void show_menu(POINT at);                                        // the indicator's right click
@@ -86,6 +88,8 @@ private:
     ITfComposition* comp_ = nullptr; ITfContext* comp_ctx_ = nullptr;
     TfGuidAtom attr_atom_ = TF_INVALID_GUIDATOM, target_atom_ = TF_INVALID_GUIDATOM;
     bool english_while_off_ = false;   // Windows turned the input method off while composing: the composition went on in English
+    bool sharing_allowed_ = false;     // this app may reach the engine for the shared state: not the secure desktop, not an AppContainer app
+    int last_kept_ascii_ = -1;         // this text service's lasting 中/英 when keep_mode last looked: a change since is one made here
     HWND msg_hwnd_ = nullptr;
     std::unique_ptr<aqtip::PipeEngine> engine_;
     struct HostImpl; std::unique_ptr<HostImpl> host_;

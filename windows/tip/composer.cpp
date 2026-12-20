@@ -369,12 +369,40 @@ void Composer::send_request(const std::string& raw) {
     in_flight_ = true; in_flight_raw_ = raw; in_flight_seq_ = seq_; in_flight_at_ = GetTickCount64();
 }
 
+// ---------------------------------------------------------------- state every app shares (engine.cpp SharedState)
+static const char kSharedSchema[] = "aquatype-ui-shared-state/v1";
+void Composer::ask_shared_state() {
+    if (!sharing_) return;
+    const json j = {{"schema", kSharedSchema}, {"op", "get"}, {"client_id", client_id_}};
+    if (engine_.send(j.dump() + "\n")) asking_ascii_ = true;
+}
+void Composer::share_ascii(bool ascii) {
+    asking_ascii_ = false; shared_ascii_.reset();                      // an answer to a question asked before this choice is older than it
+    if (!sharing_) return;
+    engine_.send(json({{"schema", kSharedSchema}, {"op", "set"}, {"client_id", client_id_}, {"ascii", ascii}}).dump() + "\n");
+}
+void Composer::share_punctuation(const std::string& key, const std::wstring& sym) {
+    if (!sharing_ || key.empty() || sym.empty()) return;
+    engine_.send(json({{"schema", kSharedSchema}, {"op", "set"}, {"client_id", client_id_}, {"punctuation", {{key, narrow(sym)}}}}).dump() + "\n");
+}
+
 void Composer::handle_line(const std::string& line) {
     json j; try { j = json::parse(line); } catch (...) { return; }
     if (!j.is_object() || !j.contains("schema") || !j["schema"].is_string()) return;
     const std::string schema = j["schema"];
     if (j.value("client_id", std::string()) == pick_client_id_) { handle_pick_line(line); return; }
     if (j.value("client_id", std::string()) != client_id_) return;
+    if (schema == kSharedSchema) {
+        if (j.value("op", std::string()) != "state") return;
+        if (j.contains("punctuation") && j["punctuation"].is_object()) {
+            std::map<std::string, std::wstring> by_key;
+            for (auto& [k, v] : j["punctuation"].items()) if (v.is_string()) by_key[k] = widen(v.get<std::string>());
+            host_.shared_punctuation(by_key);
+        }
+        if (asking_ascii_ && j.contains("ascii")) shared_ascii_ = j["ascii"].is_boolean() ? (j["ascii"].get<bool>() ? 1 : 0) : -1;
+        asking_ascii_ = false;
+        return;
+    }
     if (schema == "aquatype-ui-failure/v1") {
         if (!j.contains("event_id")) { in_flight_ = false; engine_unavailable_ = true; }
         return;
@@ -426,7 +454,9 @@ void Composer::handle_line(const std::string& line) {
 bool Composer::pump() {
     // The engine was starting when these keys were typed (they show as bopomofo): ask now that it is there, rather than
     // leaving the candidates to the next key.
-    if (engine_.came_up() && !raw_.empty() && engine_unavailable_ && !in_flight_) { TR("[engine] up, asking for %s\n", raw_.c_str()); engine_unavailable_ = false; send_request(raw_); }
+    const bool up = engine_.came_up();
+    if (up && !raw_.empty() && engine_unavailable_ && !in_flight_) { TR("[engine] up, asking for %s\n", raw_.c_str()); engine_unavailable_ = false; send_request(raw_); }
+    if (up) ask_shared_state();                                         // it was not there when the input method came on
     const size_t before = cands_.size(); const std::string praw = panel_raw_; const uint64_t pub = published_seq_, pv = panel_version_; std::string line; bool any = false;
     while (engine_.next_line(&line, 0)) { handle_line(line); any = true; }
     return any && (cands_.size() != before || panel_raw_ != praw || published_seq_ != pub || panel_version_ != pv);
@@ -970,7 +1000,7 @@ void Composer::commit_parts(int n, bool remember) {
         if (!t.empty()) host_.commit(t); else host_.set_preedit(L"");
     }
     for (auto& [k, x] : learn) record(k, x);
-    for (auto& [k, x] : punct) host_.remember_punctuation(k, x);
+    for (auto& [k, x] : punct) { host_.remember_punctuation(k, x); share_punctuation(k, x); }   // this app at once; every app through the engine
 }
 
 Result Composer::clause_key(const Key& k) {
