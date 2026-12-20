@@ -37,6 +37,15 @@ void aq_set_tier(aq_decoder* d, int fast);
 // and the fast tier from the next sentence; 0 gives both back.  aq_tier still reports the tier the machine needs on its
 // own.  Call it between decodes, from the thread that decodes.  A no-op on the GPU (MLX) build.
 void aq_set_low_impact(aq_decoder* d, int on);
+// Where the syllable model runs (CPU builds with ONNX Runtime and syl.onnx; windows/docs/compute-device-spec.md): 0 the
+// CPU, 2 every key on the GPU (WebGPU), 1 hybrid (a key goes to the GPU while it is awake; for measuring).  The GPU's
+// session opens the first time, which takes a moment, and runs one pass to check the GPU works; decodes on other threads
+// go on, on the CPU, meanwhile.  Returns the mode in force: 0 when the GPU cannot be used, the reason then in
+// aq_last_error (on this thread).  0 closes the GPU's session, so the GPU can power down.  Any thread.  The GPU (MLX)
+// build always runs on the GPU and returns 2.
+int aq_set_device(aq_decoder* d, int mode);
+// The GPU the syllable model runs on (malloc'ed UTF-8, free with aq_free): "" when it runs on the CPU.
+char* aq_device_name(aq_decoder* d);
 void aq_free(char* p);
 const char* aq_last_error(void);
 const char* aq_version(void);

@@ -36,6 +36,12 @@ public:
     // at once; a syllable pass on ONNX Runtime, whose session has its thread count fixed when it opens, gets a session
     // with the new count opened in the background and keeps the old one until that is ready.  Any thread.
     void set_threads(int limit) const;
+    // Where the syllable pass runs (windows/docs/compute-device-spec.md): 0 the CPU, 2 every key on the GPU (WebGPU), 1 the
+    // hybrid of AQ_SYL_GPU=1 (to measure).  The GPU's session opens the first time and runs one pass to check the GPU
+    // works; meanwhile passes go on on the CPU.  Returns the mode in force: 0 when the GPU cannot be used, the reason in
+    // *why.  0 closes the GPU's session, so the GPU can power down.  Any thread.
+    int set_device(int mode, std::string* why) const;
+    std::string device_name() const;          // the GPU the pass runs on, "" on the CPU
     bool has_char_head() const { return has_char_head_; }
     int n_char() const { return n_char_; }
     std::vector<float> char_head_logits(const cpu::array& hfull, const std::vector<int32_t>& rows, const std::vector<int32_t>& cols) const;
@@ -75,9 +81,10 @@ private:
     // AQ_WITH_ORT builds: with syl.onnx in the model folder (or AQ_SYL_ONNX=<path>; AQ_SYL_ONNX=0 for none) the syllable
     // pass runs as that ONNX graph (packaging/export_syllable_onnx.py) through ONNX Runtime - the same API Windows ML
     // exposes - instead of the kernels below; the heads and the character model stay here.  Without the runtime or the
-    // graph the kernels run, as in builds without AQ_WITH_ORT.  AQ_SYL_GPU=1 adds a second session of the graph on the
-    // GPU (WebGPU, the plugin execution provider Windows ML installs) and sends a key there while the GPU is awake (see
-    // OrtSyl in v2_model_cpu.cpp); AQ_SYL_GPU=always sends every key there.
+    // graph the kernels run, as in builds without AQ_WITH_ORT.  set_device(2) (the installed engine's 運算方式) or
+    // AQ_SYL_GPU=always adds a second session of the graph on the GPU (WebGPU: the plugin execution provider in webgpu\
+    // beside the decoder, or the one Windows ML installs) and sends every key there; set_device(1) / AQ_SYL_GPU=1 only
+    // while the GPU is awake (see OrtSyl in v2_model_cpu.cpp).
     struct OrtSyl; std::shared_ptr<OrtSyl> ort_;
 };
 }  // namespace aq

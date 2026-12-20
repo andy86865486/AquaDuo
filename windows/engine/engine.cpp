@@ -5,6 +5,7 @@
 //                  [--decoder-dir D] [--metallib L] [--char-to-keys C] [--char-readings R] [--char-readings-tw T] [--state-dir S]
 //                  (R: a character's other readings, terra_pinyin.dict.yaml; T: Taiwan's, char_readings_tw.tsv, which
 //                  replace R's for the characters it has; by default the ones beside C, if there)
+//   AquaTypeEngine --command measure --decoder-dir D     (this machine's speed for 運算方式「自動」: HKCU\Software\AquaType\ComputeMeasure)
 //   AquaTypeEngine --check-char-coverage C
 //   AquaTypeEngine --selftest [--raw K] --decoder-dir D ...
 //   AquaTypeEngine --version
@@ -24,6 +25,7 @@
 #include <mutex>
 #include <thread>
 #include <optional>
+#include <atomic>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -31,6 +33,7 @@
 #include <nlohmann/json.hpp>
 #include "aquadecoder.h"
 #include "aqds.h"
+#include "compute.h"
 #include "memory.h"
 #include "settings.h"
 #include "util.h"
@@ -428,6 +431,52 @@ struct Engine {
     std::unique_ptr<SharedState> shared;                                  // 中/英 and remembered punctuation, for every app
     bool installed = false;                                               // serve-pipe: the engine every app talks to, which follows the machine's state
 
+    // 運算方式 (windows/docs/compute-device-spec.md §3-§4): the installed engine reads the setting and the measurement once,
+    // at start (the settings app restarts it when either changes), and puts the syllable model where §4.3 says.  The
+    // battery is looked at again at each sentence's end: plugging in or out applies the same rules to the same
+    // measurement.  Opening the GPU's session then happens on a thread of its own, and decodes go on on the CPU until it
+    // is ready.  What it did, and why, goes to HKCU\Software\AquaType\ComputeState for the settings app.
+    int compute_setting = aqtip::kComputeAuto; aqtip::ComputeMeasure measure; bool avx2 = true, battery = false;
+    std::mutex compute_m; std::thread device_thread; std::atomic<bool> device_busy{false};
+    void init_compute() {
+        compute_setting = aqtip::Settings::load().compute_device; measure = aqtip::ComputeMeasure::load();
+        avx2 = std::string(aq_version()).find("/sse") == std::string::npos; battery = aqtip::on_battery();
+        std::string m = measure.valid ? "measured " + narrow(measure.date) + ": CPU " + std::to_string(measure.cpu_ms) + " ms a key, GPU "
+                                        + (measure.gpu_ms > 0 ? std::to_string(measure.gpu_ms) + " ms" : "not usable") : "not measured";
+        log("[engine] compute: setting " + std::to_string(compute_setting) + ", " + m + ", " + (avx2 ? "AVX2" : "no AVX2") + (battery ? ", on battery" : ""));
+        if (measure.hardware_changed()) log("[engine] compute: the CPU or GPU is not the one measured; the settings app suggests measuring again");
+        apply_compute(true);
+    }
+    void apply_compute(bool wait) {
+        const aqtip::ComputeChoice c = aqtip::decide_compute(compute_setting, measure, avx2, battery);
+        if (!c.gpu) { aq_set_device(decoder->handle, 0); note_compute(false, c.reason, ""); return; }
+        auto open = [this, c] {
+            const int got = aq_set_device(decoder->handle, 2);
+            const char* err = got == 2 ? "" : aq_last_error();
+            note_compute(got == 2, got == 2 ? c.reason : aqtip::gpu_missing(c.reason), err ? err : "");
+        };
+        if (wait) { open(); return; }
+        if (device_thread.joinable()) device_thread.join();             // done: device_busy was clear
+        device_busy = true;
+        device_thread = std::thread([this, open] { open(); device_busy = false; });
+    }
+    void note_compute(bool gpu, aqtip::ComputeReason reason, const std::string& err) {
+        std::lock_guard<std::mutex> g(compute_m);
+        aqtip::ComputeState st; st.valid = true; st.setting = compute_setting; st.gpu = gpu; st.reason = reason; st.gpu_error = widen(err);
+        if (gpu) if (char* n = aq_device_name(decoder->handle)) { st.gpu_name = widen(n); aq_free(n); }
+        if (!st.save()) log("[engine] compute state not saved");
+        log(std::string("[engine] compute: syllable model on the ") + (gpu ? "GPU (" + narrow(st.gpu_name) + ")" : "CPU") + ", reason " + std::to_string((int)reason)
+            + (err.empty() ? "" : " (the GPU cannot be used: " + err + ")"));
+    }
+    // at a sentence's end (a commit), from the dispatcher's worker
+    void check_power() {
+        if (!installed || !decoder || compute_setting != aqtip::kComputeAuto || device_busy) return;
+        const bool b = aqtip::on_battery(); if (b == battery) return;
+        battery = b; log(b ? "[engine] compute: on battery" : "[engine] compute: plugged in");
+        apply_compute(false);
+    }
+    ~Engine() { if (device_thread.joinable()) device_thread.join(); }
+
     // Low impact (windows/docs/compute-device-spec.md §5.4): while a full-screen program is in front - a game in exclusive
     // full screen (QUNS_RUNNING_D3D_FULL_SCREEN), or a full-screen app or presentation mode (QUNS_BUSY) - the decoder
     // uses two threads and the fast tier; it gets them back once that program is gone.  Asked before a decode, at most
@@ -571,7 +620,7 @@ struct Engine {
     ojson commit(const contract::Commit& ev) {
         double effective = 0;
         if (decoder) {
-            remember_commit(ev); decoder->note_commit(ev.client_id, ev.text); decoder->end_sentence();
+            remember_commit(ev); decoder->note_commit(ev.client_id, ev.text); decoder->end_sentence(); check_power();
             effective = memory ? memory->count(ev.raw_keys, ev.text) : 0;
         }
         ojson a; a["schema"] = contract::ack_schema; a["client_id"] = ev.client_id; a["event_id"] = ev.event_id; a["raw_identity"] = ev.raw_identity; a["status"] = "RECORDED"; a["effective_count"] = effective;
@@ -735,8 +784,7 @@ static int serve_pipe(Engine& engine, const std::wstring& name) {
         }).detach();
     }
 }
-static Engine make_engine(const Args& a) {
-    Engine e;
+static void make_engine(Engine& e, const Args& a) {
     e.fallback = std::make_unique<AQDSFallbackStore>(widen(a.required("--fallback-aqds")), widen(a.required("--fallback-manifest")));
     std::string state; if (const char* s = a.get("--state-dir")) state = s; else { char* home = nullptr; size_t n = 0; _dupenv_s(&home, &n, "USERPROFILE"); state = std::string(home ? home : ".") + "\\.aquatype"; free(home); }
     CreateDirectoryW(widen(state).c_str(), nullptr);                    // the user's profile is already private to them
@@ -757,7 +805,8 @@ static Engine make_engine(const Args& a) {
             catch (const std::exception& ex) { log(std::string("[engine] other readings not read: ") + ex.what()); }
         }
     }
-    if (const char* d = a.get("--decoder-dir")) { e.decoder = DecoderSession::open(d, a.get("--metallib")); if (e.decoder) { e.decoder->restore_tier(widen(state) + L"\\tier"); e.decoder->warm_up(); } }
+    if (const char* d = a.get("--decoder-dir")) { e.decoder = DecoderSession::open(d, a.get("--metallib"));
+        if (e.decoder) { if (e.installed) e.init_compute(); e.decoder->restore_tier(widen(state) + L"\\tier"); e.decoder->warm_up(); } }
     if (e.decoder) g_maintain = e.decoder->handle;
     if (const char* d = a.get("--decoder-dir")) { e.freq = std::make_unique<CharFrequency>(widen(d)); if (!e.freq->ok) e.freq.reset(); }
     if (!e.freq) log("[engine] no character frequency table; the third source falls back to code-point order");
@@ -765,7 +814,85 @@ static Engine make_engine(const Args& a) {
     e.memory = std::make_unique<PersonalMemoryStore>(state);
     e.shared = std::make_unique<SharedState>(widen(state));
     log("[engine] personal memory rows=" + std::to_string(e.memory->rows().size()));
-    return e;
+}
+
+// The installed engine and the measurement go by the person's setting alone (windows/docs/compute-device-spec.md §3):
+// AQ_SYL_GPU / AQ_SYL_GPU_EP, which an earlier switcher left in the user's environment (an app started before the
+// installer cleared them still hands them on), would otherwise put the syllable model somewhere else than the settings
+// app shows.  They stay for measuring with aq_check and serve-ui-jsonl.
+static void ignore_gpu_environment() {
+    for (const char* v : {"AQ_SYL_GPU", "AQ_SYL_GPU_EP"})
+        if (const char* e = std::getenv(v); e && *e) { log(std::string("[engine] ") + v + "=" + e + " ignored: the settings choose the CPU or the GPU"); _putenv_s(v, ""); }
+}
+
+// ---- AquaTypeEngine --command measure --decoder-dir D: this machine's speed for 自動 (windows/docs/compute-device-spec.md
+// §4.1-4.2).  The CPU alone, then the syllable model on the GPU when it can be used, each typing a fixed set of sentences
+// a key at a time the way the engine drives the decoder (decode then maintain; reset between sentences; the accurate
+// tier throughout, so both are timed on the same work), with the engine's polite settings: below-normal priority, its
+// usual threads.  At a typing pace, as winbench/run_gpu_typing.sh measured it: 100-250 ms idle before each key, 2 s
+// before the first key of a sentence and before every 12th key (not timed).  Back to back, an RTX 3080 beat this
+// machine's 16 cores (77 against 92 ms a key); typed, it fell behind (120 against 92), because between keys its driver
+// drops the clocks, and a measurement without the pauses would choose the slower one.  The first sentence warms up,
+// back to back and not timed (first passes compile and allocate); then sentences until at least two are done and ~20 s
+// have passed.  Per key = the median.  Written to HKCU\Software\AquaType\ComputeMeasure and printed as one JSON line;
+// exit 0 when saved.  The settings app runs it for 「重新量測」, with the engine stopped.
+namespace measure {
+const char* const kWarm = "fu/31831l4el4ru4eo3ji3";                 // packaging/check/sentences.tsv's key strings
+const char* const kSentences[] = {"rup wu0 wu0 fu4cp3cl3", "ji3ap7au/6wu0 vu84j3d9 cjo4", "5k4ek4jp4wu6vm ul4y94wl3xjp4",
+                                  "j03g;4ul41j4ul4u fu3t z04", "w8 u3ru/ 2l4ej/ n xk7"};
+struct Result { double p50 = 0, p95 = 0; size_t keys = 0; double seconds = 0; };
+Result time_keys(aq_decoder* d, double budget_s) {
+    using clk = std::chrono::steady_clock;
+    unsigned seed = 7153; int typed = 0;
+    auto type = [&](const std::string& keys, std::vector<double>* ms) {
+        aq_reset(d); aq_set_tier(d, 0);
+        for (size_t k = 1; k <= keys.size(); k++) {
+            if (ms) {                                             // the typing pace
+                seed = seed * 1103515245u + 12345u;
+                const int idle = k == 1 || ++typed % 12 == 0 ? 2000 : 100 + (int)((seed >> 16) % 151);
+                std::this_thread::sleep_for(std::chrono::milliseconds(idle));
+            }
+            const auto t = clk::now(); char* js = aq_decode(d, keys.substr(0, k).c_str(), nullptr);
+            if (ms) ms->push_back(std::chrono::duration<double, std::milli>(clk::now() - t).count());
+            if (js) aq_free(js);
+            aq_maintain(d);
+        }
+    };
+    type(kWarm, nullptr);
+    Result r; std::vector<double> ms; const auto t0 = clk::now(); int done = 0;
+    for (const char* s : kSentences) { type(s, &ms); done++; if (done >= 2 && std::chrono::duration<double>(clk::now() - t0).count() > budget_s) break; }
+    aq_reset(d);
+    r.seconds = std::chrono::duration<double>(clk::now() - t0).count();
+    std::sort(ms.begin(), ms.end()); r.keys = ms.size();
+    if (!ms.empty()) { r.p50 = ms[ms.size() / 2]; r.p95 = ms[std::min(ms.size() - 1, (size_t)(ms.size() * 0.95))]; }
+    return r;
+}
+}  // namespace measure
+static int run_measure(const Args& a) {
+    ignore_gpu_environment();
+    const std::string dir = a.required("--decoder-dir");
+    aq_decoder* d = aq_open(dir.c_str(), nullptr);
+    if (!d) { ojson f; f["ok"] = false; f["error"] = std::string("decoder unavailable: ") + aq_last_error(); std::printf("%s\n", f.dump().c_str()); log("[measure] " + f.dump()); return 1; }
+    aqtip::ComputeMeasure m; m.valid = true; m.date = aqtip::today(); m.cpu_name = aqtip::cpu_name(); m.gpu_name = aqtip::gpu_names();
+    const bool avx2 = std::string(aq_version()).find("/sse") == std::string::npos; m.isa = avx2 ? L"avx2" : L"sse";
+    aq_set_device(d, 0);
+    const measure::Result cpu = measure::time_keys(d, 20);
+    m.cpu_ms = std::max(1, (int)std::lround(cpu.p50));
+    measure::Result gpu; std::string gpu_device;
+    if (aq_set_device(d, 2) == 2) {
+        if (char* n = aq_device_name(d)) { gpu_device = n; aq_free(n); }
+        gpu = measure::time_keys(d, 20); m.gpu_ms = std::max(1, (int)std::lround(gpu.p50));
+    } else { const char* e = aq_last_error(); m.gpu_error = widen(e && *e ? e : "the GPU cannot be used"); }
+    aq_set_device(d, 0); aq_close(d);
+    const bool saved = m.save();
+    const aqtip::ComputeChoice c = aqtip::decide_compute(aqtip::kComputeAuto, m, avx2, false);
+    ojson out; out["ok"] = saved; out["cpu_ms"] = m.cpu_ms; out["cpu_p95_ms"] = std::lround(cpu.p95); out["cpu_keys"] = cpu.keys;
+    if (m.gpu_ms > 0) { out["gpu_ms"] = m.gpu_ms; out["gpu_p95_ms"] = std::lround(gpu.p95); out["gpu_keys"] = gpu.keys; out["gpu_device"] = gpu_device; }
+    else { out["gpu_ms"] = nullptr; out["gpu_error"] = narrow(m.gpu_error); }
+    out["cpu"] = narrow(m.cpu_name); out["gpus"] = narrow(m.gpu_name); out["isa"] = narrow(m.isa); out["choice"] = c.gpu ? "gpu" : "cpu";
+    std::printf("%s\n", out.dump().c_str()); std::fflush(stdout);
+    log("[measure] " + out.dump());
+    return saved ? 0 : 1;
 }
 
 static int run(int argc, char** argv) {
@@ -775,7 +902,16 @@ static int run(int argc, char** argv) {
         std::printf("{\"chars\":%zu,\"missing\":%zu,\"ok\":%s}\n", idx.count, gaps.size(), gaps.empty() ? "true" : "false"); return gaps.empty() ? 0 : 1; }
     // The pipe engine is the installed one: the person's settings (AquaTypeSettings.exe) choose the pronunciation pairs and
     // the dictionary weight, unless the environment already does (evaluation runs).
+    // Below normal (windows/docs/compute-device-spec.md §5.2): a game or whatever else the person is doing gets the CPU
+    // first, and a busy machine shows the candidates a little later.  The Mac's engine runs at user-interactive QoS, but
+    // there the heavy work is on the GPU; here the character model, at least, is on the CPU.  Set before the model loads.
+    SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
+    if (a.get("--command") && std::string(a.get("--command")) == "measure") return run_measure(a);
     const bool command_is_pipe = a.get("--command") && std::string(a.get("--command")) == "serve-pipe";
+    // The installed engine: the per-user pipe that every app's text service talks to (no --pipe), or --installed (to test
+    // it).  It alone follows the machine: 運算方式, the battery, a full-screen program.
+    const bool installed = command_is_pipe && (!a.get("--pipe") || a.flags.count("--installed"));
+    if (installed) ignore_gpu_environment();
     if (command_is_pipe) {
         // One engine per pipe, decided before the model is loaded: the engine started at logon and one an app starts
         // for its first key (or two apps') can overlap, and each used to load the model (seconds, ~200 MB, on a cold
@@ -790,16 +926,12 @@ static int run(int argc, char** argv) {
         if (!std::getenv("AQ_FUZZY")) _putenv_s("AQ_FUZZY", s.fuzzy_pairs().c_str());
         if (!std::getenv("AQ_LEXICON_WEIGHT")) _putenv_s("AQ_LEXICON_WEIGHT", s.lexicon_priority ? "4" : "0");
     }
-    Engine engine = make_engine(a);
-    engine.installed = command_is_pipe;
+    Engine engine; engine.installed = installed;
+    make_engine(engine, a);
     if (a.flags.count("--selftest")) { contract::Request r; r.client_id = "selftest"; r.generation = 1; r.raw_keys = a.get("--raw") ? a.get("--raw") : "ji3"; r.raw_identity = contract::identity(r.raw_keys);
         r.context_identity = contract::context_identity(""); r.max_candidates = 9; emit(engine.respond(r)); return 0; }
     const std::string command = a.get("--command") ? a.get("--command") : "serve-ui-jsonl";
     if (command != "serve-ui-jsonl" && command != "serve-pipe") throw contract::invalid("unknown --command");
-    // Below normal (windows/docs/compute-device-spec.md §5.2): a game or whatever else the person is doing gets the CPU
-    // first, and a busy machine shows the candidates a little later.  The Mac's engine runs at user-interactive QoS, but
-    // there the heavy work is on the GPU; here the character model, at least, is on the CPU.
-    SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (command == "serve-pipe") return serve_pipe(engine, a.get("--pipe") ? widen(a.get("--pipe")) : default_pipe_name());
     // serve-ui-jsonl: lines on stdin, answers on stdout, through the same dispatcher as the pipe
     Dispatcher dispatcher(engine); std::thread worker([&] { dispatcher.run(); });
@@ -817,6 +949,9 @@ static int run(int argc, char** argv) {
 int main(int argc, char** argv) {
     _setmode(_fileno(stdin), _O_BINARY); _setmode(_fileno(stdout), _O_BINARY);
     // --log FILE: stderr to a file, for an engine started without a console (the text service starts it detached)
-    for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--log") { FILE* f = nullptr; _wfreopen_s(&f, widen(argv[i + 1]).c_str(), L"a", stderr); }
+    // The decoder's own messages ([aq] ..., such as which GPU it runs on) come from its DLL's C runtime, which takes the
+    // process's stderr handle when it loads (after this): it is pointed at the file too, or they would be lost.
+    for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--log") { FILE* f = nullptr;
+        if (_wfreopen_s(&f, widen(argv[i + 1]).c_str(), L"a", stderr) == 0) { std::setvbuf(stderr, nullptr, _IONBF, 0); SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(_fileno(stderr))); } }
     try { return run(argc, argv); } catch (const std::exception& e) { log(std::string("AquaTypeEngine failed: ") + e.what()); return 1; }
 }

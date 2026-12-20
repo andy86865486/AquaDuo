@@ -60,6 +60,11 @@ public:
     // machine needs on its own, which is what the host keeps.  A fixed tier (AQ_TIER, AQ_BEAM_U, AQ_FINAL_U) stays.
     // From the decode's own thread, between decodes.
     void set_low_impact(bool on);
+#ifdef AQ_CPU
+    // Where the syllable pass runs (V2Model::set_device): 0 the CPU, 2 the GPU, 1 hybrid; returns the mode in force.
+    int set_device(int mode, std::string* why) { return model_->set_device(mode, why); }
+    std::string device_name() const { return model_->device_name(); }
+#endif
 private:
     std::vector<V2Candidate> decode_once(const std::string& keys, const std::vector<V2CtxToken>& ctx, V2Timing* timing);   // may throw V2Model::Overflow
     bool compact_for_window(int q0, int extra = 0, int back = 0);

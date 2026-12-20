@@ -1,6 +1,8 @@
 // AquaTypeSettings.exe: the settings window.  Opened from the taskbar's 中/英 indicator (right click, 「設定…」) or from
 // Windows Settings' 「選項」 for the keyboard.  Saves to HKCU\Software\AquaType (windows/tip/settings.h), tells the
-// running text services to reread, and restarts the engine when a setting it reads at start has changed.
+// running text services to reread, and restarts the engine when a setting it reads at start has changed.  「效能」 also
+// shows where the engine runs the syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
+#include "compute.h"
 #include "settings.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -14,20 +16,24 @@
 #include <tlhelp32.h>
 #include <algorithm>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
 using aqtip::Settings;
 
 enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme,
-          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory };
+          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure,
+          kComputeDesc = 300, kComputeStatus, kMeasureHint };
+constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
 // The controls 整句直出 does not use (spec §6: it keeps its own punctuation and Space): greyed out while it is ticked.
 const int kNotInSentence[] = {kPunctStyle, 204, kPunctCommit, kSpacePaging, kRememberPunct};
 
 struct Item { int id; const wchar_t* text; bool Settings::*field; };
 // A drop-down list and its label; the list's index is the setting.
 struct Choice { int id, label_id; const wchar_t* label; std::vector<const wchar_t*> options; int (*get)(const Settings&); void (*set)(Settings&, int); };
-struct Section { const wchar_t* title; std::vector<Choice> choices; std::vector<Item> items; };
+// column: 0 left, 1 right.  compute: 「效能」, with the description, the status and 「重新量測」 under its list.
+struct Section { const wchar_t* title; std::vector<Choice> choices; std::vector<Item> items; int column = 0; bool compute = false; };
 const std::vector<Section> kSections = {
     {L"輸入方式", {{kStartMode, 202, L"預設輸入模式", {L"中文", L"英文"},
                    [](const Settings& s) { return s.start_english ? 1 : 0; }, [](Settings& s, int i) { s.start_english = i == 1; }},
@@ -48,16 +54,76 @@ const std::vector<Section> kSections = {
     {L"發音容錯與選字", {}, {{kEnEng, L"ㄣ／ㄥ 不分（因該 → 應該）", &Settings::fuzzy_en_eng},
                             {kAnAng, L"ㄢ／ㄤ 不分", &Settings::fuzzy_an_ang},
                             {kRetroflex, L"捲舌不分（ㄓㄗ、ㄔㄘ、ㄕㄙ）", &Settings::fuzzy_retroflex},
-                            {kLexicon, L"常用詞優先", &Settings::lexicon_priority}}},
+                            {kLexicon, L"常用詞優先", &Settings::lexicon_priority}}, 1},
     {L"外觀", {{kSize, 200, L"候選字大小", {L"小", L"中（預設）", L"大"},
                [](const Settings& s) { return s.candidate_size; }, [](Settings& s, int i) { s.candidate_size = i; }},
               {kTheme, 203, L"候選字配色", {L"淺色（預設）", L"深色", L"跟隨系統"},
-               [](const Settings& s) { return s.candidate_theme; }, [](Settings& s, int i) { s.candidate_theme = i; }}}, {}},
+               [](const Settings& s) { return s.candidate_theme; }, [](Settings& s, int i) { s.candidate_theme = i; }}}, {}, 1},
+    {L"效能", {{kCompute, 206, L"運算方式", {L"自動（建議）", L"CPU", L"顯示卡（GPU）"},
+               [](const Settings& s) { return s.compute_device; }, [](Settings& s, int i) { s.compute_device = i; }}}, {}, 1, true},
 };
+
+// ---- 運算方式: what each choice means (spec §3.1), and what the engine does now (§3)
+const wchar_t* compute_description(int i) {
+    switch (i) {
+        case aqtip::kComputeCpu:
+            return L"優點：近幾年的電腦上候選字最快；不佔用顯示卡。\n"
+                   L"缺點：舊電腦（大約 2015 年以前，或沒有 AVX2 的 CPU）會明顯延遲；打字時會短暫用到幾個 CPU 核心。\n"
+                   L"適合：近幾年的桌機或筆電；或是顯示卡要全力給遊戲、繪圖、影片處理的時候。\n"
+                   L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
+        case aqtip::kComputeGpu:
+            return L"優點：幾乎不佔 CPU，舊電腦也打得順；同樣的運算比較省電。\n"
+                   L"缺點：在新電腦上比 CPU 慢一點（每鍵約多 20～30 毫秒）；筆電每次打字都會叫醒獨立顯示卡，比較耗電；玩重度遊戲時要跟遊戲共用顯示卡。\n"
+                   L"適合：CPU 較舊、但有獨立顯示卡的桌機（例如 i5-3570 加 RX 6500 XT）。\n"
+                   L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
+        default:
+            return L"照量測到的這台電腦速度決定。CPU 夠快就用 CPU，候選字最快；不夠快而且有顯示卡，就改用顯示卡。"
+                   L"筆電用電池時不會叫醒獨立顯示卡。換了電腦零件，可以按「重新量測」。不確定的話選這個。\n"
+                   L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
+    }
+}
+std::wstring ms_text(int v) { return std::to_wstring(v) + L" 毫秒"; }
+std::wstring reason_text(aqtip::ComputeReason r, const aqtip::ComputeMeasure& m) {
+    using R = aqtip::ComputeReason;
+    switch (r) {
+        case R::AutoUnmeasured: return L"還沒量測";
+        case R::AutoNoAvx2Gpu: return L"還沒量測；這台 CPU 沒有 AVX2";
+        case R::AutoNoAvx2NoGpu: return L"還沒量測；CPU 沒有 AVX2，但找不到可用的顯示卡";
+        case R::AutoCpuFast: return L"量到每鍵約 " + ms_text(m.cpu_ms);
+        case R::AutoGpuFaster: return L"CPU 每鍵 " + ms_text(m.cpu_ms) + L"，顯示卡 " + ms_text(m.gpu_ms);
+        case R::AutoCpuNoBetter: return m.gpu_ms > 0 ? L"CPU 每鍵 " + ms_text(m.cpu_ms) + L"，顯示卡 " + ms_text(m.gpu_ms) + L"，顯示卡沒有比較快"
+                                                     : L"CPU 每鍵 " + ms_text(m.cpu_ms) + L"，找不到可用的顯示卡";
+        case R::AutoBattery: return L"用電池中，不叫醒顯示卡";
+        case R::AutoGpuMissing: return L"找不到可用的顯示卡";
+        default: return L"";
+    }
+}
+std::wstring device_text(bool gpu, const std::wstring& name) { return gpu ? L"顯示卡" + (name.empty() ? std::wstring() : L"（" + name + L"）") : L"CPU"; }
+// selected: the list's choice; saved: the stored one (what the engine started with)
+std::wstring compute_status(int selected, int saved) {
+    if (selected != saved) return L"按「套用」後生效。";
+    const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load(); const aqtip::ComputeState st = aqtip::ComputeState::load();
+    if (st.valid && st.setting == saved) {                       // what the engine says it does
+        if (st.reason == aqtip::ComputeReason::ManualGpuMissing) return L"找不到可用的顯示卡，目前用 CPU。";
+        if (saved == aqtip::kComputeAuto) return L"目前：" + std::wstring(st.gpu ? L"顯示卡" : L"CPU") + L"（" + reason_text(st.reason, m) + L"）";
+        return L"目前：" + device_text(st.gpu, st.gpu_name);
+    }
+    // the engine has not said yet (it is starting, or not running): what it will do, as far as can be told from here
+    const aqtip::ComputeChoice c = aqtip::decide_compute(saved, m, aqtip::cpu_has_avx2(), aqtip::on_battery());
+    if (saved == aqtip::kComputeAuto) return L"目前：" + std::wstring(c.gpu ? L"顯示卡" : L"CPU") + L"（" + reason_text(c.reason, m) + L"）";
+    return L"目前：" + device_text(c.gpu, L"");
+}
+std::wstring measure_hint() {
+    const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load();
+    if (!m.valid) return L"還沒量測過這台電腦。";
+    if (m.hardware_changed()) return L"硬體變了，建議重新量測。";
+    return L"上次量測：" + m.date + L"（CPU 每鍵 " + ms_text(m.cpu_ms) + L"，" + (m.gpu_ms > 0 ? L"顯示卡 " + ms_text(m.gpu_ms) : std::wstring(L"顯示卡不能用")) + L"）";
+}
 
 HWND g_wnd = nullptr; HFONT g_font = nullptr, g_head = nullptr; UINT g_dpi = 96;
 Settings g_saved;
 std::vector<HWND> g_heads;
+bool g_measuring = false;                        // 「重新量測」 is running: the window stays open until it is done
 
 int S(int v) { return MulDiv(v, (int)g_dpi, 96); }
 
@@ -130,10 +196,22 @@ void write_controls(const Settings& s) {
         for (auto& c : sec.choices) SendDlgItemMessageW(g_wnd, c.id, CB_SETCURSEL, c.get(s), 0);
     }
 }
+// 「效能」's description follows the list; its status follows the engine (asked again every 2 s, for an engine that is
+// starting after 「套用」 or a measurement)
+void refresh_compute() {
+    const LRESULT i = SendDlgItemMessageW(g_wnd, kCompute, CB_GETCURSEL, 0, 0);
+    const int sel = i >= 0 && i <= 2 ? (int)i : g_saved.compute_device;
+    SetDlgItemTextW(g_wnd, kComputeDesc, compute_description(sel));
+    if (g_measuring) return;
+    auto set = [](int id, const std::wstring& t) { wchar_t old[512] = L""; GetDlgItemTextW(g_wnd, id, old, 512); if (t != old) SetDlgItemTextW(g_wnd, id, t.c_str()); };
+    set(kComputeStatus, compute_status(sel, g_saved.compute_device));
+    set(kMeasureHint, measure_hint());
+}
 void update_apply() { const Settings s = read_controls();
     const bool changed = !(s == g_saved);
     EnableWindow(GetDlgItem(g_wnd, kApply), changed);
-    for (int id : kNotInSentence) EnableWindow(GetDlgItem(g_wnd, id), !s.sentence_preedit); }
+    for (int id : kNotInSentence) EnableWindow(GetDlgItem(g_wnd, id), !s.sentence_preedit);
+    refresh_compute(); }
 
 // ---- the engine: stopped (only the one installed next to this program) and started again with its logon command
 void stop_engine() {
@@ -159,7 +237,8 @@ void start_engine() {
 bool apply() {
     const Settings s = read_controls();
     if (!s.save()) { MessageBoxW(g_wnd, L"設定沒有存成功。", L"AquaType 設定", MB_ICONWARNING); return false; }
-    const bool engine = s.fuzzy_en_eng != g_saved.fuzzy_en_eng || s.fuzzy_an_ang != g_saved.fuzzy_an_ang || s.fuzzy_retroflex != g_saved.fuzzy_retroflex || s.lexicon_priority != g_saved.lexicon_priority;
+    const bool engine = s.fuzzy_en_eng != g_saved.fuzzy_en_eng || s.fuzzy_an_ang != g_saved.fuzzy_an_ang || s.fuzzy_retroflex != g_saved.fuzzy_retroflex || s.lexicon_priority != g_saved.lexicon_priority
+                     || s.compute_device != g_saved.compute_device;
     g_saved = s;
     DWORD_PTR r; SendMessageTimeoutW(HWND_BROADCAST, RegisterWindowMessageW(aqtip::kSettingsChangedMessage), 0, 0, SMTO_ABORTIFHUNG, 500, &r);
     if (engine) { stop_engine(); start_engine(); }
@@ -176,27 +255,86 @@ void clear_memory() {
     MessageBoxW(g_wnd, ok ? L"個人記憶已清除。" : L"清除失敗：檔案正在使用中，請稍後再試。", L"清除個人記憶", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
 }
 
+// ---- 「重新量測」 (spec §4.2): asks first, then stops the engine, runs AquaTypeEngine --command measure (it writes
+// HKCU\Software\AquaType\ComputeMeasure), starts the engine again, which reads it, and shows what it found
+std::wstring engine_log() {
+    PWSTR la = nullptr; if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &la))) return {};
+    std::wstring dir = std::wstring(la) + L"\\AquaType"; CoTaskMemFree(la); CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\engine.log";
+}
+void measure() {
+    if (MessageBoxW(g_wnd, L"量測約需一分鐘。\n\n請先關掉遊戲、影片和其他正在跑的程式，量的時候不要操作電腦，不然結果會不準。\n"
+                           L"量測時 AquaType 會暫停，量完自動恢復。\n\n要開始量測嗎？", L"重新量測", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return;
+    g_measuring = true; EnableWindow(GetDlgItem(g_wnd, kMeasure), FALSE);
+    SetDlgItemTextW(g_wnd, kComputeStatus, L"量測中，請稍候…"); SetDlgItemTextW(g_wnd, kMeasureHint, L"");
+    std::thread([] {
+        stop_engine();                                           // it would share the machine with the measurement
+        const std::wstring dir = exe_dir(), log = engine_log();
+        std::wstring cmd = L"\"" + dir + L"\\AquaTypeEngine.exe\" --command measure --decoder-dir \"" + dir + L"\\data\\decoder\"";
+        if (!log.empty()) cmd += L" --log \"" + log + L"\"";
+        STARTUPINFOW si{sizeof si}; PROCESS_INFORMATION pi{}; DWORD code = 99;
+        if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+            if (WaitForSingleObject(pi.hProcess, 10 * 60 * 1000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 98);
+            GetExitCodeProcess(pi.hProcess, &code); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        }
+        start_engine();
+        PostMessageW(g_wnd, kMeasuredMessage, code, 0);
+    }).detach();
+}
+void measured(DWORD code) {
+    g_measuring = false; EnableWindow(GetDlgItem(g_wnd, kMeasure), TRUE); refresh_compute();
+    const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load();
+    if (code != 0 || !m.valid) {
+        MessageBoxW(g_wnd, (L"量測沒有完成（代碼 " + std::to_wstring(code) + L"）。\n詳細的記錄在 " + engine_log() + L"。").c_str(), L"重新量測", MB_ICONWARNING);
+        return;
+    }
+    const aqtip::ComputeChoice c = aqtip::decide_compute(aqtip::kComputeAuto, m, true, false);
+    std::wstring t = L"量測完成。\n\n這台電腦建議用：" + std::wstring(c.gpu ? L"顯示卡" : L"CPU") + L"（CPU 每鍵 " + ms_text(m.cpu_ms) + L"，"
+                   + (m.gpu_ms > 0 ? L"顯示卡 " + ms_text(m.gpu_ms) : std::wstring(L"找不到可用的顯示卡")) + L"）";
+    if (g_saved.compute_device != aqtip::kComputeAuto) t += L"\n\n目前選的是「" + std::wstring(g_saved.compute_device == aqtip::kComputeGpu ? L"顯示卡（GPU）" : L"CPU") + L"」；要照量測結果，請改選「自動（建議）」。";
+    MessageBoxW(g_wnd, t.c_str(), L"重新量測", MB_ICONINFORMATION);
+}
+
 // ---- layout, in DIPs scaled to the window's monitor
 void make_fonts() {
     if (g_font) DeleteObject(g_font); if (g_head) DeleteObject(g_head);
     g_font = CreateFontW(-MulDiv(9, g_dpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Microsoft JhengHei UI");
     g_head = CreateFontW(-MulDiv(10, g_dpi, 72), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Microsoft JhengHei UI");
 }
-constexpr int kW = 440, kMargin = 20, kRow = 26, kHeadGap = 14, kButtonW = 88, kButtonH = 28;
+// Two columns of kColW: 輸入方式, 標點符號, 按鍵 and 注音 on the left; 發音容錯與選字, 外觀, 效能 and 個人記憶 on the right.
+constexpr int kColW = 440, kW = 2 * kColW, kMargin = 20, kRow = 26, kHeadGap = 14, kButtonW = 88, kButtonH = 28;
+// The description's height: the tallest of the three, so the window does not change size with the choice.
+int compute_desc_height(int w) {
+    HDC dc = GetDC(g_wnd); HGDIOBJ of = SelectObject(dc, g_font); int h = 0;
+    for (int i = 0; i <= 2; i++) { RECT r{0, 0, S(w), 0}; DrawTextW(dc, compute_description(i), -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX); h = std::max(h, (int)r.bottom); }
+    SelectObject(dc, of); ReleaseDC(g_wnd, dc);
+    return MulDiv(h, 96, (int)g_dpi) + 4;
+}
 int layout() {
-    int y = kMargin; size_t h = 0;
+    int ys[2] = {kMargin, kMargin}; size_t h = 0;
     for (auto& sec : kSections) {
-        MoveWindow(g_heads[h++], S(kMargin), S(y), S(kW - 2 * kMargin), S(22), FALSE); y += 26;
+        const int x = sec.column * kColW; int& y = ys[sec.column];
+        MoveWindow(g_heads[h++], S(x + kMargin), S(y), S(kColW - 2 * kMargin), S(22), FALSE); y += 26;
         for (auto& c : sec.choices) {
-            MoveWindow(GetDlgItem(g_wnd, c.label_id), S(kMargin + 8), S(y + 3), S(120), S(22), FALSE);
-            MoveWindow(GetDlgItem(g_wnd, c.id), S(kMargin + 132), S(y), S(160), S(200), FALSE); y += 30;
+            MoveWindow(GetDlgItem(g_wnd, c.label_id), S(x + kMargin + 8), S(y + 3), S(120), S(22), FALSE);
+            MoveWindow(GetDlgItem(g_wnd, c.id), S(x + kMargin + 132), S(y), S(160), S(200), FALSE); y += 30;
         }
-        for (auto& it : sec.items) { MoveWindow(GetDlgItem(g_wnd, it.id), S(kMargin + 8), S(y), S(kW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
+        for (auto& it : sec.items) { MoveWindow(GetDlgItem(g_wnd, it.id), S(x + kMargin + 8), S(y), S(kColW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
+        if (sec.compute) {
+            const int w = kColW - 2 * kMargin - 8, dh = compute_desc_height(w);
+            MoveWindow(GetDlgItem(g_wnd, kComputeDesc), S(x + kMargin + 8), S(y), S(w), S(dh), FALSE); y += dh + 6;
+            MoveWindow(GetDlgItem(g_wnd, kComputeStatus), S(x + kMargin + 8), S(y), S(w), S(36), FALSE); y += 40;
+            MoveWindow(GetDlgItem(g_wnd, kMeasure), S(x + kMargin + 8), S(y), S(110), S(kButtonH), FALSE);
+            MoveWindow(GetDlgItem(g_wnd, kMeasureHint), S(x + kMargin + 128), S(y), S(w - 120), S(36), FALSE); y += 40;
+        }
         y += kHeadGap;
     }
-    MoveWindow(g_heads[h++], S(kMargin), S(y), S(kW - 2 * kMargin), S(22), FALSE); y += 28;
-    MoveWindow(GetDlgItem(g_wnd, kClear), S(kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
-    MoveWindow(GetDlgItem(g_wnd, 201), S(kMargin + 158), S(y + 5), S(kW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 24;
+    {   int& y = ys[1]; const int x = kColW;                    // 個人記憶, under 效能
+        MoveWindow(g_heads[h++], S(x + kMargin), S(y), S(kColW - 2 * kMargin), S(22), FALSE); y += 28;
+        MoveWindow(GetDlgItem(g_wnd, kClear), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
+        MoveWindow(GetDlgItem(g_wnd, 201), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 14;
+    }
+    int y = std::max(ys[0], ys[1]) + 6;
     const int bx = kW - kMargin - 3 * kButtonW - 16;
     MoveWindow(GetDlgItem(g_wnd, kOk), S(bx), S(y), S(kButtonW), S(kButtonH), FALSE);
     MoveWindow(GetDlgItem(g_wnd, kCancel), S(bx + kButtonW + 8), S(y), S(kButtonW), S(kButtonH), FALSE);
@@ -223,6 +361,12 @@ void create_controls(HWND w) {
             for (const wchar_t* t : c.options) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t);
         }
         for (auto& it : sec.items) make(L"BUTTON", it.text, BS_AUTOCHECKBOX | WS_TABSTOP, it.id);
+        if (sec.compute) {
+            make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, kComputeDesc);
+            make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, kComputeStatus);
+            make(L"BUTTON", L"重新量測…", BS_PUSHBUTTON | WS_TABSTOP, kMeasure);
+            make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, kMeasureHint);
+        }
     }
     g_heads.push_back(make(L"STATIC", L"個人記憶", SS_LEFT, -1));
     make(L"BUTTON", L"清除個人記憶…", BS_PUSHBUTTON | WS_TABSTOP, kClear);
@@ -234,7 +378,10 @@ void create_controls(HWND w) {
 
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
-        case WM_CREATE: g_wnd = w; g_dpi = GetDpiForWindow(w); make_fonts(); create_controls(w); apply_theme(); write_controls(g_saved); fit_window(layout(), nullptr); update_apply(); return 0;
+        case WM_CREATE: g_wnd = w; g_dpi = GetDpiForWindow(w); make_fonts(); create_controls(w); apply_theme(); write_controls(g_saved); fit_window(layout(), nullptr); update_apply();
+            SetTimer(w, 1, 2000, nullptr); return 0;
+        case WM_TIMER: if (wp == 1) refresh_compute(); return 0;
+        case kMeasuredMessage: measured((DWORD)wp); return 0;
         case WM_DPICHANGED: g_dpi = HIWORD(wp); make_fonts(); fit_window(layout(), (RECT*)lp); return 0;
         case WM_SETTINGCHANGE: if (lp && lstrcmpW((LPCWSTR)lp, L"ImmersiveColorSet") == 0 && g_force_theme < 0) apply_theme(); break;   // Windows' mode changed
         case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT);   // a greyed-out label (整句直出 ticked) in the disabled color
@@ -247,13 +394,14 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
             break;
         case WM_COMMAND:
             switch (LOWORD(wp)) {
-                case kOk: if (apply()) DestroyWindow(w); return 0;
-                case kCancel: DestroyWindow(w); return 0;
-                case kApply: apply(); return 0;
-                case kClear: clear_memory(); return 0;
+                case kOk: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } if (apply()) DestroyWindow(w); return 0;
+                case kCancel: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } DestroyWindow(w); return 0;
+                case kApply: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } apply(); return 0;
+                case kClear: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_memory(); return 0;
+                case kMeasure: if (!g_measuring) measure(); return 0;
                 default: if (HIWORD(wp) == BN_CLICKED || HIWORD(wp) == CBN_SELCHANGE) update_apply(); return 0;   // a box ticked or a list changed
             }
-        case WM_CLOSE: DestroyWindow(w); return 0;
+        case WM_CLOSE: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } DestroyWindow(w); return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(w, m, wp, lp);

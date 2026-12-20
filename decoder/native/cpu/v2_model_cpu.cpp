@@ -43,6 +43,10 @@ struct V2Model::OrtSyl {
     std::chrono::milliseconds gpu_idle{500};
     Ort::RunOptions wake_run; std::thread wake; bool waking = false; std::chrono::steady_clock::time_point gpu_last{};   // under m
     bool gpu_failed = false;                                      // under m: a GPU run threw (a lost device); CPU from then on
+    std::string gpu_name;                                         // under m: the GPU's description, as ONNX Runtime gives it
+    std::mutex device_m; bool ep_registered = false;              // one set_device at a time; the WebGPU library registered with env
+    std::shared_ptr<Ort::Session> open_gpu(std::string* name);    // throws, with the reason
+    int set_device(int mode, std::string* why);
     long n_cpu = 0, n_gpu = 0; double ms_cpu = 0, ms_gpu = 0;    // passes each session answered, and their time (AQ_PROF)
     std::shared_ptr<Ort::Session> open_cpu(int n) {
         Ort::SessionOptions so; so.SetIntraOpNumThreads(n); so.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
@@ -107,17 +111,33 @@ const OrtApi* ort_api() {
 #endif
     return OrtGetApiBase()->GetApi(ORT_API_VERSION);
 }
-// AQ_SYL_GPU: unset or 0 off, 1 / hybrid the hybrid above, always every key on the GPU (to measure the GPU alone)
+// AQ_SYL_GPU: unset or 0 off, 1 / hybrid the hybrid above, always every key on the GPU (to measure the GPU alone).  The
+// installed engine clears it and goes by the person's setting instead (aq_set_device).
 int syl_gpu_mode() {
     const char* e = std::getenv("AQ_SYL_GPU"); if (!e || !*e || std::string(e) == "0") return 0;
     return std::string(e) == "always" ? 2 : 1;
 }
-// The WebGPU execution provider library: AQ_SYL_GPU_EP=<dll>, or on Windows the one Windows ML installs on demand
-// (package family Microsoft.WinML.ONNX.WebGPU.EP.2; Windows ML's ExecutionProviderCatalog downloads it), found by family
-// name.  It is a plugin EP, so this ONNX Runtime loads it as it is.  Empty when there is none.
+// The WebGPU execution provider library (windows/docs/compute-device-spec.md §6), the first of:
+//   AQ_SYL_GPU_EP=<dll>, when that file is there (to try another build);
+//   webgpu\onnxruntime_providers_webgpu.dll beside this decoder: the one AquaType ships (ONNX Runtime's MIT plugin, with
+//     its D3D12\ folder and DirectXShaderCompiler's dxcompiler.dll beside it, where the plugin looks for them);
+//   on Windows the one Windows ML installs on demand (package family Microsoft.WinML.ONNX.WebGPU.EP.2; Windows ML's
+//     ExecutionProviderCatalog downloads it, on Windows 11 24H2 and later), found by family name.
+// It is a plugin EP, so this ONNX Runtime loads it as it is.  Empty when there is none.
 std::filesystem::path webgpu_ep_path() {
-    if (const char* p = std::getenv("AQ_SYL_GPU_EP"); p && *p) return std::filesystem::u8path(p);
+    if (const char* p = std::getenv("AQ_SYL_GPU_EP"); p && *p) {
+        std::error_code ec; const std::filesystem::path f = std::filesystem::u8path(p);
+        if (std::filesystem::exists(f, ec)) return f;
+        std::fprintf(stderr, "[aq] AQ_SYL_GPU_EP=%s is not there; looking for the WebGPU execution provider elsewhere\n", p);
+    }
 #ifdef _WIN32
+    {
+        HMODULE self = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&webgpu_ep_path, &self);
+        wchar_t buf[2048]; const DWORD n = GetModuleFileNameW(self, buf, 2048); std::wstring dir(buf, n);
+        const std::filesystem::path own = std::filesystem::path(dir.substr(0, dir.find_last_of(L"\\/") + 1)) / L"webgpu" / L"onnxruntime_providers_webgpu.dll";
+        std::error_code ec; if (std::filesystem::exists(own, ec)) return own;
+    }
     const wchar_t* fam = L"Microsoft.WinML.ONNX.WebGPU.EP.2_8wekyb3d8bbwe";
     UINT32 n = 0, len = 0;
     GetPackagesByPackageFamily(fam, &n, nullptr, &len, nullptr);
@@ -134,6 +154,57 @@ std::filesystem::path webgpu_ep_path() {
     return {};
 }
 }  // namespace
+
+namespace aq {
+// The graph on the GPU, checked by one pass on it (a GPU the provider lists can still fail there, with a driver that
+// lacks what Dawn needs); throws with the reason it cannot be had.  *name: the GPU, as ONNX Runtime's device discovery
+// describes it.
+std::shared_ptr<Ort::Session> V2Model::OrtSyl::open_gpu(std::string* name) {
+    const std::filesystem::path ep = webgpu_ep_path();
+    if (ep.empty()) throw std::runtime_error("no WebGPU execution provider (webgpu\\ beside the decoder, Windows ML's, or AQ_SYL_GPU_EP=<dll>)");
+    std::string reg_err;                                      // also when another decoder in this process registered it
+    if (!ep_registered) { try { env.RegisterExecutionProviderLibrary("aq_webgpu", ep.native()); ep_registered = true; } catch (const Ort::Exception& e) { reg_err = e.what(); } }
+    std::vector<Ort::ConstEpDevice> pick;
+    for (const auto& dev : env.GetEpDevices()) if (std::strcmp(dev.EpName(), "WebGpuExecutionProvider") == 0) { pick.push_back(dev); break; }
+    if (pick.empty()) throw std::runtime_error(reg_err.empty() ? "the WebGPU execution provider found no GPU" : reg_err);
+    Ort::SessionOptions g; g.SetIntraOpNumThreads(1); g.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+    g.AddConfigEntry("session.intra_op.allow_spinning", "0");
+    g.AppendExecutionProvider_V2(env, pick, std::unordered_map<std::string, std::string>{});
+    auto s = std::make_shared<Ort::Session>(env, std::filesystem::u8path(path).c_str(), g);
+    std::vector<int64_t> ids = {1, 2, 3}; const int64_t sh[1] = {3};
+    Ort::MemoryInfo mi = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    Ort::Value in = Ort::Value::CreateTensor<int64_t>(mi, ids.data(), ids.size(), sh, 1);
+    const char* in_names[] = {"key_ids"}; const char* out_names[] = {"hidden"};
+    Ort::RunOptions ro; s->Run(ro, in_names, &in, 1, out_names, 1);
+    const Ort::ConstHardwareDevice hw = pick[0].Device();
+    std::string desc, meta;
+    for (const auto& [k, v] : hw.Metadata().GetKeyValuePairs()) { if (k == "Description") desc = v; meta += " " + k + "=" + v; }
+    *name = desc.empty() ? std::string(hw.Vendor()) : desc;
+    std::fprintf(stderr, "[aq] WebGPU on %s (vendor %s;%s): %s\n", name->c_str(), hw.Vendor(), meta.c_str(), ep.u8string().c_str());
+    return s;
+}
+int V2Model::OrtSyl::set_device(int mode, std::string* why) {
+    std::lock_guard<std::mutex> one(device_m);
+    if (mode <= 0) {
+        std::shared_ptr<Ort::Session> old; std::thread w;
+        { std::lock_guard<std::mutex> lk(m); old = std::move(gpu); gpu_mode = 0; gpu_name.clear(); w = std::move(wake); }
+        if (w.joinable()) { wake_run.SetTerminate(); w.join(); wake_run.UnsetTerminate(); }
+        if (old) std::fprintf(stderr, "[aq] the syllable pass is on the CPU; the GPU's session closes\n");
+        return 0;                                                 // old closes here, or with the last pass still on it
+    }
+    { std::lock_guard<std::mutex> lk(m); if (gpu && !gpu_failed) { gpu_mode = mode; return mode; } }
+    try {
+        std::string name; std::shared_ptr<Ort::Session> s = open_gpu(&name), old;
+        { std::lock_guard<std::mutex> lk(m); old = std::move(gpu); gpu = std::move(s); gpu_mode = mode; gpu_failed = false; gpu_name = name; gpu_last = {}; }
+        std::fprintf(stderr, "[aq] syllable pass on the GPU (%s)\n", mode == 2 ? "every key" : "hybrid");
+        return mode;
+    } catch (const std::exception& e) {
+        if (why) *why = e.what();
+        std::fprintf(stderr, "[aq] the GPU cannot be used (%s); the syllable pass stays on the CPU\n", e.what());
+        return 0;
+    }
+}
+}  // namespace aq
 #else
 namespace aq { struct V2Model::OrtSyl {}; }
 #endif
@@ -212,27 +283,9 @@ V2Model::V2Model(const std::string& dir) {
                 auto o = std::make_shared<OrtSyl>(); o->path = p;
                 o->threads = o->want_threads = num_threads(); o->session = o->open_cpu(o->threads);
                 std::fprintf(stderr, "[aq] syllable pass on ONNX Runtime %s, %d threads: %s\n", OrtGetApiBase()->GetVersionString(), o->threads, p.c_str());
-                if (const int mode = syl_gpu_mode()) {
-                    const std::filesystem::path ep = webgpu_ep_path();
-                    try {
-                        if (ep.empty()) throw std::runtime_error("no WebGPU execution provider (Windows ML installs it on demand; or AQ_SYL_GPU_EP=<dll>)");
-                        std::string reg_err;                          // also when another decoder in this process registered it
-                        try { o->env.RegisterExecutionProviderLibrary("aq_webgpu", ep.native()); } catch (const Ort::Exception& e) { reg_err = e.what(); }
-                        std::vector<Ort::ConstEpDevice> pick;
-                        for (const auto& dev : o->env.GetEpDevices()) if (std::strcmp(dev.EpName(), "WebGpuExecutionProvider") == 0) { pick.push_back(dev); break; }
-                        if (pick.empty()) throw std::runtime_error(reg_err.empty() ? "the WebGPU execution provider found no GPU" : reg_err);
-                        Ort::SessionOptions g; g.SetIntraOpNumThreads(1); g.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-                        g.AddConfigEntry("session.intra_op.allow_spinning", "0");
-                        g.AppendExecutionProvider_V2(o->env, pick, std::unordered_map<std::string, std::string>{});
-                        o->gpu = std::make_shared<Ort::Session>(o->env, std::filesystem::u8path(p).c_str(), g);
-                        o->gpu_mode = mode;
-                        if (const char* e = std::getenv("AQ_SYL_GPU_IDLE_MS"); e && std::atoi(e) > 0) o->gpu_idle = std::chrono::milliseconds(std::atoi(e));
-                        std::fprintf(stderr, "[aq] syllable pass on the GPU too (%s, %s): %s\n", pick[0].Device().Vendor(),
-                                     mode == 2 ? "every key" : "hybrid", ep.u8string().c_str());
-                    } catch (const std::exception& e) {
-                        o->gpu.reset();
-                        std::fprintf(stderr, "[aq] AQ_SYL_GPU: %s; the syllable pass stays on the CPU\n", e.what());
-                    }
+                if (const int mode = syl_gpu_mode()) {          // AQ_SYL_GPU; the installed engine uses aq_set_device
+                    if (const char* e = std::getenv("AQ_SYL_GPU_IDLE_MS"); e && std::atoi(e) > 0) o->gpu_idle = std::chrono::milliseconds(std::atoi(e));
+                    o->set_device(mode, nullptr);
                 }
                 ort_ = std::move(o);
             } catch (const std::exception& e) {
@@ -282,6 +335,19 @@ void V2Model::interrupt() const {
 #ifdef AQ_WITH_ORT
     if (ort_) { std::lock_guard<std::mutex> lk(ort_->m); ort_->run.SetTerminate(); }
 #endif
+}
+int V2Model::set_device(int mode, std::string* why) const {
+#ifdef AQ_WITH_ORT
+    if (ort_) return ort_->set_device(mode, why);
+#endif
+    if (mode > 0 && why) *why = "the syllable pass does not run on ONNX Runtime here (no syl.onnx, or no onnxruntime.dll)";
+    return 0;
+}
+std::string V2Model::device_name() const {
+#ifdef AQ_WITH_ORT
+    if (ort_) { std::lock_guard<std::mutex> lk(ort_->m); return ort_->gpu && ort_->gpu_mode && !ort_->gpu_failed ? ort_->gpu_name : std::string(); }
+#endif
+    return {};
 }
 void V2Model::set_threads(int limit) const {
     cpu::set_thread_limit(limit);

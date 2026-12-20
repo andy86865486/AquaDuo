@@ -27,7 +27,17 @@ App 的引擎（`Sources/AquaTypeEngine`）透過 C API 呼叫這一層：把注
 | `aq_maintain(d)` | 兩鍵之間的整理（壓縮 K/V 表、把空閒記憶體還給系統）；在送出候選**之後**呼叫，才不會算進使用者等待的時間 |
 | `aq_readings(d, keys)` | 乾淨按鍵串對應的音節 id（JSON 陣列）；無法精確分段時回傳 `[]` |
 | `aq_char_id(d, utf8_char)` | 字的 id；字表外回傳 −1 |
-| `aq_free`、`aq_last_error`、`aq_version` | 釋放字串、最近的錯誤、版本字串 |
+| `aq_free`、`aq_last_error`、`aq_version` | 釋放字串、呼叫端這個執行緒最近的錯誤、版本字串 |
+
+Windows 的 CPU 版（`decoder/native/cpu`）另外有這些，Mac 的 Swift 端沒有用到（`Sources/AquaTypeDecoderBridge` 的副本也沒有）：
+
+| 函式 | 用途 |
+| --- | --- |
+| `aq_abort(d)` | 別的執行緒有更新的按鍵：進行中的解碼在下一個步驟停下，回傳 `{"aborted":true}` |
+| `aq_tier(d)`、`aq_set_tier(d, fast)` | 速度檔位（1 快速、0 精確），引擎存起來，下次開啟時還原 |
+| `aq_set_low_impact(d, on)` | 全螢幕程式在前景時：最多 2 個執行緒，下一句起用快速檔；0 還原（`windows/docs/compute-device-spec.md` §5.4） |
+| `aq_set_device(d, mode)` | 注音模型在哪裡跑：0 CPU、2 每鍵都在顯示卡（WebGPU）、1 混合；回傳實際的模式，顯示卡不能用時回 0（同 §3、§4.3） |
+| `aq_device_name(d)` | 注音模型所在的顯示卡名稱；在 CPU 上是空字串 |
 
 `ctx_json` 是上下文字元：`[{"kind":0,"chars":[id],"weights":[1.0]}, ...]`，最多取最後 64 個。
 

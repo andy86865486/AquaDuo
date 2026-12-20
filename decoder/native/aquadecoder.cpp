@@ -9,7 +9,7 @@
 #ifndef AQ_CPU
 #include "mlx/backend/metal/metal.h"
 #endif
-static std::string g_err;
+static thread_local std::string g_err;   // aq_last_error: the latest failure on the calling thread
 // The C API AquaTypeEngine calls.  An export written by decoder/v2/export_v2.py carries "format": "aquatype-v2/1" in
 // its model.json; anything else is refused.
 struct aq_decoder { aq::V2Session* v2 = nullptr; };
@@ -69,6 +69,22 @@ char* aq_readings(aq_decoder* d, const char* keys) {
 int aq_tier(aq_decoder* d) { return d && d->v2->tier_fast() ? 1 : 0; }
 void aq_set_tier(aq_decoder* d, int fast) { if (d) d->v2->restore_tier(fast != 0); }
 void aq_set_low_impact(aq_decoder* d, int on) { if (d) d->v2->set_low_impact(on != 0); }
+int aq_set_device(aq_decoder* d, int mode) {
+    if (!d) return 0;
+#ifdef AQ_CPU
+    try { std::string why; const int got = d->v2->set_device(mode, &why); if (mode > 0 && got == 0) g_err = why; return got; }
+    catch (const std::exception& e) { g_err = e.what(); return 0; }
+#else
+    (void)mode; return 2;
+#endif
+}
+char* aq_device_name(aq_decoder* d) {
+#ifdef AQ_CPU
+    return dup_js(d ? d->v2->device_name() : std::string());
+#else
+    (void)d; return dup_js("Metal");
+#endif
+}
 void aq_free(char* p) { std::free(p); }
 const char* aq_last_error(void) { return g_err.c_str(); }
 const char* aq_version(void) { return DECODER_NATIVE_VERSION; }
