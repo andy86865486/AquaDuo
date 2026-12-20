@@ -41,6 +41,15 @@ static std::wstring highlighted(const Composer& c) { const PanelView v = c.panel
 static std::wstring pick_nth(Composer& c, int n) { const PanelView v = c.panel(); if (!v.cands) return L"";
     for (int i = 0, seen = 0; i < (int)v.cands->size(); i++) if (!(*v.cands)[i].consumed && (*v.cands)[i].group != 3) { if (seen++ == n) { for (int k = v.highlighted; k < i; k++) press(c, VK_DOWN); return (*v.cands)[i].wtext; } }
     return L""; }
+// the candidate with this text that covers every key: highlighted (true), or not there (false)
+static bool pick_text(Composer& c, const std::wstring& t) { const PanelView v = c.panel(); if (!v.cands) return false;
+    for (int i = 0; i < (int)v.cands->size(); i++) if (!(*v.cands)[i].consumed && (*v.cands)[i].wtext == t) {
+        for (int k = v.highlighted; k < i; k++) press(c, VK_DOWN); for (int k = v.highlighted; k > i; k--) press(c, VK_UP); return true; }
+    return false; }
+// a candidate with this text from the character table (G_CHAR_TABLE)
+static bool table_offers(const Composer& c, const std::wstring& t) { const PanelView v = c.panel(); if (!v.cands) return false;
+    for (auto& x : *v.cands) if (x.wtext == t && std::find(x.provenance.begin(), x.provenance.end(), "G_CHAR_TABLE") != x.provenance.end()) return true;
+    return false; }
 
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8); setvbuf(stdout, nullptr, _IONBF, 0);
@@ -78,6 +87,16 @@ int main(int argc, char** argv) {
     check("echo while composing", [](Composer& c, RecordingHost& h) { classic(c); type(c, "rup wu0 "); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ") h.committed = L"echo:" + h.preedit; else { press(c, VK_ESCAPE); } }, L"");
     check("Escape cancels", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); press(c, VK_ESCAPE); }, L"");
     check("Backspace takes a syllable", [](Composer& c, RecordingHost&) { type(c, "rup wu0 cl3"); press(c, VK_BACK); settle(c); press(c, VK_RETURN); }, L"今天");
+    // a character's other readings (terra_pinyin), pinyin turned into keys by the spelling rules: syllables no character
+    // of the table reads alone (欸 ㄟ ㄝ, 切 ㄑㄧㄝ, 嚼 ㄐㄧㄠˊ, 聽 ㄊㄧㄥˋ, 噴 ㄆㄣˋ, 啊 ㄚˊ).  From the table itself: the model
+    // may offer some of them too, far down or not at all.
+    check("other readings: rare syllables", [](Composer& c, RecordingHost&) { classic(c);
+        const std::pair<const char*, const wchar_t*> cases[] = {{"o ", L"欸"}, {", ", L"欸"}, {"fu, ", L"切"}, {"rul6", L"嚼"}, {"wu/4", L"聽"}, {"qp4", L"噴"}, {"86", L"啊"}};
+        int i = 0; for (auto& [keys, ch] : cases) { type(c, keys); settle(c); if (!table_offers(c, ch) || !pick_text(c, ch)) throw 10 + i; press(c, VK_RETURN); i++; } }, L"欸欸切嚼聽噴啊");
+    // ... and none under keys one or two characters' Taiwan readings made up (啊 a1 was ㄧㄚ, 台 tai1 ㄉㄞ)
+    check("other readings: no made-up keys", [](Composer& c, RecordingHost&) { classic(c);
+        type(c, "u8 "); settle(c); if (table_offers(c, L"啊")) throw 1; press(c, VK_ESCAPE);
+        type(c, "29 "); settle(c); if (table_offers(c, L"台")) throw 2; press(c, VK_ESCAPE); }, L"");
     check("Tab to words, piece by piece", [](Composer& c, RecordingHost&) { classic(c); type(c, "rup wu0 wu0 fu4cp3cl3"); settle(c); press(c, VK_TAB); press(c, VK_RETURN); settle(c); press(c, VK_RETURN); }, L"今天天氣很好");
     check("punctuation commits first", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); }, L"今天，");
     check("full stop alone", [](Composer& c, RecordingHost&) { press(c, VK_OEM_PERIOD, true); }, L"。");

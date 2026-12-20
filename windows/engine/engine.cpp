@@ -99,6 +99,45 @@ struct Candidate { std::string text; std::vector<std::string> provenance; std::o
 }  // namespace contract
 
 // ---------------------------------------------------------------- the tables
+namespace pinyin {
+// A Hanyu Pinyin syllable with its tone number, as Terra Pinyin writes it ("zhuang4", "lve4", "eh1", "r5"), turned into
+// the keys that type it on the standard bopomofo layout, in char_to_keys.json's form (no key for the first tone): the
+// standard spelling rules, which Rime's pinyin_to_zhuyin (the Mac's schema converts with it) applies.  nullopt: no syllable.
+std::optional<std::string> keys(const std::string& py) {
+    static const std::map<std::string, std::string> initials = {
+        {"b", "1"}, {"p", "q"}, {"m", "a"}, {"f", "z"}, {"d", "2"}, {"t", "w"}, {"n", "s"}, {"l", "x"}, {"g", "e"}, {"k", "d"}, {"h", "c"},
+        {"j", "r"}, {"q", "f"}, {"x", "v"}, {"zh", "5"}, {"ch", "t"}, {"sh", "g"}, {"r", "b"}, {"z", "y"}, {"c", "h"}, {"s", "n"}};
+    static const std::map<std::string, std::string> finals = {
+        {"", ""}, {"a", "8"}, {"o", "i"}, {"e", "k"}, {"eh", ","}, {"ai", "9"}, {"ei", "o"}, {"ao", "l"}, {"ou", "."}, {"an", "0"}, {"en", "p"},
+        {"ang", ";"}, {"eng", "/"}, {"er", "-"},
+        {"i", "u"}, {"ia", "u8"}, {"io", "ui"}, {"ie", "u,"}, {"iai", "u9"}, {"iao", "ul"}, {"iu", "u."}, {"iou", "u."}, {"ian", "u0"}, {"in", "up"},
+        {"iang", "u;"}, {"ing", "u/"},
+        {"u", "j"}, {"ua", "j8"}, {"uo", "ji"}, {"uai", "j9"}, {"ui", "jo"}, {"uei", "jo"}, {"uan", "j0"}, {"un", "jp"}, {"uen", "jp"}, {"uang", "j;"},
+        {"ong", "j/"}, {"ueng", "j/"},
+        {"v", "m"}, {"ve", "m,"}, {"van", "m0"}, {"vn", "mp"}, {"iong", "m/"}};
+    static const char* const tones[] = {"", "6", "3", "4", "7"};          // ˉ ˊ ˇ ˋ ˙
+    if (py.size() < 2 || py.back() < '1' || py.back() > '5') return std::nullopt;
+    std::string s = py.substr(0, py.size() - 1), ini, fin;
+    for (char c : s) if (c < 'a' || c > 'z') return std::nullopt;
+    if (s == "r") s = "er";                                               // the 兒 of 兒化 (r5)
+    auto starts = [](const std::string& t, const char* p) { return t.rfind(p, 0) == 0; };
+    if (s[0] == 'y') { const std::string r = s.substr(1);                 // no initial: y and w write ㄧ ㄩ and ㄨ
+        fin = starts(r, "u") ? "v" + r.substr(1) : r == "ong" ? "iong" : starts(r, "i") ? r : "i" + r; }
+    else if (s[0] == 'w') { const std::string r = s.substr(1); fin = starts(r, "u") ? r : "u" + r; }
+    else {
+        for (const char* i : {"zh", "ch", "sh"}) if (starts(s, i)) { ini = i; break; }
+        if (ini.empty() && initials.count(s.substr(0, 1))) ini = s.substr(0, 1);
+        fin = s.substr(ini.size());
+        if ((ini == "j" || ini == "q" || ini == "x") && starts(fin, "u")) fin = "v" + fin.substr(1);   // ju 居 is ㄐㄩ
+        if (fin == "i" && (ini == "zh" || ini == "ch" || ini == "sh" || ini == "r" || ini == "z" || ini == "c" || ini == "s")) fin.clear();   // 知 吃 詩 日 資 雌 思
+    }
+    if (fin == "ue") fin = "ve";                                          // lue 略 (Terra Pinyin writes lve)
+    if (ini.empty() && fin.empty()) return std::nullopt;
+    const auto f = finals.find(fin); if (f == finals.end()) return std::nullopt;
+    return (ini.empty() ? std::string() : initials.at(ini)) + f->second + tones[py.back() - '1'];
+}
+}  // namespace pinyin
+
 struct CharKeyIndex {
     size_t count = 0; std::unordered_map<std::string, std::vector<std::string>> by_raw;
     explicit CharKeyIndex(const std::wstring& path) {
@@ -109,10 +148,14 @@ struct CharKeyIndex {
     // char_to_keys.json gives each character one reading; 行 typed ㄏㄤˊ or 蔚 typed ㄩˋ has no character there.  The
     // other readings come from a Rime dictionary ("char<TAB>pinyin<TAB>share%", terra_pinyin): a reading with at least
     // `min_share` percent (below that they are mostly tone sandhi, 一 yi2 1%) is added under its keys.  Pinyin is turned
-    // into keys by what the table itself types for the characters that have one reading only.  A reading used less than
-    // the table's own sorts after the characters of its frequency tier (ranked / known / other) that read it as their table reading.
+    // into keys by the spelling rules (pinyin::keys).  A reading used less than the table's own sorts after the
+    // characters of its frequency tier (ranked / known / other) that read it as their table reading.
+    // What the table itself types for the characters that have one reading only checks the rules: a syllable for which
+    // other keys win, by three characters or more, is listed in `disagreements` (the engine logs it).  Those keys were
+    // once the conversion itself; a syllable no such character has was lost (欸 ei1 eh1, 切 qie1, 聽 ting4), and one or two
+    // characters the table reads the Taiwan way decided a whole syllable (啊 a1 as ㄧㄚ, 台 tai1 as ㄉㄞ).
     std::set<std::string> minor;      // raw + '\t' + char
-    size_t added = 0;
+    size_t added = 0; std::vector<std::string> disagreements;
     void add_readings(const std::wstring& path, double min_share = 5.0) {
         std::map<std::string, std::vector<std::pair<std::string, double>>> readings; std::map<std::string, std::string> table;
         for (auto& [raw, chs] : by_raw) for (auto& ch : chs) table[ch] = raw;
@@ -131,13 +174,13 @@ struct CharKeyIndex {
         }
         std::map<std::string, std::map<std::string, int>> votes;
         for (auto& [ch, rs] : readings) if (rs.size() == 1) votes[rs[0].first][table[ch]]++;
-        std::map<std::string, std::string> keys_of;
-        for (auto& [py, v] : votes) keys_of[py] = std::max_element(v.begin(), v.end(), [](auto& a, auto& b) { return a.second < b.second; })->first;
+        for (auto& [py, v] : votes) { const auto k = pinyin::keys(py); const int agree = k && v.count(*k) ? v.at(*k) : 0;
+            for (auto& [keys, n] : v) if (n >= 3 && n > agree) { disagreements.push_back(py); break; } }
         for (auto& [ch, rs] : readings) {
             if (rs.size() < 2) continue;
             const std::string& own = table[ch]; double own_share = 0; std::map<std::string, double> by_keys;
-            for (auto& [py, share] : rs) { auto k = keys_of.find(py); if (k == keys_of.end()) continue; const double s = share < 0 ? 100 : share;
-                if (k->second == own) own_share = std::max(own_share, s); else by_keys[k->second] = std::max(by_keys[k->second], s); }
+            for (auto& [py, share] : rs) { const auto k = pinyin::keys(py); if (!k) continue; const double s = share < 0 ? 100 : share;
+                if (*k == own) own_share = std::max(own_share, s); else by_keys[*k] = std::max(by_keys[*k], s); }
             for (auto& [keys, s] : by_keys) { if (s < min_share) continue;
                 by_raw[keys].push_back(ch); added++; if (s < own_share) minor.insert(keys + "\t" + ch); }
         }
@@ -547,7 +590,8 @@ static Engine make_engine(const Args& a) {
         std::wstring r = a.get("--char-readings") ? widen(a.get("--char-readings")) : widen(a.get("--char-to-keys"));
         if (!a.get("--char-readings")) { const size_t slash = r.find_last_of(L"\\/"); r = (slash == std::wstring::npos ? L"" : r.substr(0, slash + 1)) + L"terra_pinyin.dict.yaml"; }
         if (GetFileAttributesW(r.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            try { e.char_index->add_readings(r); log("[engine] other readings: " + std::to_string(e.char_index->added)); }
+            try { e.char_index->add_readings(r); log("[engine] other readings: " + std::to_string(e.char_index->added));                if (!e.char_index->disagreements.empty()) { std::string l = "[engine] the character table types these syllables otherwise than the pinyin rules:";
+                    for (auto& py : e.char_index->disagreements) l += " " + py; log(l); } }
             catch (const std::exception& ex) { log(std::string("[engine] other readings not read: ") + ex.what()); }
         }
     }
