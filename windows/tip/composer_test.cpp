@@ -3,6 +3,7 @@
 //   composer_test <AquaTypeEngine.exe> <payload dir> <char_to_keys.json>
 #include <cstdio>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 #include "composer.h"
@@ -11,12 +12,14 @@
 using namespace aqtip;
 
 struct RecordingHost : Host {
-    std::wstring preedit, committed; int beeps = 0, caret = -1;
-    void set_preedit(const std::wstring& t, int c) override { preedit = t; caret = c; }
+    std::wstring preedit, committed; int beeps = 0, caret = -1, mark_from = -1, mark_len = 0; std::map<std::string, std::wstring> memory;
+    void set_preedit(const std::wstring& t, int c, int mf, int ml) override { preedit = t; caret = c; mark_from = mf; mark_len = ml; }
     void commit(const std::wstring& t) override { committed += t; preedit.clear(); }
     void beep() override { beeps++; }
     std::string context_before_caret() override { return ""; }
     bool secure_input() override { return false; }
+    std::wstring punctuation_memory(const std::string& k) override { auto it = memory.find(k); return it == memory.end() ? std::wstring() : it->second; }
+    void remember_punctuation(const std::string& k, const std::wstring& sym) override { memory[k] = sym; }
 };
 
 static std::string u8(const std::wstring& w) { if (w.empty()) return {}; int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr); std::string s(n, 0); WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], n, nullptr, nullptr); return s; }
@@ -32,6 +35,12 @@ static void classic(Composer& c) { Settings s; s.sentence_preedit = false; c.set
 static void sentence(Composer& c) { Settings s; s.sentence_preedit = true; c.set_settings(s); }   // 整句直出, an option
 static void windows(Composer& c) { Settings s; s.punctuation_style = 1; c.set_settings(s); }      // 標點符號習慣: Microsoft Bopomofo's
 static Key ctrl_key(uint32_t vk, bool shift = false) { Key k; k.vk = vk; k.ctrl = true; k.shift = shift; return k; }
+static void keep_all(Composer& c) { Settings s; s.punctuation_commit = false; c.set_settings(s); }   // 打標點時自動送出 off: every mark stays
+static std::wstring highlighted(const Composer& c) { const PanelView v = c.panel(); return v.cands && v.highlighted >= 0 && v.highlighted < (int)v.cands->size() ? (*v.cands)[v.highlighted].wtext : L""; }
+// the n-th candidate (counting from 0) that covers every key, and highlights it
+static std::wstring pick_nth(Composer& c, int n) { const PanelView v = c.panel(); if (!v.cands) return L"";
+    for (int i = 0, seen = 0; i < (int)v.cands->size(); i++) if (!(*v.cands)[i].consumed && (*v.cands)[i].group != 3) { if (seen++ == n) { for (int k = v.highlighted; k < i; k++) press(c, VK_DOWN); return (*v.cands)[i].wtext; } }
+    return L""; }
 
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8); setvbuf(stdout, nullptr, _IONBF, 0);
@@ -59,7 +68,7 @@ int main(int argc, char** argv) {
     int failed = 0;
     auto check = [&](const char* name, const std::function<void(Composer&, RecordingHost&)>& body, const std::wstring& want) {
         std::printf("-- %s\n", name); RecordingHost host; PipeEngine engine(pipe, EngineLaunch{}); Composer c(host, engine);
-        auto t0 = GetTickCount64(); body(c, host);
+        auto t0 = GetTickCount64(); try { body(c, host); } catch (int e) { host.committed = L"threw " + std::to_wstring(e) + L" (committed \"" + host.committed + L"\", preedit \"" + host.preedit + L"\")"; }
         const bool ok = host.committed == want; failed += !ok;
         std::printf("%s %-34s committed \"%s\"%s (%llu ms)\n", ok ? "ok  " : "FAIL", name, u8(host.committed).c_str(), ok ? "" : (" want \"" + u8(want) + "\"").c_str(), GetTickCount64() - t0);
     };
@@ -72,11 +81,14 @@ int main(int argc, char** argv) {
     check("Tab to words, piece by piece", [](Composer& c, RecordingHost&) { classic(c); type(c, "rup wu0 wu0 fu4cp3cl3"); settle(c); press(c, VK_TAB); press(c, VK_RETURN); settle(c); press(c, VK_RETURN); }, L"今天天氣很好");
     check("punctuation commits first", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); }, L"今天，");
     check("full stop alone", [](Composer& c, RecordingHost&) { press(c, VK_OEM_PERIOD, true); }, L"。");
-    check("quotes alternate", [](Composer& c, RecordingHost&) { press(c, VK_OEM_7, true); press(c, VK_OEM_7, true); }, L"“”");
+    check("quotes alternate", [](Composer& c, RecordingHost&) { press(c, VK_OEM_7, true); press(c, VK_OEM_7, true); press(c, VK_RETURN); }, L"“”");   // marks that end no sentence stay in the composition
     check("a typo is read through", [](Composer& c, RecordingHost&) { type(c, "rupp wu0 wu0 fu4cp3cl3"); settle(c); press(c, VK_RETURN); }, L"今天天氣很好");
-    check("Shift tap: English, then back", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); settle(c); c.shift_tapped(); Key k; k.vk = 'A'; if (c.key(k) != Result::Pass) throw 1; c.shift_tapped(); type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天好");
+    check("Shift tap: English joins, then back", [](Composer& c, RecordingHost& h) { type(c, "rup wu0 "); settle(c); c.shift_tapped(); if (!c.composing() || !c.ascii_mode()) throw 1;
+        Key k; k.vk = 'A'; if (!c.wants(k) || c.key(k) != Result::Eaten) throw 2; if (h.preedit != L"今天a") { h.committed = L"preedit:" + h.preedit; return; }
+        c.shift_tapped(); type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天a好");
 
-    check("Shift+letter: a capital, still Chinese", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); settle(c); Key k; k.vk = 'A'; k.shift = true; if (c.key(k) != Result::Pass || c.ascii_mode()) throw 1; type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天好");
+    check("Shift+letter: a capital, still Chinese", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); settle(c); Key k; k.vk = 'A'; k.shift = true; if (c.key(k) != Result::Eaten || c.ascii_mode() || !c.composing()) throw 1; type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天A好");
+    check("Shift+letter alone: typed as it is", [](Composer& c, RecordingHost&) { Key k; k.vk = 'A'; k.shift = true; if (c.wants(k) || c.key(k) != Result::Pass) throw 1; }, L"");
     check("Space after a tone: nothing", [](Composer& c, RecordingHost&) { type(c, "cl3"); settle(c); Key k; k.vk = VK_SPACE; if (c.key(k) != Result::Eaten || !c.composing()) throw 1; press(c, VK_RETURN); }, L"好");
     check("Backspace: the last syllable only", [](Composer& c, RecordingHost& h) { type(c, "sucl3"); press(c, VK_BACK); if (h.preedit != L"ㄋㄧ") h.committed = L"preedit:" + h.preedit; else press(c, VK_ESCAPE); }, L"");
     check("the pointer moves the highlight", [](Composer& c, RecordingHost& h) { type(c, "cl3"); settle(c); const PanelView v = c.panel(); if (v.cands->size() < 2 || !c.hover(1)) throw 1;
@@ -89,15 +101,15 @@ int main(int argc, char** argv) {
     check("CapsLock ignored when chosen", [](Composer& c, RecordingHost&) { Settings s; s.caps_english = false; c.set_settings(s); for (char ch : std::string("cl3")) { Key k; k.vk = vk_of(ch); k.caps = true; c.key(k); } settle(c); press(c, VK_RETURN); }, L"好");
     check("CapsLock: English", [](Composer& c, RecordingHost&) { Key k; k.vk = 'C'; k.caps = true; if (c.wants(k) || c.key(k) != Result::Pass) throw 1; }, L"");
     // 標點符號習慣 Windows (spec §2)
-    check("Windows: Ctrl+' types 、", [](Composer& c, RecordingHost&) { windows(c); const Key k = ctrl_key(VK_OEM_7); if (!c.wants(k) || c.key(k) != Result::Eaten) throw 1; }, L"、");
+    check("Windows: Ctrl+' types 、", [](Composer& c, RecordingHost&) { windows(c); const Key k = ctrl_key(VK_OEM_7); if (!c.wants(k) || c.key(k) != Result::Eaten || !c.composing()) throw 1; press(c, VK_RETURN); }, L"、");
     check("Windows: Ctrl+, after a sentence", [](Composer& c, RecordingHost&) { windows(c); type(c, "rup wu0 "); if (c.key(ctrl_key(VK_OEM_COMMA)) != Result::Eaten) throw 1; }, L"今天，");
     check("Windows: Ctrl and Ctrl+Shift symbols", [](Composer& c, RecordingHost&) { windows(c);
         for (auto [vk, sh] : {std::pair<uint32_t, bool>{VK_OEM_4, false}, {VK_OEM_6, false}, {VK_OEM_PERIOD, false}, {VK_OEM_1, false}, {'1', true}, {VK_OEM_1, true}, {VK_OEM_2, true}, {VK_OEM_4, true}, {VK_OEM_6, true}})
-            if (c.key(ctrl_key(vk, sh)) != Result::Eaten) throw 1; }, L"【】。；！：？｛｝");
+            if (c.key(ctrl_key(vk, sh)) != Result::Eaten) throw 1; press(c, VK_RETURN); }, L"【】。；！：？｛｝");
     check("Windows: half width goes to the app", [](Composer& c, RecordingHost&) { windows(c); Key k; k.vk = '1'; k.shift = true; Key b; b.vk = VK_OEM_4;
         if (c.wants(k) || c.wants(b) || c.key(k) != Result::Pass) throw 1;
         Key m = ctrl_key(VK_OEM_2); if (c.wants(m)) throw 2; }, L"");   // Ctrl+/ with nothing composed: the app's
-    check("Windows: [ after a sentence", [](Composer& c, RecordingHost&) { windows(c); type(c, "rup wu0 "); press(c, VK_OEM_4); }, L"今天[");
+    check("Windows: [ after a sentence", [](Composer& c, RecordingHost&) { windows(c); type(c, "rup wu0 "); press(c, VK_OEM_4); if (!c.composing()) throw 1; press(c, VK_RETURN); }, L"今天[");
     check("Windows: Ctrl+/ keeps the composition", [](Composer& c, RecordingHost&) { windows(c); type(c, "rup wu0 ");
         if (c.wants(ctrl_key(VK_CONTROL)) || c.key(ctrl_key(VK_LCONTROL)) != Result::Pass) throw 2;   // Ctrl itself comes first, and is nothing yet
         if (c.key(ctrl_key(VK_OEM_2)) != Result::Eaten || c.key(ctrl_key('5', true)) != Result::Eaten || !c.composing()) throw 1; press(c, VK_RETURN); }, L"今天");
@@ -110,6 +122,93 @@ int main(int argc, char** argv) {
         const PanelView before = c.panel(); if (before.highlighted != 0) throw 1;
         Key k; k.vk = VK_SPACE; if (c.key(k) != Result::Eaten || !c.composing()) throw 2;
         const PanelView after = c.panel(); h.committed = after.highlighted == before.rows.size() ? L"ok" : L"highlighted " + std::to_wstring(after.highlighted); press(c, VK_ESCAPE); }, L"ok");
+
+    // the composition keeps clauses and marks (spec §3-§5)
+    check("、 stays, 。 sends everything", [](Composer& c, RecordingHost& h) { type(c, "rup wu0 "); press(c, VK_OEM_5);
+        if (!c.composing() || h.preedit != L"今天、") { h.committed = L"preedit:" + h.preedit; return; }
+        type(c, "wu0 fu4"); if (h.preedit != L"今天、ㄊㄧㄢˉ ㄑㄧˋ") { h.committed = L"preedit:" + h.preedit; return; } press(c, VK_OEM_PERIOD, true); if (c.composing()) throw 1; }, L"今天、天氣。");
+    check("自動送出 off: Enter sends", [](Composer& c, RecordingHost&) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); if (!c.composing()) throw 1;
+        type(c, "wu0 fu4cp3cl3"); settle(c); press(c, VK_RETURN); }, L"今天，天氣很好");
+    check("← → over clauses, marks and places", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); type(c, "cl3"); settle(c);
+        // after the mark, the mark, the clause, before everything (and it stays), then back
+        const std::wstring P = L"今天，好", B = L"ㄐㄧㄣˉ ㄊㄧㄢˉ，好";
+        const std::wstring want[] = {P, P, B, P, P, B, P, P, L"今天，ㄏㄠˇ", L"今天，ㄏㄠˇ"};
+        const int caret[] = {3, 2, 9, 0, 0, 9, 2, 3, -1, -1}, mark[] = {0, 1, 0, 0, 0, 0, 1, 0, 0, 0};
+        const uint32_t keys[] = {VK_LEFT, VK_LEFT, VK_LEFT, VK_LEFT, VK_LEFT, VK_RIGHT, VK_RIGHT, VK_RIGHT, VK_RIGHT, VK_RIGHT};
+        for (int i = 0; i < 10; i++) { press(c, keys[i]);
+            if (h.preedit != want[i] || h.caret != caret[i] || h.mark_len != mark[i]) { h.committed = L"step " + std::to_wstring(i) + L" preedit:" + h.preedit + L" caret " + std::to_wstring(h.caret); return; } }
+        press(c, VK_LEFT); press(c, VK_LEFT); if (!c.on_punct() || h.mark_from != 2 || h.mark_len != 1 || !c.panel_visible()) throw 1;
+        press(c, VK_RETURN); }, L"今天，好");
+    check("→ back to after English", [](Composer& c, RecordingHost& h) { type(c, "rup wu0 "); Key a; a.vk = 'A'; a.shift = true; c.key(a); press(c, VK_LEFT);
+        if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉA") { h.committed = L"1 preedit:" + h.preedit; return; }
+        press(c, VK_RIGHT); if (h.preedit != L"今天A" || h.caret != -1) { h.committed = L"2 preedit:" + h.preedit; return; } type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天A好");
+    check("a sentence's end in the middle", [](Composer& c, RecordingHost& h) { type(c, "rup wu0 "); press(c, VK_OEM_5); type(c, "cl3"); settle(c);
+        press(c, VK_LEFT); press(c, VK_LEFT); press(c, VK_LEFT); press(c, VK_OEM_COMMA, true);   // on 今天: ， after it sends 今天， only
+        if (h.committed != L"今天，" || !c.composing() || h.preedit != L"、好" || h.caret != 0) { h.committed = L"committed " + h.committed + L" preedit:" + h.preedit; return; }
+        press(c, VK_RETURN); }, L"今天，、好");
+    check("numeric keypad joins", [](Composer& c, RecordingHost& h) { Key n; n.vk = VK_NUMPAD1; if (c.wants(n) || c.key(n) != Result::Pass) throw 1;
+        type(c, "rup wu0 "); for (uint32_t vk : {VK_NUMPAD1, VK_NUMPAD2, VK_DECIMAL, VK_ADD}) press(c, vk);
+        if (h.preedit != L"今天12.+" || !c.composing()) { h.committed = L"preedit:" + h.preedit; return; } type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天12.+好");
+    check("↓ after a mark: its list", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true);
+        press(c, VK_DOWN); if (!c.on_punct() || highlighted(c) != L"，") { h.committed = L"highlighted:" + highlighted(c); return; }
+        press(c, VK_DOWN); if (h.preedit != L"今天﹐" || highlighted(c) != L"﹐") { h.committed = L"preedit:" + h.preedit; return; }
+        press(c, VK_UP); press(c, VK_DOWN); press(c, VK_RETURN); }, L"今天﹐");
+    check("the list puts vertical forms last", [](Composer&, RecordingHost& h) { const auto l = Composer::punctuation_choices(L"【", L"【");
+        std::wstring all; for (auto& x : l) all += x; h.committed = all; }, L"【『〔﹝「︹︻﹁﹃");
+    check("記住上次選的標點", [](Composer& c, RecordingHost& h) { Settings s; s.punctuation_style = 1; s.remember_punctuation = true; c.set_settings(s);
+        c.key(ctrl_key(VK_OEM_4)); press(c, VK_DOWN); for (int i = 0; i < 4; i++) press(c, VK_DOWN); if (h.preedit != L"「") { h.committed = L"preedit:" + h.preedit; return; }
+        press(c, VK_RETURN); if (h.memory["w:C["] != L"「") throw 1;
+        c.key(ctrl_key(VK_OEM_4)); if (h.preedit != L"「") throw 2; press(c, VK_DOWN); const PanelView v = c.panel(); if (!v.cands || v.cands->size() < 2 || (*v.cands)[1].wtext != L"【") throw 3;
+        press(c, VK_RETURN);
+        s.remember_punctuation = false; c.set_settings(s); c.key(ctrl_key(VK_OEM_4)); press(c, VK_RETURN); }, L"「「【");
+    check("記住: a remembered mark that ends nothing stays", [](Composer& c, RecordingHost& h) { Settings s; s.punctuation_style = 1; s.remember_punctuation = true; c.set_settings(s);
+        h.memory["w:C,"] = L"﹐"; type(c, "rup wu0 "); c.key(ctrl_key(VK_OEM_COMMA)); if (!c.composing()) throw 1; press(c, VK_RETURN); }, L"今天﹐");
+    check("Backspace back over a mark", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); settle(c); press(c, VK_OEM_COMMA, true); type(c, "cl3"); settle(c);
+        press(c, VK_BACK); if (h.preedit != L"今天，") { h.committed = L"1 preedit:" + h.preedit; return; }
+        press(c, VK_BACK); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ") { h.committed = L"2 preedit:" + h.preedit; return; }
+        settle(c); press(c, VK_RETURN); }, L"今天");
+    check("Backspace on a mark", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); press(c, VK_OEM_5); press(c, VK_LEFT);
+        if (!c.on_punct()) throw 1;
+        press(c, VK_BACK); if (h.preedit != L"今天，" || c.on_punct() || h.caret != -1) { h.committed = L"preedit:" + h.preedit; return; }   // the place after ，
+        press(c, VK_DOWN); if (!c.on_punct()) throw 2; press(c, VK_RETURN); }, L"今天，");
+    check("Delete a mark: the clauses stay apart", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); type(c, "wu0 fu4"); settle(c);
+        press(c, VK_LEFT); press(c, VK_LEFT); press(c, VK_DELETE); if (h.preedit != L"今天天氣" || h.caret != 2 || c.parts().size() != 3) { h.committed = L"preedit:" + h.preedit; return; }
+        press(c, VK_RETURN); }, L"今天天氣");
+    check("Delete after a clause", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); type(c, "wu0 fu4"); settle(c);
+        press(c, VK_LEFT); press(c, VK_LEFT); press(c, VK_LEFT); press(c, VK_DELETE); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ天氣" || c.parts().size() != 2) { h.committed = L"1 preedit:" + h.preedit; return; }
+        press(c, VK_DELETE); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ天氣" || c.parts().size() != 2) { h.committed = L"2 preedit:" + h.preedit; return; }   // a clause after it: nothing
+        settle(c); press(c, VK_RETURN); }, L"今天天氣");
+    check("Esc: the last clause only", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); type(c, "cl3");
+        press(c, VK_ESCAPE); if (h.preedit != L"今天，" || !c.composing()) { h.committed = L"preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天，");
+    check("Esc on a mark: everything", [](Composer& c, RecordingHost&) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); press(c, VK_DOWN); press(c, VK_ESCAPE); if (c.composing()) throw 1; }, L"");
+    check("Ctrl+Space: English joins", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); if (c.key(ctrl_key(VK_SPACE)) != Result::Eaten || !c.ascii_mode() || !c.composing()) throw 1;
+        Key o; o.vk = 'O'; c.key(o); Key sp; sp.vk = VK_SPACE; c.key(sp); Key k2; k2.vk = 'K'; k2.shift = true; c.key(k2);
+        c.key(ctrl_key(VK_SPACE)); if (c.ascii_mode()) throw 2; type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天o K好");
+    check("Backspace into English", [](Composer& c, RecordingHost& h) { type(c, "rup wu0 "); Key a; a.vk = 'A'; a.shift = true; c.key(a); c.key(a); type(c, "cl3");
+        press(c, VK_BACK); if (h.preedit != L"今天AA") { h.committed = L"1 preedit:" + h.preedit; return; }
+        press(c, VK_BACK); press(c, VK_BACK); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ") { h.committed = L"2 preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天");
+    check("keys on a mark: a new clause after it", [](Composer& c, RecordingHost&) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); type(c, "cl3"); settle(c);
+        press(c, VK_LEFT); press(c, VK_LEFT); if (!c.on_punct()) throw 1; type(c, "su3"); settle(c); press(c, VK_RETURN); }, L"今天，你好");
+    check("Ctrl+Home, Ctrl+End", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); type(c, "cl3"); settle(c);
+        c.key(ctrl_key(VK_HOME)); if (h.preedit != L"今天，好" || h.caret != 0) { h.committed = L"1 preedit:" + h.preedit; return; }
+        press(c, VK_BACK); if (h.preedit != L"今天，好" || h.caret != 0) { h.committed = L"2 preedit:" + h.preedit; return; }   // nothing before it
+        c.key(ctrl_key(VK_END)); if (h.preedit != L"今天，ㄏㄠˇ") { h.committed = L"3 preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天，好");
+    check("keys before everything", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); type(c, "cl3"); settle(c);
+        c.key(ctrl_key(VK_HOME)); type(c, "su3"); if (h.preedit != L"ㄋㄧˇ今天，好" || c.parts().size() != 4) { h.committed = L"preedit:" + h.preedit; return; } press(c, VK_ESCAPE); }, L"");
+    check("Ctrl+End after a last mark", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); press(c, VK_LEFT); press(c, VK_LEFT);
+        c.key(ctrl_key(VK_END)); if (h.preedit != L"今天，" || h.caret != -1 || c.on_punct()) { h.committed = L"preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天，");
+    check("one clause: ← → turn pages", [](Composer& c, RecordingHost& h) { type(c, "cl3"); settle(c); const PanelView before = c.panel();
+        press(c, VK_RIGHT); h.committed = c.panel().highlighted == (int)before.rows.size() ? L"ok" : L"highlighted " + std::to_wstring(c.panel().highlighted);
+        press(c, VK_NEXT); press(c, VK_PRIOR); press(c, VK_PRIOR); if (c.panel().highlighted != 0) h.committed = L"PgUp"; press(c, VK_ESCAPE); }, L"ok");
+    check("Enter on a part, after a mark", [](Composer& c, RecordingHost&) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true); type(c, "wu0 fu4cp3cl3"); settle(c);
+        press(c, VK_TAB); press(c, VK_RETURN); if (!c.composing()) throw 1; settle(c); press(c, VK_RETURN); }, L"今天，天氣很好");
+    check("a clause back in focus keeps its pick", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "cl3"); settle(c); const std::wstring w = pick_nth(c, 2);
+        press(c, VK_OEM_5); type(c, "rup wu0 "); settle(c); press(c, VK_LEFT); press(c, VK_LEFT); press(c, VK_LEFT);
+        if (h.preedit != L"ㄏㄠˇ、今天") { h.committed = L"preedit:" + h.preedit; return; } settle(c);
+        if (highlighted(c) != w) { h.committed = L"highlighted " + highlighted(c) + L" not " + w; return; } press(c, VK_ESCAPE); }, L"");
+    check("Shift+Space keeps the composition", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); Key k; k.vk = VK_SPACE; k.shift = true; if (c.key(k) != Result::Eaten || !c.composing()) throw 1; press(c, VK_RETURN); }, L"今天");
+    check("500 characters at most", [](Composer& c, RecordingHost& h) { keep_all(c); for (int i = 0; i < Composer::kMaxChars; i++) press(c, VK_OEM_5);
+        if (h.beeps) throw 1; press(c, VK_OEM_5); type(c, "c3"); if (h.beeps != 3 || !c.composing() || c.parts().size() != (size_t)Composer::kMaxChars + 1) throw 2; press(c, VK_ESCAPE); }, L"");
 
     // 整句直出 (an option)
     check("sentence shown in the composition", [](Composer& c, RecordingHost& h) { sentence(c); type(c, "rup wu0 wu0 fu4cp3cl3"); settle(c); if (h.preedit != L"今天天氣很好") { h.committed = L"preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天天氣很好");
@@ -128,6 +227,16 @@ int main(int argc, char** argv) {
     check("Esc closes the list, Enter commits", [](Composer& c, RecordingHost&) { sentence(c); type(c, "rup wu0 "); settle(c); press(c, VK_DOWN); press(c, VK_ESCAPE); if (c.panel_visible()) throw 1; press(c, VK_RETURN); }, L"今天");   // (你好 is 妳好 by now: the earlier cases taught the memory)
     check("整句直出: Space after a tone commits", [](Composer& c, RecordingHost&) { sentence(c); type(c, "cl3"); settle(c); Key k; k.vk = VK_SPACE; c.key(k); if (c.composing()) throw 1; }, L"好");
 
+    check("整句直出: Shift+letter commits", [](Composer& c, RecordingHost&) { sentence(c); type(c, "rup wu0 "); settle(c); Key k; k.vk = 'A'; k.shift = true; if (c.key(k) != Result::Pass || c.composing()) throw 1; }, L"今天");
+    // each clause is remembered on its own (spec §5): picked once, it comes first the next time
+    {
+        std::wstring x, y;
+        check("two clauses picked", [&](Composer& c, RecordingHost& h) { keep_all(c); type(c, "u4"); settle(c); x = pick_nth(c, 3); press(c, VK_OEM_5); type(c, "ru4"); settle(c); y = pick_nth(c, 3); press(c, VK_RETURN);
+            h.committed = h.committed == x + L"、" + y && !x.empty() && !y.empty() ? L"ok" : h.committed + L" not " + x + L"、" + y; }, L"ok");
+        check("... each remembered", [&](Composer& c, RecordingHost& h) { if (x.empty() || y.empty()) throw 1; type(c, "u4"); settle(c); const std::wstring a = highlighted(c); press(c, VK_ESCAPE);
+            type(c, "ru4"); settle(c); const std::wstring b = highlighted(c); press(c, VK_ESCAPE);
+            h.committed = a == x && b == y ? L"ok" : a + L"、" + b + L" not " + x + L"、" + y; }, L"ok");
+    }
     {   // a second engine for the same pipe leaves at once instead of loading the model to find the pipe taken
         STARTUPINFOW si2{}; si2.cb = sizeof si2; PROCESS_INFORMATION p2{}; std::wstring again = cmd; const ULONGLONG t0 = GetTickCount64();
         const bool started = CreateProcessW(nullptr, &again[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si2, &p2) != 0;

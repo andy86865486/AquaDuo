@@ -40,6 +40,7 @@ bool is_han(char32_t v) {
 std::wstring from_cp(char32_t v) {
     std::wstring w; if (v >= 0x10000) { v -= 0x10000; w += (wchar_t)(0xD800 + (v >> 10)); w += (wchar_t)(0xDC00 + (v & 0x3FF)); } else w += (wchar_t)v; return w;
 }
+std::wstring pieces_text(const std::vector<std::pair<std::string, std::string>>& pieces) { std::wstring t; for (auto& [pt, pk] : pieces) t += widen(pt); return t; }
 bool all_han(const std::wstring& t) { auto c = code_points(t); return !c.empty() && std::all_of(c.begin(), c.end(), is_han); }
 bool any_han(const std::wstring& t) { auto c = code_points(t); return std::any_of(c.begin(), c.end(), is_han); }
 std::string base64(const std::string& b) {
@@ -88,6 +89,10 @@ char Composer::key_char(uint32_t vk) {
         default: return 0;
     }
 }
+char Composer::numpad_char(uint32_t vk) {
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return (char)('0' + (vk - VK_NUMPAD0));
+    switch (vk) { case VK_MULTIPLY: return '*'; case VK_ADD: return '+'; case VK_SUBTRACT: return '-'; case VK_DECIMAL: return '.'; case VK_DIVIDE: return '/'; default: return 0; }
+}
 static char shifted(char c) {
     static const std::map<char, char> m = {{'1','!'},{'2','@'},{'3','#'},{'4','$'},{'5','%'},{'6','^'},{'7','&'},{'8','*'},{'9','('},{'0',')'},{'-','_'},{'=','+'},
         {'[','{'},{']','}'},{'\\','|'},{';',':'},{'\'','"'},{',','<'},{'.','>'},{'/','?'},{'`','~'}};
@@ -125,6 +130,7 @@ bool Composer::wants(const Key& k) const {
     if (is_ctrl_itself(k.vk)) return false;
     if (k.ctrl || k.alt)                                                  // commit (or edit) the composition before the chord reaches the app
         return comp || (k.ctrl && !k.alt && !ascii_mode() && windows_punctuation() && windows_ctrl_symbol(k));   // ... or type Microsoft Bopomofo's punctuation
+    if (comp && !sentence_mode()) return true;                            // English typed while composing joins the composition (spec §4)
     if (ascii_mode()) return false;
     if (comp) return true;                                                // while composing every key is ours to route
     if (k.vk == VK_RETURN && !k.shift && pressed_while_waiting(k)) return true;
@@ -138,8 +144,11 @@ bool Composer::wants(const Key& k) const {
 
 Result Composer::key(const Key& k) {
     pump();
+    if (!composing()) sentence_latched_ = settings_.sentence_preedit;
     const bool comp = composing(); const char c = key_char(k.vk);
     if (is_ctrl_itself(k.vk)) return Result::Pass;
+    if (!sentence_mode()) return clause_key(k);
+    // 整句直出 from here on (spec §6: as it was)
     if (k.ctrl || k.alt) {
         if (k.ctrl && !k.alt && !ascii_mode() && windows_punctuation()) {     // Microsoft Bopomofo's Ctrl keys (spec §2)
             if (const wchar_t* sym = windows_ctrl_symbol(k)) return type_punctuation(sym);
@@ -221,25 +230,82 @@ bool Composer::windows_ctrl_swallowed(const Key& k) {
     return c == '`' || c == '=' || c == '\\' || c == '\'' || c == ',' || c == '.' || (c >= '2' && c <= '8') || c == '0';
 }
 
+// The key a punctuation mark was typed with, as 記住上次選的標點 keeps it: the habit (each has its own keys), Ctrl, Shift, the key
+static std::string punct_key_id(bool windows, const Key& k, char c) {
+    std::string id = windows ? "w:" : "m:"; if (k.ctrl) id += 'C'; if (k.shift) id += 'S'; id += c; return id;
+}
 Result Composer::punctuation(const Key& k, char c) {
     const char p = k.shift ? shifted(c) : c; std::wstring sym;
     if (windows_punctuation()) {                                          // half width, the key's own character (spec §2)
-        if (!composing() || p < 0x21 || p > 0x7E) { if (composing()) commit_whole(); return Result::Pass; }
-        return type_punctuation(std::wstring(1, (wchar_t)p));
+        if (p < 0x21 || p > 0x7E) { if (!sentence_mode() && composing()) return Result::Eaten; if (composing()) commit_whole(); return Result::Pass; }   // Shift+Space: the composition stays
+        if (!composing()) return Result::Pass;
+        return type_punctuation(std::wstring(1, (wchar_t)p), punct_key_id(true, k, c));
     }
+    std::string id = punct_key_id(false, k, c);
     switch (p) {
         case '`': sym = L"·"; break; case '=': sym = L"＝"; break; case '[': sym = L"「"; break; case ']': sym = L"」"; break; case '\\': sym = L"、"; break;
         case '{': sym = L"『"; break; case '}': sym = L"』"; break; case '<': sym = L"，"; break; case '>': sym = L"。"; break;
-        case '\'': sym = single_quote_open_ ? L"’" : L"‘"; single_quote_open_ = !single_quote_open_; break;
-        case '"': sym = double_quote_open_ ? L"”" : L"“"; double_quote_open_ = !double_quote_open_; break;
+        case '\'': sym = single_quote_open_ ? L"’" : L"‘"; single_quote_open_ = !single_quote_open_; id.clear(); break;   // the quotes alternate: not remembered
+        case '"': sym = double_quote_open_ ? L"”" : L"“"; double_quote_open_ = !double_quote_open_; id.clear(); break;
         default: if (p >= 0x21 && p <= 0x7E) sym = std::wstring(1, (wchar_t)(p + 0xFEE0)); break;      // full width
     }
-    return type_punctuation(sym);
+    return type_punctuation(sym, id);
 }
-Result Composer::type_punctuation(const std::wstring& sym) {
-    if (composing()) commit_whole();
-    if (sym.empty()) return Result::Pass;
-    host_.commit(sym); return Result::Eaten;
+// 整句直出: the composition goes first, then the symbol (as on the Mac).  Otherwise (spec §4): 打標點時自動送出 sends the
+// composition with a sentence's end; every other mark joins the composition after the part in focus.
+Result Composer::type_punctuation(const std::wstring& typed, const std::string& key) {
+    if (sentence_mode()) {
+        if (composing()) commit_whole();
+        if (typed.empty()) return Result::Pass;
+        host_.commit(typed); return Result::Eaten;
+    }
+    if (typed.empty()) return composing() ? Result::Eaten : Result::Pass;   // Shift+Space and the like: nothing, the composition stays
+    std::wstring sym = typed;
+    if (settings_.remember_punctuation && !key.empty()) { const std::wstring m = host_.punctuation_memory(key); if (!m.empty() && host_.drawable(m)) sym = m; }
+    const bool ends = settings_.punctuation_commit && sentence_end(sym);
+    if (!composing() && ends) { host_.commit(sym); return Result::Eaten; }
+    if (!ends && composing() && total_chars() >= kMaxChars) { host_.beep(); return Result::Eaten; }   // (a sentence's end sends, so it still goes)
+    Seg p = new_seg(Seg::Punct); p.text = p.typed = sym; p.deflt = typed; p.key = key;
+    insert_part(std::move(p));
+    if (ends) commit_parts(focus_, true);                                 // up to the mark; the parts after the focus stay
+    return Result::Eaten;
+}
+
+bool Composer::sentence_end(const std::wstring& s) {
+    return s == L"，" || s == L"。" || s == L"？" || s == L"！" || s == L"；" || s == L"‧" || s == L"," || s == L"." || s == L"?" || s == L"!" || s == L";";
+}
+
+// The kinds of punctuation, from Microsoft's help for New Phonetic (spec §4.1, 「Enter punctuations」); a pair of brackets
+// is two kinds, the opening and the closing.
+static const wchar_t* const kPunctKinds[] = {
+    L"‧ 。 ﹒ ． ·", L"﹐ ﹑ ， 、", L"﹕ ： ︰", L"； ﹔", L"？ ﹖", L"！ ﹗", L"‘ ′ ‵ ’", L"“ 〃 〝 〞 ”",
+    L"﹙ （ ︵", L"﹚ ） ︶", L"﹛ ｛ ︷", L"﹜ ｝ ︸",
+    L"『 【 〔 ︹ ︻ ﹁ ﹃ ﹝ 「", L"』 】 〕 ︺ ︼ ﹂ ﹄ ﹞ 」",
+    L"《 ︽ ︿ ﹤ ＜ 〈", L"》 ︾ ﹀ ﹥ ＞ 〉",
+    L"﹌ ～ ﹋", L"＄ ￠ ￡ ￥ ﹩ €", L"％ ﹪", L"＃ ﹟", L"＆ ﹠", L"※ ╳ ﹡ ＊ ×", L"⊙ ㊣ ﹫ ＠ ⊕", L"◎ ● ○",
+    L"≠ ≡ ≦ ≧ ﹦ ＝ ≒", L"﹢ ＋ ±", L"↗ ↙ ∕", L"↘ ﹨ ＼ ↖", L"↓ ∣ ∥ ︱ ︳ ︴ ｜ ↑",
+    L"ˍ ‐ ‑ ‥ … ← → ╴ ﹉ ﹊ ﹍ ﹎ ﹏ ﹣ － ＿ ￣ ¯",
+};
+static bool vertical_form(const std::wstring& s) { return s.size() == 1 && std::wcschr(L"︵︶︷︸︹︺︻︼︽︾︿﹀﹁﹂﹃﹄︰︱︳︴", s[0]) != nullptr; }
+static std::vector<std::wstring> punct_kind(const std::wstring& sym) {
+    for (const wchar_t* kind : kPunctKinds) {
+        std::vector<std::wstring> all; std::wstring cur;
+        for (const wchar_t* p = kind;; p++) { if (*p == L' ' || !*p) { if (!cur.empty()) all.push_back(cur); cur.clear(); if (!*p) break; } else cur += *p; }
+        if (std::find(all.begin(), all.end(), sym) != all.end()) return all;
+    }
+    return {};
+}
+std::vector<std::wstring> Composer::punctuation_choices(const std::wstring& typed, const std::wstring& deflt) {
+    std::vector<std::wstring> out;
+    auto add = [&](const std::wstring& s) { if (!s.empty() && std::find(out.begin(), out.end(), s) == out.end()) out.push_back(s); };
+    add(typed); add(deflt);
+    std::vector<std::wstring> kind = punct_kind(typed);
+    if (kind.empty()) kind = punct_kind(deflt);
+    if (kind.empty() && typed.size() == 1 && typed[0] >= 0x21 && typed[0] <= 0x7E) kind = punct_kind(std::wstring(1, (wchar_t)(typed[0] + 0xFEE0)));   // half width: the full width one's kind
+    if (kind.empty() && typed.size() == 1 && typed[0] >= 0x21 && typed[0] <= 0x7E) add(std::wstring(1, (wchar_t)(typed[0] + 0xFEE0)));
+    for (const auto& s : kind) if (!vertical_form(s)) add(s);
+    for (const auto& s : kind) if (vertical_form(s)) add(s);
+    return out;
 }
 
 // The keys of the last syllable of `raw` (which has no trailing Space): read from the start as initial, medial, final
@@ -272,8 +338,7 @@ void Composer::backspace() {
 }
 
 void Composer::clear_composition() {
-    raw_.clear(); panel_raw_.clear(); cands_.clear(); highlighted_ = 0; pieces_.clear(); queued_raw_.reset(); begin_seq();
-    caret_ = -1; locks_.clear(); close_pick(); panel_version_++;
+    reset_all();
     host_.set_preedit(L"");
 }
 
@@ -296,14 +361,7 @@ void Composer::request(const std::string& raw) {
 }
 
 void Composer::send_request(const std::string& raw) {
-    if (context_seq_ != seq_) {                                           // captured once per generation, then frozen
-        std::wstring w = widen(host_.context_before_caret());
-        if (w.size() > 256) w.erase(0, w.size() - 256);
-        if (!w.empty() && w[0] >= 0xDC00 && w[0] <= 0xDFFF) w.erase(0, 1); // never start inside a surrogate pair
-        std::string s = narrow(w);
-        while (s.size() > 768) { w.erase(0, (w[0] >= 0xD800 && w[0] <= 0xDBFF) ? 2 : 1); s = narrow(w); }
-        context_ = s; context_seq_ = seq_;
-    }
+    if (context_seq_ != seq_) { context_ = clause_context(); context_seq_ = seq_; }   // captured once per generation, then frozen
     json j = {{"schema", "aquatype-ui-fallback-request/v1"}, {"client_id", client_id_}, {"client_generation", seq_}, {"raw_keys", raw}, {"raw_identity", base64(raw)},
               {"committed_context_utf8", context_}, {"context_identity", sha256_hex(context_)}, {"max_candidates", kMaxCandidates}};
     TR("[send] seq %llu raw %s\n", seq_, raw.c_str());
@@ -331,7 +389,7 @@ void Composer::handle_line(const std::string& line) {
     if (!decoder && path != "DETERMINISTIC_RIME_AQDS_PERSONAL_V1") return;
     const bool current = rraw == raw_ && gen == seq_ && published_seq_ != seq_;
     const bool interim = !current && !rraw.empty() && rraw.size() < raw_.size() && raw_.compare(0, rraw.size(), rraw) == 0 && panel_raw_ != raw_
-                         && j.value("context_identity", std::string()) == sha256_hex(context_);
+                         && gen >= clause_floor_ && j.value("context_identity", std::string()) == sha256_hex(context_);
     if (current || interim) {
         std::vector<Candidate> cs; std::set<std::string> seen;
         static const std::set<std::string> all = {"G_DECODER_MEMORY", "G_DECODER_MODEL", "G_NATIVE_AQDS", "G_CHAR_TABLE"}, fallback = {"G_NATIVE_AQDS", "G_CHAR_TABLE"};
@@ -350,7 +408,13 @@ void Composer::handle_line(const std::string& line) {
             Candidate b; b.wtext = bopomofo_text(rraw); b.text = narrow(b.wtext); b.provenance = {"BOPOMOFO"}; b.group = 3;
             if (!b.wtext.empty()) cs.push_back(std::move(b));
         }
-        if (!cs.empty()) { cands_ = std::move(cs); panel_raw_ = rraw; highlighted_ = 0; if (current) published_seq_ = seq_; panel_version_++; }
+        if (!cs.empty()) {
+            cands_ = std::move(cs); panel_raw_ = rraw; highlighted_ = 0; if (current) published_seq_ = seq_; panel_version_++;
+            if (current && !rehighlight_.empty()) {                       // a clause back in focus: its earlier pick highlighted again
+                for (int i = 0; i < (int)cands_.size(); i++) if (!cands_[i].consumed && cands_[i].wtext == rehighlight_) { highlighted_ = i; break; }
+                rehighlight_.clear();
+            }
+        }
     }
     // the next request: the newest keys typed while this one was out, or the current keys again when a commit renumbered them
     if (!in_flight_ && !raw_.empty()) {
@@ -362,13 +426,13 @@ void Composer::handle_line(const std::string& line) {
 bool Composer::pump() {
     // The engine was starting when these keys were typed (they show as bopomofo): ask now that it is there, rather than
     // leaving the candidates to the next key.
-    if (engine_.came_up() && composing() && engine_unavailable_ && !in_flight_) { TR("[engine] up, asking for %s\n", raw_.c_str()); engine_unavailable_ = false; send_request(raw_); }
+    if (engine_.came_up() && !raw_.empty() && engine_unavailable_ && !in_flight_) { TR("[engine] up, asking for %s\n", raw_.c_str()); engine_unavailable_ = false; send_request(raw_); }
     const size_t before = cands_.size(); const std::string praw = panel_raw_; const uint64_t pub = published_seq_, pv = panel_version_; std::string line; bool any = false;
     while (engine_.next_line(&line, 0)) { handle_line(line); any = true; }
     return any && (cands_.size() != before || panel_raw_ != praw || published_seq_ != pub || panel_version_ != pv);
 }
 
-bool Composer::waiting_for_current() const { return composing() && !(panel_raw_ == raw_ && published_seq_ == seq_) && !engine_unavailable_ && waited_seq_ != seq_; }
+bool Composer::waiting_for_current() const { return !raw_.empty() && !(panel_raw_ == raw_ && published_seq_ == seq_) && !engine_unavailable_ && waited_seq_ != seq_; }
 
 void Composer::wait_for_answer(uint32_t ms) {
     TR("[wait] seq %llu raw %s in_flight %d queued %d for %u ms\n", seq_, raw_.c_str(), (int)in_flight_, (int)queued_raw_.has_value(), ms);
@@ -383,38 +447,24 @@ void Composer::wait_for_answer(uint32_t ms) {
 }
 
 // ---------------------------------------------------------------- commits
+// Enter or a click on the clause in focus: a candidate for its first keys only is fixed in the clause and the rest goes on
+// being typed (it was committed to the document before there were separators to keep); one for all of them, everything goes.
 bool Composer::commit_highlighted() {
     if (cands_.empty() || panel_raw_ != raw_ || highlighted_ < 0 || highlighted_ >= (int)cands_.size()) return false;
-    const Candidate c = cands_[highlighted_];
-    if (c.consumed && *c.consumed > 0 && *c.consumed < (int)raw_.size()) {   // a piece: commit it and go on composing the rest
-        const std::string keys = raw_.substr(0, *c.consumed), rest = raw_.substr(*c.consumed);
-        host_.commit(c.wtext);
-        if (!host_.secure_input()) record(keys, c.text);
-        pieces_.push_back({c.text, keys});
-        panel_raw_.clear(); cands_.clear(); highlighted_ = 0; begin_seq(); set_raw(rest);
-        return true;
-    }
-    commit_text(c.wtext, raw_, true); return true;
+    const Candidate& c = cands_[highlighted_];
+    if (c.consumed && *c.consumed > 0 && *c.consumed < (int)raw_.size()) { fix_piece(); return true; }
+    commit_all(true); return true;
 }
 
 void Composer::commit_whole(bool remember) {
     if (!composing()) return;
+    if (!sentence_mode()) { commit_all(remember); return; }               // each clause as picked, the separators between
     if (waiting_for_current()) wait_for_answer(commit_wait_ms(raw_.size()));
-    if (sentence_mode()) {                                                // what is shown, picks included; bopomofo in it is not learned
-        const std::wstring t = sentence(); commit_text(t, raw_, remember && all_han(t)); return;
-    }
-    if (panel_raw_ == raw_ && !cands_.empty()) {
-        int pick = -1;
-        if (highlighted_ > 0 && highlighted_ < (int)cands_.size() && !cands_[highlighted_].consumed) pick = highlighted_;
-        else for (int i = 0; i < (int)cands_.size(); i++) if (!cands_[i].consumed) { pick = i; break; }
-        if (pick >= 0) { commit_text(cands_[pick].wtext, raw_, remember); return; }
-    }
-    commit_bopomofo();                                                    // nothing covers the whole input
+    const std::wstring t = sentence(); commit_text(t, raw_, remember && all_han(t));   // what is shown, picks included; bopomofo in it is not learned
 }
 // the bopomofo itself, which is never remembered
 void Composer::commit_bopomofo() {
-    const std::wstring e = bopomofo_text(raw_); raw_.clear(); panel_raw_.clear(); cands_.clear(); highlighted_ = 0; pieces_.clear(); queued_raw_.reset(); begin_seq();
-    caret_ = -1; locks_.clear(); close_pick(); panel_version_++;
+    const std::wstring e = bopomofo_text(raw_); reset_all();
     host_.commit(e);
 }
 
@@ -429,8 +479,7 @@ void Composer::commit_text(const std::wstring& text, const std::string& keys, bo
             if (pieces_.size() + 1 >= 2 && n >= 2 && n <= kMaxSentenceChars && all_text.size() <= 256 && !all_keys.empty() && all_keys.size() <= 256) record(all_keys, all_text);
         }
     }
-    raw_.clear(); panel_raw_.clear(); cands_.clear(); highlighted_ = 0; pieces_.clear(); queued_raw_.reset(); begin_seq();
-    caret_ = -1; locks_.clear(); close_pick(); panel_version_++;
+    reset_all();
 }
 
 void Composer::record(const std::string& keys, const std::string& text) {
@@ -454,7 +503,8 @@ std::vector<std::vector<int>> Composer::pages_of(const std::vector<Candidate>& l
 int Composer::page_of(int index) const { auto ps = pages(); for (int p = 0; p < (int)ps.size(); p++) for (int i : ps[p]) if (i == index) return p; return 0; }
 void Composer::move(int to) {
     if (sentence_mode()) { if (!pick_.empty()) { pick_hi_ = std::max(0, std::min((int)pick_.size() - 1, to)); panel_version_++; } return; }
-    if (cands_.empty()) return; highlighted_ = std::max(0, std::min((int)cands_.size() - 1, to)); }
+    if (on_punct()) { replace_punct(to); return; }
+    if (cands_.empty()) return; highlighted_ = std::max(0, std::min((int)cands_.size() - 1, to)); rehighlight_.clear(); }
 void Composer::page(bool down) {
     if (sentence_mode()) {
         if (!choosing_ || pick_.empty()) return;
@@ -462,6 +512,13 @@ void Composer::page(bool down) {
         if (down) { if (p + 1 < (int)ps.size()) pick_hi_ = ps[p + 1][0]; } else pick_hi_ = p > 0 ? ps[p - 1][0] : ps[0][0];
         panel_version_++; return;
     }
+    if (on_punct()) {                                                     // the mark becomes the first of that page
+        if (punct_cands_.empty()) return;
+        auto ps = pages(); const int p = page_of(punct_hi_);
+        if (down) { if (p + 1 < (int)ps.size()) replace_punct(ps[p + 1][0]); } else if (p > 0) replace_punct(ps[p - 1][0]);
+        return;
+    }
+    rehighlight_.clear();
     if (cands_.empty() || panel_raw_ != raw_) return;
     auto ps = pages(); int p = page_of(highlighted_);
     if (down) { if (p + 1 < (int)ps.size()) highlighted_ = ps[p + 1][0]; }
@@ -473,16 +530,22 @@ PanelView Composer::panel() const {
         if (!choosing_ || pick_.empty()) return v;
         v.cands = &pick_; v.highlighted = pick_hi_; auto ps = pages(); v.rows = ps[std::min((int)ps.size() - 1, page_of(pick_hi_))]; return v;
     }
+    if (on_punct()) {
+        if (punct_cands_.empty()) return v;
+        v.cands = &punct_cands_; v.highlighted = punct_hi_; auto ps = pages(); v.rows = ps[std::min((int)ps.size() - 1, page_of(punct_hi_))]; return v;
+    }
     v.cands = &cands_; v.highlighted = highlighted_; v.interim = panel_raw_ != raw_;
     if (!cands_.empty()) { auto ps = pages(); v.rows = ps[std::min((int)ps.size() - 1, page_of(highlighted_))]; }
     return v;
 }
 void Composer::select(int index) {
     if (sentence_mode()) { pick(index); return; }
+    if (on_punct()) { replace_punct(index); return; }                     // a click on a mark puts it in place; the composition stays
     if (panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size()) return; highlighted_ = index; commit_highlighted(); }
 bool Composer::hover(int index) {
     if (sentence_mode()) { if (index < 0 || index >= (int)pick_.size() || index == pick_hi_) return false; pick_hi_ = index; panel_version_++; return true; }
-    if (panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size() || index == highlighted_) return false; highlighted_ = index; return true; }
+    if (on_punct()) return false;                                         // the highlighted mark is the one in the text: the pointer does not change it
+    if (panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size() || index == highlighted_) return false; highlighted_ = index; rehighlight_.clear(); return true; }
 
 // ---------------------------------------------------------------- 整句直出
 // The composition shows the sentence the engine ranks first, with the characters picked by hand kept in place; keys the
@@ -522,7 +585,14 @@ int Composer::chinese_slots() const {
 std::wstring Composer::sentence() const { std::wstring t; for (auto& s : slots()) t += s; return t; }
 int Composer::target() const { const int n = (int)slots().size(); if (n == 0) return 0; return std::min(caret_ < 0 ? n : caret_, n - 1); }
 bool Composer::target_span(int* offset, int* length) const {
-    if (!composing() || !sentence_mode()) return false;
+    if (!composing()) return false;
+    if (!sentence_mode()) {                                               // the clause or punctuation in focus
+        if (focus_ < 0 || focus_ >= (int)segs_.size()) return false;
+        int o = 0; for (int i = 0; i < focus_; i++) o += (int)segs_[i].text.size();
+        const int n = segs_[focus_].kind == Seg::Clause ? (int)(pieces_text(pieces_) + echo(raw_)).size() : (int)segs_[focus_].text.size();
+        if (n <= 0) return false;
+        *offset = o; *length = n; return true;
+    }
     const auto s = slots(); if (s.empty()) return false;
     const int k = std::min(choosing_ ? pick_k_ : target(), (int)s.size() - 1);
     int o = 0; for (int i = 0; i < k; i++) o += (int)s[i].size();
@@ -530,7 +600,17 @@ bool Composer::target_span(int* offset, int* length) const {
 }
 void Composer::refresh_preedit() {
     if (!composing()) return;
-    if (!sentence_mode()) { host_.set_preedit(echo(raw_)); return; }
+    if (!sentence_mode()) {                                               // the clause in focus as bopomofo, every other part as it reads
+        std::wstring t; int caret = -1, mark = -1, mark_len = 0;
+        for (int i = 0; i < (int)segs_.size(); i++) {
+            const int start = (int)t.size();
+            if (i != focus_) { t += segs_[i].text; continue; }
+            if (segs_[i].kind == Seg::Clause) { t += pieces_text(pieces_) + echo(raw_); if (i + 1 < (int)segs_.size()) caret = (int)t.size(); }
+            else { t += segs_[i].text; caret = start; mark = start; mark_len = (int)segs_[i].text.size(); }   // a mark in focus: the caret before it, the mark shown as chosen
+        }
+        if (segs_.empty()) t = echo(raw_);
+        host_.set_preedit(t, caret, mark, mark_len); return;
+    }
     const auto s = slots(); std::wstring t; int caret = -1;
     for (int i = 0; i < (int)s.size(); i++) { if (i == caret_) caret = (int)t.size(); t += s[i]; }
     host_.set_preedit(t, caret);
@@ -631,9 +711,370 @@ Result Composer::sentence_key(const Key& k, char, bool* handled) {
     *handled = false; return Result::Pass;
 }
 
+// ---------------------------------------------------------------- clauses and separators (spec §3-§5)
+// The composition is a row of parts: clauses (keys, shown as bopomofo while in focus and as the Chinese picked for them
+// otherwise) and separators (punctuation, English).  The focus is on a clause or a punctuation mark, never on English,
+// or on a place between parts where the next keys go: an empty clause, which goes away as soon as the focus does.
+// ← → stop on each clause and mark, after each mark, before everything and after everything.  The clause in focus is
+// decoded on its own, with the document and every part before it as its context; it lives in raw_ / pieces_ / cands_
+// and is written back to segs_ when the focus leaves it.  Clauses side by side stay apart: they are never joined.
+static std::string drop_last_syllable(std::string r) {                    // Backspace: a whole syllable (its tone, keys and a tone-1 Space), or the last key
+    if (!r.empty() && is_tone(r.back())) {
+        while (!r.empty() && r.back() == ' ') r.pop_back();
+        if (!r.empty()) r.erase(r.size() - std::max<size_t>(1, last_syllable_keys(r)));
+    } else if (!r.empty()) r.pop_back();
+    return r;
+}
+
+int Composer::index_of(uint64_t id) const { for (int i = 0; i < (int)segs_.size(); i++) if (segs_[i].id == id) return i; return -1; }
+Seg Composer::new_seg(Seg::Kind kind) { Seg s; s.kind = kind; s.id = next_id_++; return s; }
+void Composer::start_clause() { segs_.push_back(new_seg(Seg::Clause)); enter((int)segs_.size() - 1); }
+
+std::string Composer::clause_context() const {
+    std::wstring w = widen(host_.context_before_caret());
+    if (!sentence_mode()) { for (int i = 0; i < focus_ && i < (int)segs_.size(); i++) w += segs_[i].text; w += pieces_text(pieces_); }
+    if (w.size() > 256) w.erase(0, w.size() - 256);
+    if (!w.empty() && w[0] >= 0xDC00 && w[0] <= 0xDFFF) w.erase(0, 1); // never start inside a surrogate pair
+    std::string s = narrow(w);
+    while (s.size() > 768) { w.erase(0, (w[0] >= 0xD800 && w[0] <= 0xDBFF) ? 2 : 1); s = narrow(w); }
+    return s;
+}
+
+int Composer::whole_pick() const {
+    if (raw_.empty() || panel_raw_ != raw_ || cands_.empty()) return -1;
+    auto whole = [&](int i) { return !cands_[i].consumed || *cands_[i].consumed >= (int)raw_.size(); };
+    if (highlighted_ >= 0 && highlighted_ < (int)cands_.size() && whole(highlighted_)) return highlighted_;
+    for (int i = 0; i < (int)cands_.size(); i++) if (whole(i)) return i;
+    return -1;
+}
+
+void Composer::drop_clause_state() {
+    raw_.clear(); pieces_.clear(); cands_.clear(); panel_raw_.clear(); highlighted_ = 0; queued_raw_.reset(); rehighlight_.clear();
+    begin_seq(); clause_floor_ = seq_; panel_version_++;
+}
+void Composer::reset_all() {
+    raw_.clear(); panel_raw_.clear(); cands_.clear(); highlighted_ = 0; pieces_.clear(); queued_raw_.reset(); begin_seq(); clause_floor_ = seq_;
+    caret_ = -1; locks_.clear(); close_pick(); segs_.clear(); focus_ = -1; punct_cands_.clear(); punct_hi_ = 0; rehighlight_.clear(); panel_version_++;
+}
+
+void Composer::leave_focus() {
+    const int i = focus_; focus_ = -1;
+    if (i < 0 || i >= (int)segs_.size()) return;
+    Seg& s = segs_[i];
+    if (s.kind == Seg::Punct) { punct_cands_.clear(); punct_hi_ = 0; panel_version_++; return; }
+    if (s.kind != Seg::Clause) return;
+    if (raw_.empty() && pieces_.empty()) {                                // an empty clause goes; English on both sides of it becomes one
+        segs_.erase(segs_.begin() + i);
+        if (i > 0 && i < (int)segs_.size() && segs_[i - 1].kind == Seg::English && segs_[i].kind == Seg::English) { segs_[i - 1].text += segs_[i].text; segs_.erase(segs_.begin() + i); }
+        drop_clause_state(); return;
+    }
+    if (waiting_for_current()) wait_for_answer(commit_wait_ms(raw_.size()));
+    s.raw = raw_; s.pieces = pieces_; s.cands = cands_; s.cands_raw = panel_raw_; s.cands_ctx = context_; s.chosen.clear(); s.han = false;
+    if (!raw_.empty()) {
+        const int p = whole_pick();
+        if (p >= 0) { s.chosen = cands_[p].wtext; s.han = cands_[p].group != 3; }
+        else s.chosen = bopomofo_text(raw_);                                // no answer covers it (no engine): the bopomofo, never learned
+    }
+    s.text = pieces_text(pieces_) + s.chosen;
+    drop_clause_state();
+}
+
+void Composer::enter(int i) {
+    focus_ = i; Seg& s = segs_[i];
+    if (s.kind == Seg::Punct) { open_punct_list(); refresh_preedit(); return; }
+    raw_ = s.raw; pieces_ = s.pieces; cands_ = s.cands; panel_raw_ = s.cands_raw; highlighted_ = 0; queued_raw_.reset();
+    begin_seq(); clause_floor_ = seq_; rehighlight_ = s.chosen; panel_version_++;
+    if (!raw_.empty()) {
+        // its earlier pick is highlighted again; the candidates are asked for again when what is before it changed
+        for (int k = 0; k < (int)cands_.size(); k++) if (!cands_[k].consumed && cands_[k].wtext == rehighlight_) { highlighted_ = k; break; }
+        const std::string ctx = clause_context();
+        if (panel_raw_ == raw_ && !cands_.empty() && ctx == s.cands_ctx) { context_ = ctx; context_seq_ = seq_; published_seq_ = seq_; rehighlight_.clear(); }
+        else request(raw_);
+    }
+    refresh_preedit();
+}
+
+int Composer::total_chars() const {
+    int n = 0;
+    for (int i = 0; i < (int)segs_.size(); i++)
+        if (i == focus_ && segs_[i].kind == Seg::Clause) n += (int)code_points(pieces_text(pieces_)).size() + (int)segments(raw_).size();
+        else n += (int)code_points(segs_[i].text).size();
+    return n;
+}
+
+void Composer::insert_part(Seg s) {
+    if (segs_.empty()) { segs_.push_back(std::move(s)); start_clause(); return; }
+    if (on_empty_clause()) { segs_.insert(segs_.begin() + focus_, std::move(s)); focus_++; refresh_preedit(); return; }   // before the empty clause, which keeps the focus
+    const uint64_t id = segs_[focus_].id; leave_focus();
+    const int at = index_of(id) + 1;
+    segs_.insert(segs_.begin() + at, std::move(s)); segs_.insert(segs_.begin() + at + 1, new_seg(Seg::Clause)); enter(at + 1);
+}
+
+void Composer::type_english(wchar_t ch) {
+    if (total_chars() >= kMaxChars) { host_.beep(); return; }
+    if (on_empty_clause() && focus_ > 0 && segs_[focus_ - 1].kind == Seg::English) { segs_[focus_ - 1].text += ch; refresh_preedit(); return; }
+    Seg e = new_seg(Seg::English); e.text = std::wstring(1, ch); insert_part(std::move(e));
+}
+
+void Composer::open_punct_list() {
+    punct_cands_.clear(); punct_hi_ = 0; panel_version_++;
+    const Seg& s = segs_[focus_];
+    for (const auto& t : punctuation_choices(s.typed, s.deflt)) {
+        if (t != s.text && !host_.drawable(t)) continue;
+        Candidate c; c.wtext = t; c.text = narrow(t); c.provenance = {"PUNCTUATION"}; punct_cands_.push_back(std::move(c));
+    }
+    bool shown = false;
+    for (int k = 0; k < (int)punct_cands_.size(); k++) if (punct_cands_[k].wtext == s.text) { punct_hi_ = k; shown = true; }
+    if (!shown) { Candidate c; c.wtext = s.text; c.text = narrow(s.text); c.provenance = {"PUNCTUATION"}; punct_cands_.insert(punct_cands_.begin(), std::move(c)); punct_hi_ = 0; }
+}
+void Composer::replace_punct(int to) {                                    // ↑ ↓ on a punctuation mark change it at once (spec §4.1)
+    if (punct_cands_.empty()) return;
+    to = std::max(0, std::min((int)punct_cands_.size() - 1, to));
+    punct_hi_ = to; panel_version_++;
+    Seg& s = segs_[focus_];
+    if (s.text != punct_cands_[to].wtext) { s.text = punct_cands_[to].wtext; s.picked = true; refresh_preedit(); }
+}
+
+// The empty clause in focus after the part before it went: a clause before it takes over (its earlier pick highlighted);
+// after a separator it stays where the next keys go.
+void Composer::empty_clause_settles() {
+    const int e = focus_;
+    if (e > 0 && segs_[e - 1].kind == Seg::Clause) { focus_on(segs_[e - 1].id); return; }
+    if (segs_.size() == 1) { clear_composition(); return; }
+    refresh_preedit();
+}
+
+void Composer::clause_backspace() {
+    if (on_punct()) { remove_punct(false); return; }
+    if (!on_clause()) return;
+    if (!raw_.empty()) {                                                  // the clause's last syllable (or key)
+        std::string r = drop_last_syllable(raw_); if (echo(r).empty()) r.clear();
+        rehighlight_.clear();
+        if (!r.empty()) { begin_seq(); set_raw(r, /*preserve_panel=*/true); return; }
+        raw_.clear(); cands_.clear(); panel_raw_.clear(); highlighted_ = 0; queued_raw_.reset(); begin_seq(); panel_version_++;
+        if (pieces_.empty() && segs_.size() == 1) { clear_composition(); return; }
+        refresh_preedit(); return;
+    }
+    if (!pieces_.empty()) {                                               // a part fixed by Enter: bopomofo again, its text highlighted
+        const auto [pt, pk] = pieces_.back(); pieces_.pop_back();
+        begin_seq(); clause_floor_ = seq_; rehighlight_ = widen(pt); cands_.clear(); panel_raw_.clear(); highlighted_ = 0; set_raw(pk); return;
+    }
+    // an empty clause: the punctuation or English letter before it goes
+    const int e = focus_;
+    if (e <= 0) { if (segs_.size() == 1) clear_composition(); return; }
+    Seg& p = segs_[e - 1];
+    if (p.kind == Seg::English) {
+        auto cp = code_points(p.text); cp.pop_back(); p.text.clear(); for (char32_t v : cp) p.text += from_cp(v);
+        if (!p.text.empty()) { refresh_preedit(); return; }
+    }
+    if (p.kind != Seg::Clause) { segs_.erase(segs_.begin() + e - 1); focus_ = e - 1; }
+    empty_clause_settles();
+}
+
+// Backspace (forward false) or Delete on the punctuation in focus: it goes.  Backspace: a clause before it takes over;
+// Delete, or no clause before: the focus stays where the mark was (the place after a mark is where ← → stop next).
+void Composer::remove_punct(bool forward) {
+    const int p = focus_; leave_focus(); segs_.erase(segs_.begin() + p);
+    if (segs_.empty()) { clear_composition(); return; }
+    if (!forward && p > 0 && segs_[p - 1].kind == Seg::Clause) { enter(p - 1); return; }
+    segs_.insert(segs_.begin() + p, new_seg(Seg::Clause)); enter(p);
+}
+
+// Delete on a clause (or the empty place in focus): the mark right after it, or the first letter of English right after
+// it.  A clause right after it stays as it is: clauses are never joined.
+void Composer::clause_delete() {
+    if (on_punct()) { remove_punct(true); return; }
+    if (!on_clause()) return;
+    const int i = focus_;
+    if (i + 1 >= (int)segs_.size()) return;
+    Seg& n = segs_[i + 1];
+    if (n.kind == Seg::Punct) segs_.erase(segs_.begin() + i + 1);
+    else if (n.kind == Seg::English) {
+        auto cp = code_points(n.text); cp.erase(cp.begin()); n.text.clear(); for (char32_t v : cp) n.text += from_cp(v);
+        if (n.text.empty()) segs_.erase(segs_.begin() + i + 1);
+    } else return;
+    refresh_preedit();
+}
+
+// Where ← → stop, as positions in the parts without the empty clause in focus: 2i+1 the part i (a clause or a mark),
+// 2i the place before it.  The places that are stops: before everything, after each mark, and after everything when it
+// ends with English.
+std::vector<int> Composer::stops() const {
+    std::vector<const Seg*> s;
+    for (int j = 0; j < (int)segs_.size(); j++) if (!(j == focus_ && on_empty_clause())) s.push_back(&segs_[j]);
+    std::vector<int> out{0};
+    for (int i = 0; i < (int)s.size(); i++) {
+        if (s[i]->kind == Seg::English) continue;
+        out.push_back(2 * i + 1);
+        if (s[i]->kind == Seg::Punct) out.push_back(2 * i + 2);
+    }
+    const int n = (int)s.size();
+    if (n > 0 && s[n - 1]->kind == Seg::English) out.push_back(2 * n);
+    return out;
+}
+int Composer::position() const { return on_empty_clause() ? 2 * focus_ : 2 * focus_ + 1; }   // only the part in focus can be an empty clause
+void Composer::go_to(int pos) {
+    const bool place = on_empty_clause(); const int e = focus_;
+    if (pos == position()) return;
+    // English on both sides of the empty clause left behind becomes one: every part after it moves back one
+    const bool joins = place && e > 0 && e + 1 < (int)segs_.size() && segs_[e - 1].kind == Seg::English && segs_[e + 1].kind == Seg::English;
+    leave_focus();
+    int i = pos / 2; if (joins && i > e) i--;
+    if (pos % 2 == 0) segs_.insert(segs_.begin() + i, new_seg(Seg::Clause));
+    enter(i);
+}
+void Composer::move_cell(int dir) {                                       // ← →: the next stop that way; at either end they stay
+    const auto s = stops(); const int at = position();
+    if (dir > 0) { for (int p : s) if (p > at) { go_to(p); return; } }
+    else for (int k = (int)s.size() - 1; k >= 0; k--) if (s[k] < at) { go_to(s[k]); return; }
+}
+
+void Composer::fix_piece() {
+    const Candidate c = cands_[highlighted_];
+    pieces_.push_back({c.text, raw_.substr(0, *c.consumed)});
+    const std::string rest = raw_.substr(*c.consumed);
+    panel_raw_.clear(); cands_.clear(); highlighted_ = 0; rehighlight_.clear(); begin_seq(); clause_floor_ = seq_; set_raw(rest);
+}
+
+void Composer::commit_all(bool remember) { leave_focus(); commit_parts((int)segs_.size(), remember); }
+
+// The first n parts (the one in focus not among them) go into the document as one piece of text; each clause is
+// remembered on its own (spec §5), a clause picked in parts also as a whole.  Punctuation and English are not.  The parts
+// after them stay in the composition, the focus with them.
+void Composer::commit_parts(int n, bool remember) {
+    n = std::max(0, std::min(n, (int)segs_.size()));
+    if (n < (int)segs_.size() && focus_ < n) { commit_all(remember); return; }   // (never: the focus is after them)
+    const bool rest = n < (int)segs_.size() && !(segs_.size() == (size_t)n + 1 && on_empty_clause());   // more than the empty place in focus
+    std::wstring t; for (int i = 0; i < n; i++) t += segs_[i].text;
+    std::vector<std::pair<std::string, std::string>> learn; std::vector<std::pair<std::string, std::wstring>> punct;
+    if (remember && !host_.secure_input())
+        for (int i = 0; i < n; i++) {
+            const Seg& s = segs_[i];
+            if (s.kind != Seg::Clause) continue;
+            for (auto& [pt, pk] : s.pieces) learn.push_back({pk, pt});
+            if (!s.raw.empty() && s.han) learn.push_back({s.raw, narrow(s.chosen)});
+            if (!s.pieces.empty() && (s.raw.empty() || s.han)) {
+                std::string all_text, all_keys; for (auto& [pt, pk] : s.pieces) { all_text += pt; all_keys += pk; } all_text += narrow(s.chosen); all_keys += s.raw;
+                const size_t chars = code_points(widen(all_text)).size(), parts = s.pieces.size() + (s.raw.empty() ? 0 : 1);
+                if (parts >= 2 && chars >= 2 && chars <= kMaxSentenceChars && all_text.size() <= 256 && !all_keys.empty() && all_keys.size() <= 256) learn.push_back({all_keys, all_text});
+            }
+        }
+    if (settings_.remember_punctuation)
+        for (int i = 0; i < n; i++) if (segs_[i].kind == Seg::Punct && segs_[i].picked && !segs_[i].key.empty()) punct.push_back({segs_[i].key, segs_[i].text});
+    if (rest) {                                                           // the document gets the first parts; the composition goes on after them
+        segs_.erase(segs_.begin(), segs_.begin() + n); focus_ -= n; panel_version_++;
+        if (!t.empty()) host_.commit(t);
+        refresh_preedit();
+    } else {
+        reset_all();
+        if (!t.empty()) host_.commit(t); else host_.set_preedit(L"");
+    }
+    for (auto& [k, x] : learn) record(k, x);
+    for (auto& [k, x] : punct) host_.remember_punctuation(k, x);
+}
+
+Result Composer::clause_key(const Key& k) {
+    const bool comp = composing(); const char c = key_char(k.vk);
+    if (k.ctrl || k.alt) {
+        if (comp && k.ctrl && !k.alt && k.vk == VK_SPACE) { ascii_global_ = !ascii_mode(); ascii_session_ = false; return Result::Eaten; }   // 中/英, the composition stays
+        if (k.ctrl && !k.alt && !ascii_mode() && windows_punctuation()) {     // Microsoft Bopomofo's Ctrl keys (spec §2)
+            if (const wchar_t* sym = windows_ctrl_symbol(k)) return type_punctuation(sym, punct_key_id(true, k, c));
+            if (comp && windows_ctrl_swallowed(k)) return Result::Eaten;       // nothing happens, the composition stays
+        }
+        if (!comp) return Result::Pass;
+        if (k.alt && !k.ctrl && k.vk == VK_BACK) { clear_composition(); return Result::Eaten; }
+        if (k.ctrl && !k.alt && (k.vk == VK_BACK || k.vk == 'H')) { clause_backspace(); return Result::Eaten; }
+        if (k.ctrl && !k.alt && k.vk == VK_HOME) { go_to(stops().front()); return Result::Eaten; }   // before everything
+        if (k.ctrl && !k.alt && k.vk == VK_END) { go_to(stops().back()); return Result::Eaten; }     // the last clause, or after everything
+        commit_whole(/*remember=*/false); return Result::Pass;                 // a shortcut ends the composition; what it committed is not learned
+    }
+    if (const char d = numpad_char(k.vk)) {                                     // the numeric keypad joins the composition, as English does
+        if (!comp) return Result::Pass;
+        type_english((wchar_t)d); return Result::Eaten;
+    }
+    if (ascii_mode()) {
+        if (!comp) return Result::Pass;
+        if (c) {                                                                // English joins the composition (spec §4)
+            wchar_t ch = (wchar_t)(k.shift ? shifted(c) : c);
+            if (c >= 'a' && c <= 'z' && k.caps) ch = (wchar_t)(k.shift ? c : std::toupper((unsigned char)c));
+            type_english(ch); return Result::Eaten;
+        }
+    } else {
+        if (!comp && k.vk == VK_RETURN && !k.shift && pressed_while_waiting(k)) { waited_to_ = 0; return Result::Eaten; }   // a repeated Enter (see key())
+        if (k.caps && settings_.caps_english && c && c != ' ') { if (comp) commit_whole(); return Result::Pass; }
+    }
+    if (comp) switch (k.vk) {
+        case VK_BACK: clause_backspace(); return Result::Eaten;
+        case VK_DELETE: clause_delete(); return Result::Eaten;
+        case VK_ESCAPE:                                                         // the last clause's bopomofo, else everything
+            if (on_clause() && focus_ == (int)segs_.size() - 1 && !raw_.empty()) {
+                if (segs_.size() == 1) { clear_composition(); return Result::Eaten; }
+                drop_clause_state(); refresh_preedit(); return Result::Eaten;
+            }
+            clear_composition(); return Result::Eaten;
+        case VK_TAB: if (!on_punct() && !k.shift && !cands_.empty() && panel_raw_ == raw_ && !raw_.empty()) { const int g = cands_[highlighted_].group; int i = highlighted_ + 1;
+                         while (i < (int)cands_.size() && cands_[i].group == g) i++; move(i < (int)cands_.size() ? i : 0); }
+                     return Result::Eaten;
+        case VK_DOWN:
+            if (on_empty_clause() && focus_ > 0 && segs_[focus_ - 1].kind == Seg::Punct) { focus_on(segs_[focus_ - 1].id); return Result::Eaten; }   // the mark just typed: its list
+            if (on_punct()) replace_punct(punct_hi_ + 1); else if (panel_raw_ == raw_ && !raw_.empty()) move(highlighted_ + 1);
+            return Result::Eaten;
+        case VK_UP: if (on_punct()) replace_punct(punct_hi_ - 1); else if (panel_raw_ == raw_ && !raw_.empty()) move(highlighted_ - 1); return Result::Eaten;
+        case VK_RIGHT: case VK_LEFT:
+            if (segs_.size() > 1) move_cell(k.vk == VK_RIGHT ? 1 : -1); else page(k.vk == VK_RIGHT);   // one clause alone: the pages, as before
+            return Result::Eaten;
+        case VK_NEXT: page(true); return Result::Eaten;
+        case VK_PRIOR: page(false); return Result::Eaten;
+        case VK_HOME: if (on_punct()) replace_punct(0); else if (panel_raw_ == raw_) move(0); return Result::Eaten;
+        case VK_END: if (on_punct()) replace_punct((int)punct_cands_.size() - 1); else if (panel_raw_ == raw_) move((int)cands_.size() - 1); return Result::Eaten;
+        case VK_RETURN:
+            if (k.shift) { commit_whole(); return Result::Pass; }
+            if (on_clause() && !raw_.empty()) {
+                if (waiting_for_current()) wait_for_answer(commit_wait_ms(raw_.size()));
+                if (!commit_highlighted()) commit_whole();
+            } else commit_whole();
+            return Result::Eaten;
+        default: break;
+    }
+    if (k.shift && k.vk >= 'A' && k.vk <= 'Z') {                          // a capital joins the composition; the mode stays Chinese (as Microsoft Bopomofo)
+        if (!comp) return Result::Pass;
+        type_english((wchar_t)k.vk); return Result::Eaten;
+    }
+    if (c && !k.shift && is_raw_key(c)) {
+        if (c == ' ') {
+            if (!comp) return Result::Pass;
+            if (on_punct()) { if (settings_.space_paging) page(true); return Result::Eaten; }
+            if (raw_.empty()) return Result::Eaten;                             // nothing to give a tone to
+        }
+        if (!comp) start_clause();
+        else if (on_punct()) {                                                  // a new clause after the mark
+            const uint64_t id = segs_[focus_].id; leave_focus(); const int at = index_of(id) + 1;
+            segs_.insert(segs_.begin() + at, new_seg(Seg::Clause)); enter(at);
+        }
+        // An initial that is no syllable on its own (ㄅ…ㄒ), then Space: the symbol itself, for writing bopomofo
+        if (c == ' ' && settings_.initial_symbol && raw_.size() == 1 && pieces_.empty() && std::strchr("1qaz2wsxedcrfv", raw_[0])) {
+            if (segs_.size() == 1) { commit_bopomofo(); return Result::Eaten; }
+            const std::wstring sym = bopomofo_text(raw_); drop_clause_state();    // the clause becomes the symbol, kept like English
+            Seg& s = segs_[focus_]; s.kind = Seg::English; s.text = sym; s.raw.clear();
+            const int at = focus_ + 1; focus_ = -1; segs_.insert(segs_.begin() + at, new_seg(Seg::Clause)); enter(at);
+            return Result::Eaten;
+        }
+        if (c == ' ' && is_tone(raw_.back())) {                                 // the syllable already has its tone (see key()); 空白鍵翻頁: the next page
+            if (settings_.space_paging) page(true); return Result::Eaten;
+        }
+        if (raw_.size() >= kKeyCap && !is_tone(c)) { host_.beep(); return Result::Eaten; }
+        if ((raw_.empty() || is_tone(raw_.back())) && total_chars() >= kMaxChars) { host_.beep(); return Result::Eaten; }   // a key that would begin one more character
+        rehighlight_.clear(); begin_seq(); set_raw(raw_ + c); return Result::Eaten;
+    }
+    if (c) return punctuation(k, c);
+    if (comp) { commit_whole(); return Result::Pass; }                    // F-keys, the numeric keypad, ...: the composition goes first
+    return Result::Pass;
+}
+
 // ---------------------------------------------------------------- modes and focus
 void Composer::shift_tapped() {
     if (ascii_mode()) { ascii_global_ = false; ascii_session_ = false; return; }
+    if (composing() && !sentence_mode()) { ascii_global_ = true; return; }    // 中/英 switches, the composition stays (spec §1)
     if (composing()) {
         if (waiting_for_current()) wait_for_answer(commit_wait_ms(raw_.size()));
         const bool whole = panel_raw_ == raw_ && std::any_of(cands_.begin(), cands_.end(), [](const Candidate& c) { return !c.consumed && c.group != 3; });

@@ -52,18 +52,18 @@ public:
         if (riid == IID_IUnknown || riid == IID_ITfDisplayAttributeInfo) { *ppv = static_cast<ITfDisplayAttributeInfo*>(this); AddRef(); return S_OK; }
         *ppv = nullptr; return E_NOINTERFACE;
     }
-    DisplayAttrInfo() { lock_module(); }
+    explicit DisplayAttrInfo(bool target = false) : target_(target) { lock_module(); }
     ~DisplayAttrInfo() { unlock_module(); }
     STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&refs_); }
     STDMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&refs_); if (!r) delete this; return r; }
-    STDMETHODIMP GetGUID(GUID* g) override { *g = GUID_DisplayAttributeInput; return S_OK; }
-    STDMETHODIMP GetDescription(BSTR* d) override { *d = SysAllocString(L"AquaType composition"); return *d ? S_OK : E_OUTOFMEMORY; }
-    STDMETHODIMP GetAttributeInfo(TF_DISPLAYATTRIBUTE* a) override { *a = attr(); return S_OK; }
+    STDMETHODIMP GetGUID(GUID* g) override { *g = target_ ? GUID_DisplayAttributeTarget : GUID_DisplayAttributeInput; return S_OK; }
+    STDMETHODIMP GetDescription(BSTR* d) override { *d = SysAllocString(target_ ? L"AquaType composition, the part in focus" : L"AquaType composition"); return *d ? S_OK : E_OUTOFMEMORY; }
+    STDMETHODIMP GetAttributeInfo(TF_DISPLAYATTRIBUTE* a) override { *a = attr(); if (target_) { a->fBoldLine = TRUE; a->bAttr = TF_ATTR_TARGET_CONVERTED; } return S_OK; }
     STDMETHODIMP SetAttributeInfo(const TF_DISPLAYATTRIBUTE*) override { return E_NOTIMPL; }
     STDMETHODIMP Reset() override { return S_OK; }
     static TF_DISPLAYATTRIBUTE attr() { TF_DISPLAYATTRIBUTE a{}; a.crText.type = TF_CT_NONE; a.crBk.type = TF_CT_NONE; a.lsStyle = TF_LS_SOLID; a.crLine.type = TF_CT_NONE; a.bAttr = TF_ATTR_INPUT; return a; }
 private:
-    LONG refs_ = 1;
+    LONG refs_ = 1; bool target_ = false;
 };
 class EnumDisplayAttrInfo : public IEnumTfDisplayAttributeInfo {
 public:
@@ -77,11 +77,11 @@ public:
     STDMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&refs_); if (!r) delete this; return r; }
     STDMETHODIMP Clone(IEnumTfDisplayAttributeInfo** e) override { auto* c = new EnumDisplayAttrInfo(); c->pos_ = pos_; *e = c; return S_OK; }
     STDMETHODIMP Next(ULONG n, ITfDisplayAttributeInfo** out, ULONG* fetched) override {
-        ULONG got = 0; if (n > 0 && pos_ == 0) { out[0] = new DisplayAttrInfo(); pos_ = 1; got = 1; }
+        ULONG got = 0; while (got < n && pos_ < 2) { out[got++] = new DisplayAttrInfo(pos_ == 1); pos_++; }
         if (fetched) *fetched = got; return got == n ? S_OK : S_FALSE;
     }
     STDMETHODIMP Reset() override { pos_ = 0; return S_OK; }
-    STDMETHODIMP Skip(ULONG n) override { if (n > 0 && pos_ == 0) { pos_ = 1; return n == 1 ? S_OK : S_FALSE; } return n ? S_FALSE : S_OK; }
+    STDMETHODIMP Skip(ULONG n) override { const ULONG left = 2 - pos_, k = n < left ? n : left; pos_ += k; return k == n ? S_OK : S_FALSE; }
 private:
     LONG refs_ = 1; ULONG pos_ = 0;
 };
@@ -93,12 +93,16 @@ private:
 struct TextService::HostImpl : aqtip::Host {
     TextService* ts; TfEditCookie ec = TF_INVALID_EDIT_COOKIE; ITfContext* ctx = nullptr;
     std::string context; bool secure = false;
-    void set_preedit(const std::wstring& t, int caret) override { if (ctx && ec != TF_INVALID_EDIT_COOKIE) ts->set_preedit(ec, ctx, t, caret); }
-    void commit(const std::wstring& t) override { if (ctx && ec != TF_INVALID_EDIT_COOKIE) ts->commit(ec, ctx, t); }
+    void set_preedit(const std::wstring& t, int caret, int mark_from, int mark_len) override { if (ctx && ec != TF_INVALID_EDIT_COOKIE) ts->set_preedit(ec, ctx, t, caret, mark_from, mark_len); }
+    // (what is committed is in the document now: the text before a composition that goes on after it, as a sentence's end
+    // in its middle leaves it; the composer keeps the last 256 units)
+    void commit(const std::wstring& t) override { if (ctx && ec != TF_INVALID_EDIT_COOKIE) ts->commit(ec, ctx, t); context += narrow(t); }
     void beep() override { MessageBeep(MB_OK); }
     std::string context_before_caret() override { return context; }
     bool secure_input() override { return secure; }
     bool drawable(const std::wstring& t) override { return CandidateWindow::drawable(t); }
+    std::wstring punctuation_memory(const std::string& key) override { return aqtip::punctuation_memory(key); }
+    void remember_punctuation(const std::string& key, const std::wstring& sym) override { aqtip::remember_punctuation(key, sym); }
 };
 
 TextService::TextService() { lock_module(); }
@@ -136,7 +140,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
         // Shift away from the sink on Windows 11 and was itself never reported.
         km->Release(); }
     ITfCategoryMgr* cat = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfCategoryMgr, (void**)&cat))) { cat->RegisterGUID(GUID_DisplayAttributeInput, &attr_atom_); cat->Release(); }
+    if (SUCCEEDED(CoCreateInstance(CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfCategoryMgr, (void**)&cat))) { cat->RegisterGUID(GUID_DisplayAttributeInput, &attr_atom_); cat->RegisterGUID(GUID_DisplayAttributeTarget, &target_atom_); cat->Release(); }
     // the keyboard starts open: this is a Chinese input method and nothing else turns it on
     ITfCompartmentMgr* cm = nullptr;
     if (SUCCEEDED(tm_->QueryInterface(IID_ITfCompartmentMgr, (void**)&cm))) { ITfCompartment* c = nullptr;
@@ -255,7 +259,7 @@ ITfCompartment* TextService::compartment(REFGUID g) {
 void TextService::open_keyboard() {
     if (ITfCompartment* c = compartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE)) {
         VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = TRUE; setting_mode_ = true; c->SetValue(id_, &v); setting_mode_ = false; c->Release(); }
-    guard([&] { composer_->set_ascii(false); }); sync_input_mode();
+    english_while_off_ = false; guard([&] { composer_->set_ascii(false); }); sync_input_mode();
 }
 void TextService::sync_input_mode() {
     if (!composer_) return;
@@ -266,6 +270,16 @@ void TextService::sync_input_mode() {
 }
 STDMETHODIMP TextService::OnChange(REFGUID g) {
     if (g == GUID_COMPARTMENT_KEYBOARD_OPENCLOSE && !setting_mode_ && composer_) {      // Windows turned the input method off or on
+        if (!keyboard_open() && comp_ && comp_ctx_ && composer_->composing() && !composer_->sentence_mode()) {
+            // Ctrl+Space (Windows' on/off key for Chinese input methods) while composing: 中/英 switches and the composition
+            // stays, as Microsoft Bopomofo does (spec §1).  Windows has the input method off now (英); the keys still come
+            // here while the composition lasts, as English that joins it.  (Turning it on again from inside this
+            // notification does not hold.)
+            if (!composer_->ascii_mode()) { guard([&] { composer_->set_ascii(true); }); english_while_off_ = true; }
+            if (mode_button_) mode_button_->update(); return S_OK;
+        }
+        if (keyboard_open() && english_while_off_) guard([&] { composer_->set_ascii(false); });   // on again (Ctrl+Space back): Chinese
+        english_while_off_ = false;
         if (!keyboard_open() && comp_ && comp_ctx_) { ITfContext* c = comp_ctx_; c->AddRef();   // off: what was being composed goes in first
             run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->focus_lost(); if (comp_) end_composition(ec); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
             c->Release(); }
@@ -336,7 +350,7 @@ STDMETHODIMP TextService::OnTestKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOO
     *eaten = FALSE;
     if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(shift_side_of(w, l)); return S_OK; }
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;          // Shift+something: not a Shift tap
-    if (!composer_ || !keyboard_open()) return S_OK;
+    if (!composer_ || (!keyboard_open() && !composer_->composing())) return S_OK;   // off: the composition still takes its keys
     guard([&] { composer_->pump(); *eaten = composer_->wants(make_key(w)) ? TRUE : FALSE; });
     return S_OK;
 }
@@ -344,7 +358,7 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* e
     *eaten = FALSE;
     if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(shift_side_of(w, l)); return S_OK; }   // apps that skip OnTestKeyDown
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;
-    if (!composer_ || !keyboard_open()) return S_OK;
+    if (!composer_ || (!keyboard_open() && !composer_->composing())) return S_OK;
     const aqtip::Key k = make_key(w);
     bool wants = false; guard([&] { wants = composer_->wants(k); });
     if (!wants) return S_OK;
@@ -415,12 +429,12 @@ static void caret_to_end(TfEditCookie ec, ITfContext* ctx, ITfRange* range, int 
     else { LONG moved = 0; r->Collapse(ec, TF_ANCHOR_START); r->ShiftEnd(ec, at, &moved, nullptr); r->Collapse(ec, TF_ANCHOR_END); } TF_SELECTION sel{}; sel.range = r; sel.style.ase = TF_AE_NONE; sel.style.fInterimChar = FALSE;
     ctx->SetSelection(ec, 1, &sel); r->Release();
 }
-void TextService::apply_attribute(TfEditCookie ec, ITfContext* ctx, ITfRange* range) {
-    if (attr_atom_ == TF_INVALID_GUIDATOM) return;
+void TextService::apply_attribute(TfEditCookie ec, ITfContext* ctx, ITfRange* range, TfGuidAtom atom) {
+    if (atom == TF_INVALID_GUIDATOM) return;
     ITfProperty* prop = nullptr; if (FAILED(ctx->GetProperty(GUID_PROP_ATTRIBUTE, &prop))) return;
-    VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = (LONG)attr_atom_; prop->SetValue(ec, range, &v); prop->Release();
+    VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = (LONG)atom; prop->SetValue(ec, range, &v); prop->Release();
 }
-void TextService::set_preedit(TfEditCookie ec, ITfContext* ctx, const std::wstring& text, int caret) {
+void TextService::set_preedit(TfEditCookie ec, ITfContext* ctx, const std::wstring& text, int caret, int mark_from, int mark_len) {
     if (text.empty()) {
         if (comp_) { ITfRange* r = nullptr; if (SUCCEEDED(comp_->GetRange(&r))) { r->SetText(ec, 0, L"", 0); r->Release(); } end_composition(ec); }
         return;
@@ -428,7 +442,12 @@ void TextService::set_preedit(TfEditCookie ec, ITfContext* ctx, const std::wstri
     if (!comp_) start_composition(ec, ctx);
     if (!comp_) return;
     ITfRange* r = nullptr; if (FAILED(comp_->GetRange(&r))) return;
-    r->SetText(ec, 0, text.c_str(), (LONG)text.size()); apply_attribute(ec, ctx, r); caret_to_end(ec, ctx, r, caret); r->Release();
+    r->SetText(ec, 0, text.c_str(), (LONG)text.size()); apply_attribute(ec, ctx, r, attr_atom_);
+    if (mark_len > 0 && mark_from >= 0 && mark_from + mark_len <= (int)text.size()) {   // the part in focus: a bold underline
+        ITfRange* m = nullptr; LONG moved = 0;
+        if (SUCCEEDED(r->Clone(&m))) { m->Collapse(ec, TF_ANCHOR_START); m->ShiftEnd(ec, mark_from + mark_len, &moved, nullptr); m->ShiftStart(ec, mark_from, &moved, nullptr); apply_attribute(ec, ctx, m, target_atom_); m->Release(); }
+    }
+    caret_to_end(ec, ctx, r, caret); r->Release();
 }
 void TextService::commit(TfEditCookie ec, ITfContext* ctx, const std::wstring& text) {
     if (comp_) {
@@ -556,8 +575,8 @@ STDMETHODIMP TextService::OnKillThreadFocus() { panel_.hide(); return S_OK; }
 STDMETHODIMP TextService::EnumDisplayAttributeInfo(IEnumTfDisplayAttributeInfo** e) { if (!e) return E_INVALIDARG; *e = new EnumDisplayAttrInfo(); return S_OK; }
 STDMETHODIMP TextService::GetDisplayAttributeInfo(REFGUID g, ITfDisplayAttributeInfo** info) {
     if (!info) return E_INVALIDARG; *info = nullptr;
-    if (g != GUID_DisplayAttributeInput) return E_INVALIDARG;
-    *info = new DisplayAttrInfo(); return S_OK;
+    if (g != GUID_DisplayAttributeInput && g != GUID_DisplayAttributeTarget) return E_INVALIDARG;
+    *info = new DisplayAttrInfo(g == GUID_DisplayAttributeTarget); return S_OK;
 }
 
 }  // namespace aqtsf

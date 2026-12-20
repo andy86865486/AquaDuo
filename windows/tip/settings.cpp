@@ -45,6 +45,20 @@ bool Settings::save() const {
     RegCloseKey(k); return ok;
 }
 
+static const wchar_t kPunctMemoryKey[] = L"Software\\AquaType\\PunctuationMemory";
+static std::wstring wide_ascii(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+std::wstring punctuation_memory(const std::string& key) {
+    wchar_t buf[16]; DWORD n = sizeof buf;
+    if (RegGetValueW(HKEY_CURRENT_USER, kPunctMemoryKey, wide_ascii(key).c_str(), RRF_RT_REG_SZ, nullptr, buf, &n) != ERROR_SUCCESS) return {};
+    return buf;
+}
+void remember_punctuation(const std::string& key, const std::wstring& symbol) {
+    HKEY k = nullptr;
+    if (symbol.empty() || symbol.size() > 8 || RegCreateKeyExW(HKEY_CURRENT_USER, kPunctMemoryKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) return;
+    RegSetValueExW(k, wide_ascii(key).c_str(), 0, REG_SZ, (const BYTE*)symbol.c_str(), (DWORD)((symbol.size() + 1) * sizeof(wchar_t)));
+    RegCloseKey(k);
+}
+
 bool apps_dark_mode() {
     HIGHCONTRASTW hc{sizeof hc};
     if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON)) return false;

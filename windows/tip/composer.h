@@ -44,8 +44,9 @@ class Host {
 public:
     virtual ~Host() = default;
     // start or update the composition; empty ends it with nothing inserted.  caret: where the caret goes inside it, in
-    // UTF-16 units from its start; -1 at the end
-    virtual void set_preedit(const std::wstring& text, int caret = -1) = 0;
+    // UTF-16 units from its start; -1 at the end.  mark_from, mark_len: a part shown as the one in focus (a punctuation
+    // whose list is open), in the same units; mark_len 0 for none
+    virtual void set_preedit(const std::wstring& text, int caret = -1, int mark_from = -1, int mark_len = 0) = 0;
     virtual void commit(const std::wstring& text) = 0;           // insert text in place of the composition, ending it
     virtual void beep() = 0;
     virtual std::string context_before_caret() = 0;             // up to 256 UTF-16 units before the insertion point, UTF-8; "" when unknown
@@ -53,6 +54,29 @@ public:
     // Whether every character of a candidate has a font to draw it (else it shows as a box): AquaType leaves out the
     // ones that would not show.
     virtual bool drawable(const std::wstring&) { return true; }
+    // 記住上次選的標點: the symbol last picked from a punctuation's list for a key ("" for none), and keeping a new one.
+    // Kept across apps and restarts (the text service stores them with the settings).
+    virtual std::wstring punctuation_memory(const std::string& /*key*/) { return {}; }
+    virtual void remember_punctuation(const std::string& /*key*/, const std::wstring& /*symbol*/) {}
+};
+
+// A part of the composition (spec §3): a clause (bopomofo keys and the Chinese picked for them), or a separator: a
+// punctuation mark or English.  The clause in focus keeps its live state in the Composer (raw_, cands_ ...); its
+// entry here is filled in when it loses the focus.
+struct Seg {
+    enum Kind { Clause, Punct, English } kind = Clause;
+    uint64_t id = 0;                                              // stays the same while others come and go
+    std::wstring text;                                            // what it shows while not in focus: the clause's Chinese, the symbol, the letters
+    // a clause
+    std::string raw;                                              // the keys not fixed yet
+    std::vector<std::pair<std::string, std::string>> pieces;      // (text, keys) fixed by Enter on a part of it, in order
+    std::wstring chosen;                                          // the candidate picked for raw (text = the pieces' text + chosen)
+    bool han = false;                                             // chosen came from the engine (learned at commit), not the bopomofo
+    std::vector<Candidate> cands; std::string cands_raw, cands_ctx;   // its last answer, and the text before it that answer was for
+    // a punctuation mark
+    std::string key;                                              // the key that typed it (記住上次選的標點); "" for one not remembered
+    std::wstring typed, deflt;                                    // what the key typed (first in its list), and the key's own symbol
+    bool picked = false;                                          // changed from its list
 };
 
 // The engine connection, as the composer needs it.
@@ -69,7 +93,7 @@ enum class Result { Eaten, Pass };
 class Composer {
 public:
     Composer(Host& host, EngineLink& engine);
-    void set_settings(const Settings& s) { settings_ = s; }
+    void set_settings(const Settings& s) { settings_ = s; if (!composing()) sentence_latched_ = s.sentence_preedit; }
     const Settings& settings() const { return settings_; }
     // Would key() eat this key?  No side effects (OnTestKeyDown).
     bool wants(const Key& k) const;
@@ -91,23 +115,38 @@ public:
     // Focus left the field or the input method was switched away: commit what is there.
     void focus_lost();
 
-    bool composing() const { return !raw_.empty(); }
+    bool composing() const { return !raw_.empty() || !segs_.empty(); }
     bool ascii_mode() const { return ascii_global_ || ascii_session_; }
     void reset_session_mode() { ascii_session_ = false; }
     void set_ascii(bool ascii) { ascii_global_ = ascii; ascii_session_ = false; }   // the mode chosen from outside (the taskbar indicator)
     PanelView panel() const;
     const std::string& panel_raw() const { return panel_raw_; }   // the keys the shown candidates answer
-    bool panel_visible() const { return composing() && (!sentence_mode() || choosing_); }
+    bool panel_visible() const {
+        return composing() && (sentence_mode() ? choosing_ : on_punct() ? !punct_cands_.empty() : !raw_.empty());
+    }
+    // The composition is clauses and separators (spec §3); only the clause in focus is shown as bopomofo.  The parts,
+    // for tests: the one in focus, -1 for none.
+    const std::vector<Seg>& parts() const { return segs_; }
+    int focus() const { return focus_; }
+    bool on_punct() const { return !sentence_mode() && focus_ >= 0 && focus_ < (int)segs_.size() && segs_[focus_].kind == Seg::Punct; }
+    // 打標點時自動送出: the punctuation that ends a sentence and sends the composition (，。？！；‧ and , . ? ! ;)
+    static bool sentence_end(const std::wstring& sym);
+    // A punctuation mark's list (spec §4.1): what the key typed first, the key's own symbol second, then the rest of its
+    // kind, the vertical forms last
+    static std::vector<std::wstring> punctuation_choices(const std::wstring& typed, const std::wstring& deflt);
+    static constexpr int kMaxChars = 500;                          // the whole composition (spec §3)
     // 整句直出 (the default): the composition shows the sentence itself, as Microsoft Bopomofo does; ← → move inside it
     // and ↓ opens the candidates for the character at the caret.  Off: the bopomofo is shown and picked from the panel.
-    bool sentence_mode() const { return settings_.sentence_preedit; }
+    // (a change of this setting waits for the composition in progress to end)
+    bool sentence_mode() const { return composing() ? sentence_latched_ : settings_.sentence_preedit; }
     // 標點符號習慣 Windows (Microsoft Bopomofo's keys); 整句直出 keeps the Mac's (spec §6)
     bool windows_punctuation() const { return settings_.punctuation_style == 1 && !sentence_mode(); }
     // Microsoft Bopomofo's Ctrl punctuation (Ctrl+' → 、, Ctrl+[ → 【, Ctrl+Shift+1 → ！ ...); nullptr for a key that has none
     static const wchar_t* windows_ctrl_symbol(const Key& k);
     // Ctrl keys Microsoft Bopomofo swallows while composing, the composition staying (Ctrl+`, Ctrl+/, most Ctrl+Shift+symbols)
     static bool windows_ctrl_swallowed(const Key& k);
-    // The character the candidates are for, in UTF-16 units from the composition's start (the panel lines up with it).
+    // What the candidates are for, in UTF-16 units from the composition's start (the panel lines up with it): 整句直出's
+    // character at the caret; otherwise the clause or punctuation in focus.
     bool target_span(int* offset, int* length) const;
     // Shows the composition again (an answer arrived while no key was being handled).
     void refresh_preedit();
@@ -116,6 +155,7 @@ public:
     static std::wstring bopomofo_text(const std::string& raw);     // the bopomofo as text: no spaces, no first-tone mark
     static bool is_raw_key(char c);
     static char key_char(uint32_t vk);                              // the US-layout character of a key, 0 for none
+    static char numpad_char(uint32_t vk);                           // a numeric keypad key's digit or + - * / ., 0 for none
 
 private:
     void begin_seq();
@@ -138,7 +178,7 @@ private:
     void clear_composition();
     void backspace();
     void move(int to);
-    std::vector<std::vector<int>> pages() const { return pages_of(sentence_mode() ? pick_ : cands_); }
+    std::vector<std::vector<int>> pages() const { return pages_of(shown_list()); }
     std::vector<std::vector<int>> pages_of(const std::vector<Candidate>& list) const;
     int page_of(int index) const;
     // 整句直出
@@ -155,7 +195,38 @@ private:
     Result sentence_key(const Key& k, char c, bool* handled);
     void handle_pick_line(const std::string& line);
     Result punctuation(const Key& k, char c);
-    Result type_punctuation(const std::wstring& sym);
+    Result type_punctuation(const std::wstring& sym, const std::string& key = {});
+    // clauses and separators (everything but 整句直出)
+    Result clause_key(const Key& k);
+    std::string clause_context() const;                              // the document before the composition, then the parts before the clause in focus
+    bool on_clause() const { return !sentence_mode() && focus_ >= 0 && focus_ < (int)segs_.size() && segs_[focus_].kind == Seg::Clause; }
+    bool on_empty_clause() const { return on_clause() && raw_.empty() && pieces_.empty(); }
+    int index_of(uint64_t id) const;
+    Seg new_seg(Seg::Kind kind);
+    void start_clause();                                             // the composition begins with a clause in focus
+    void leave_focus();                                              // the clause in focus becomes its Chinese; an empty one goes away
+    void enter(int i);                                               // the part at i takes the focus (a clause shows its bopomofo again)
+    void focus_on(uint64_t id) { leave_focus(); const int i = index_of(id); if (i >= 0) enter(i); }
+    void drop_clause_state();
+    void reset_all();
+    void insert_part(Seg s);                                         // after the part in focus; an empty clause after it takes the focus
+    void type_english(wchar_t ch);
+    void open_punct_list();
+    void replace_punct(int to);
+    void clause_backspace();
+    void clause_delete();
+    void remove_punct(bool forward);
+    void empty_clause_settles();                                     // the empty clause in focus after what was before it went
+    std::vector<int> stops() const;                                  // where ← → stop, in order (see composer.cpp)
+    int position() const;                                            // the focus, as one of those positions
+    void go_to(int pos);
+    void move_cell(int dir);                                         // ← →
+    int whole_pick() const;                                          // the candidate the clause in focus commits as: the highlighted one if it covers every key
+    int total_chars() const;
+    void commit_all(bool remember);
+    void commit_parts(int n, bool remember);                         // the first n parts; the rest stay
+    void fix_piece();                                                // Enter on a candidate for the first keys only
+    const std::vector<Candidate>& shown_list() const { return sentence_mode() ? pick_ : on_punct() ? punct_cands_ : cands_; }
 
     Host& host_; EngineLink& engine_;
     Settings settings_;
@@ -180,6 +251,12 @@ private:
     bool choosing_ = false; std::vector<Candidate> pick_; int pick_hi_ = 0, pick_k_ = 0, pick_engine_from_ = 0; uint64_t pick_gen_ = 0;
     std::string pick_client_id_; std::wstring pick_bopomofo_;
     uint64_t panel_version_ = 0;
+    // clauses and separators: the parts in order, the one in focus (-1: none, only in passing), a punctuation's list
+    std::vector<Seg> segs_; int focus_ = -1; uint64_t next_id_ = 1;
+    std::vector<Candidate> punct_cands_; int punct_hi_ = 0;
+    std::wstring rehighlight_;                                       // a clause's earlier pick, highlighted again when its candidates come
+    uint64_t clause_floor_ = 0;                                      // answers from before the clause in focus changed are not for it
+    bool sentence_latched_ = false;                                  // 整句直出 as it was when the composition began
 };
 
 }  // namespace aqtip

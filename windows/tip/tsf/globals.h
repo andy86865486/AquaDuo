@@ -15,6 +15,8 @@ inline constexpr CLSID CLSID_AquaType = {0x87fa8dda, 0x2ba4, 0x476c, {0x85, 0x10
 inline constexpr GUID GUID_Profile = {0x3a6b588b, 0xd85e, 0x4eb1, {0xa2, 0x8d, 0x38, 0xf3, 0xf7, 0xbe, 0xbe, 0x92}};
 // {28E66F23-17C6-4122-B758-19ECBA9E72D2}: the composition's display attribute (a dotted underline)
 inline constexpr GUID GUID_DisplayAttributeInput = {0x28e66f23, 0x17c6, 0x4122, {0xb7, 0x58, 0x19, 0xec, 0xba, 0x9e, 0x72, 0xd2}};
+// {3916C85D-F62D-46A7-87F9-79CFACC24CA7}: the part in focus among several (a punctuation mark whose list is open): a bold underline
+inline constexpr GUID GUID_DisplayAttributeTarget = {0x3916c85d, 0xf62d, 0x46a7, {0x87, 0xf9, 0x79, 0xcf, 0xac, 0xc2, 0x4c, 0xa7}};
 // {0F91081F-D415-4540-A35C-9B3097663289}: Shift released on its own (the preserved key that switches 中/英)
 inline constexpr GUID GUID_PreservedShift = {0x0f91081f, 0xd415, 0x4540, {0xa3, 0x5c, 0x9b, 0x30, 0x97, 0x66, 0x32, 0x89}};
 inline constexpr LANGID kLangId = MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_TRADITIONAL);   // zh-TW

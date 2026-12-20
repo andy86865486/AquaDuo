@@ -49,6 +49,11 @@ struct Settings {
     float candidate_text_size() const { return candidate_size == 0 ? 13.f : candidate_size == 2 ? 18.f : 15.f; }   // medium: the Mac's 15 pt
 };
 
+// 記住上次選的標點: the symbol last picked from a punctuation's list, by the key that typed it, in
+// HKCU\Software\AquaType\PunctuationMemory (one string value per key; "" for none).
+std::wstring punctuation_memory(const std::string& key);
+void remember_punctuation(const std::string& key, const std::wstring& symbol);
+
 // Windows' light or dark mode for apps (Settings > Personalization > Colors, 「應用程式模式」): the settings window follows
 // it, and so does the candidate window when its theme says so.  False under high contrast, which has colors of its own.
 bool apps_dark_mode();

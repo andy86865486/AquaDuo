@@ -53,7 +53,7 @@ public:
     STDMETHODIMP Show(HWND parent, LANGID, REFGUID) override;
 
     // used by the edit sessions
-    void set_preedit(TfEditCookie ec, ITfContext* ctx, const std::wstring& text, int caret = -1);
+    void set_preedit(TfEditCookie ec, ITfContext* ctx, const std::wstring& text, int caret = -1, int mark_from = -1, int mark_len = 0);
     void commit(TfEditCookie ec, ITfContext* ctx, const std::wstring& text);
     std::string context_before_caret(TfEditCookie ec, ITfContext* ctx);
     bool secure_input(TfEditCookie ec, ITfContext* ctx);
@@ -65,7 +65,7 @@ private:
     HRESULT run(ITfContext* ctx, const std::function<void(TfEditCookie)>& body, bool sync = true);
     void start_composition(TfEditCookie ec, ITfContext* ctx);
     void end_composition(TfEditCookie ec);
-    void apply_attribute(TfEditCookie ec, ITfContext* ctx, ITfRange* range);
+    void apply_attribute(TfEditCookie ec, ITfContext* ctx, ITfRange* range, TfGuidAtom atom);
     void on_engine();
     void on_select(int index); void on_page(bool down);
     static LRESULT CALLBACK msg_proc(HWND, UINT, WPARAM, LPARAM);
@@ -83,7 +83,8 @@ private:
     ITfThreadMgr* tm_ = nullptr; TfClientId id_ = TF_CLIENTID_NULL; DWORD flags_ = 0;
     DWORD tm_sink_ = TF_INVALID_COOKIE, focus_sink_ = TF_INVALID_COOKIE;
     ITfComposition* comp_ = nullptr; ITfContext* comp_ctx_ = nullptr;
-    TfGuidAtom attr_atom_ = TF_INVALID_GUIDATOM;
+    TfGuidAtom attr_atom_ = TF_INVALID_GUIDATOM, target_atom_ = TF_INVALID_GUIDATOM;
+    bool english_while_off_ = false;   // Windows turned the input method off while composing: the composition went on in English
     HWND msg_hwnd_ = nullptr;
     std::unique_ptr<aqtip::PipeEngine> engine_;
     struct HostImpl; std::unique_ptr<HostImpl> host_;
