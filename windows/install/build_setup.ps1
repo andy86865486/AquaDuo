@@ -30,6 +30,13 @@ if (-not $NoStage) {
 foreach ($f in 'AquaTypeTSF.dll', 'x86\AquaTypeTSF.dll', 'AquaTypeEngine.exe', 'AquaTypeSettings.exe', 'user.ps1', 'onnxruntime.dll', 'data\decoder\syl.onnx', 'webgpu\onnxruntime_providers_webgpu.dll', 'licenses\NOTICE.txt') {
     if (-not (Test-Path "$staged\$f")) { throw "$staged\$f is missing: stage with an ONNX Runtime build (-Build) and the WebGPU files (-WebGpu)" }
 }
+# The decoder names the commit it was built from ("<commit>-cpu+<date>", "-dirty" with uncommitted changes:
+# decoder/native/cpu/aq_version.cmake).  A release is built from a clean tree at the commit its tag points to.
+$decoderVersion = (& "$staged\AquaTypeEngine.exe" --version | Out-String).Trim() -replace '^AquaTypeEngine\s+', ''   # piped: PowerShell waits for a GUI-subsystem program only then
+$head = try { (& git -C $repo rev-parse --short HEAD 2>$null) } catch { $null }
+if (-not $head) { Write-Warning "git cannot say this tree's commit; the decoder is $decoderVersion" }
+elseif ($decoderVersion -notlike "$head-cpu+*") { Write-Warning "the staged decoder is $decoderVersion, not this tree's commit $head with no changes (commit, then rebuild $Build)" }
+else { "decoder $decoderVersion" }
 
 $setup = "$out\AquaType-$version-Setup.exe"
 if (Test-Path $setup) { Remove-Item $setup -Force }

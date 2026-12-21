@@ -1,7 +1,5 @@
 # AquaType for Windows（測試版）
 
-<!-- 草稿（2026-12-21）：發 release 前要再看一次的地方標了「待定」。 -->
-
 AquaType 是注音輸入法。即使按錯鍵，AquaType 也能判斷你想輸入的內容，列出正確的字詞。這一頁說明 Windows 版的安裝與使用；
 Mac 版請參閱[主頁的 README](../README.md)。
 
@@ -12,8 +10,9 @@ Windows 版跟 Mac 版用同一個模型和詞庫，所有處理都在你的電�
 
 - 64 位元（x64）的 Windows 10 或 Windows 11。不支援 ARM 版的 Windows。
 - CPU：有 AVX2 的 CPU（大約 2015 年以後的電腦）最順。比較舊的 CPU 也能裝，AquaType 會自動挑合適的版本
-  （AVX2、AVX、SSE4.1），但只用 CPU 時，候選可能要等約一秒才出現。
-- 顯示卡：不是必要的。CPU 比較舊時，有獨立顯示卡（例如 RX 6500 XT）就能改用顯示卡，打字一樣順。
+  （AVX2、AVX、SSE4.1），但只用 CPU 時，候選會明顯延遲（例如 i5-3570 每打一鍵約 0.5 秒）。
+- 顯示卡：不是必要的。CPU 比較舊時，有獨立顯示卡就能改用顯示卡，打字一樣順：i5-3570 加 RX 6500 XT 實測，
+  每打一鍵約 0.1 秒。
   顯示卡需要 Windows 10 1909 或以上版本。
 - 約 350 MB 的磁碟空間。
 
@@ -142,6 +141,5 @@ AquaType 不會連上網路，所以不會自己檢查更新。新版本會發�
 
 ## 回報問題
 
-<!-- 待定：這個 fork 目前沒有開 Issues。要開 Issues，或改寫其他回報方式。 -->
 請到 [Issues](https://github.com/andy86865486/AquaType/issues) 回報問題，並附上 Windows 版本、CPU 和顯示卡型號，以及發生問題的
 App。如果方便，也請附上 `%LOCALAPPDATA%\AquaType\engine.log`。

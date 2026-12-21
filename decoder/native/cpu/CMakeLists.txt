@@ -9,13 +9,26 @@ set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 find_package(OpenMP REQUIRED)
 find_package(Git QUIET)
-set(AQ_VERSION "unknown")
-if(GIT_FOUND)
-  execute_process(COMMAND ${GIT_EXECUTABLE} -C ${CMAKE_CURRENT_SOURCE_DIR} rev-parse --short HEAD OUTPUT_VARIABLE AQ_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-endif()
-string(TIMESTAMP AQ_DATE "%Y%m%d" UTC)
 
 set(NATIVE ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
+# The version aq_version() returns (DECODER_NATIVE_VERSION, "<commit>-cpu+<date>", "-dirty" with uncommitted changes) is
+# worked out at every build by aq_version.cmake, not when CMake configures: a build folder configured once kept the
+# commit it was configured at (0.9.0's test builds said 032122c).  Only aquadecoder.cpp - shared with the Mac, which
+# defines the macro its own way - includes the header, forced in here, and recompiles when the header changes.
+set(AQ_VERSION_H ${CMAKE_CURRENT_BINARY_DIR}/aq_version.h)
+add_custom_target(aq_version_h
+  COMMAND ${CMAKE_COMMAND} "-DGIT=${GIT_EXECUTABLE}" "-DSRC=${CMAKE_CURRENT_SOURCE_DIR}" "-DOUT=${AQ_VERSION_H}"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/aq_version.cmake
+  BYPRODUCTS ${AQ_VERSION_H}
+  COMMENT "decoder version"
+  VERBATIM)
+if(MSVC)
+  set(_aq_force_include "/FI${AQ_VERSION_H}")
+else()
+  set(_aq_force_include "-include;${AQ_VERSION_H}")
+endif()
+set_source_files_properties(${NATIVE}/aquadecoder.cpp PROPERTIES OBJECT_DEPENDS ${AQ_VERSION_H} COMPILE_OPTIONS "${_aq_force_include}")
 
 # AQ_WITH_ORT: the syllable pass can run on ONNX Runtime, when syl.onnx (packaging/export_syllable_onnx.py) is in the
 # model folder.  AQ_ORT_DIR is an unpacked ONNX Runtime package (include/, lib/), e.g. onnxruntime-win-x64-1.29.0 from
@@ -37,7 +50,8 @@ function(aq_decoder_lib name isa)
     ${NATIVE}/edit.cpp ${NATIVE}/enumerate.cpp ${NATIVE}/v2_session.cpp ${NATIVE}/aquadecoder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/v2_model_cpu.cpp ${CMAKE_CURRENT_SOURCE_DIR}/cpu_ops.cpp)
   target_include_directories(${name} PUBLIC ${NATIVE})
-  target_compile_definitions(${name} PRIVATE AQ_CPU _CRT_SECURE_NO_WARNINGS DECODER_NATIVE_VERSION="${AQ_VERSION}-cpu+${AQ_DATE}")
+  target_compile_definitions(${name} PRIVATE AQ_CPU _CRT_SECURE_NO_WARNINGS)
+  add_dependencies(${name} aq_version_h)
   target_link_libraries(${name} PRIVATE OpenMP::OpenMP_CXX)
   if(AQ_WITH_ORT)
     target_compile_definitions(${name} PRIVATE AQ_WITH_ORT)

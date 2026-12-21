@@ -38,6 +38,8 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 - 打包：`powershell -File windows\install\build_setup.ps1`
   - 先跑 `stage.ps1`（預設 `-Build windows\build-ort`，WebGPU 元件用 `..\webgpu-release\`，照舊檢查 SHA256），再跑 `ISCC`。
   - 版本號取自 `packaging/build_app.sh` 的 `VERSION`（只讀，Mac 和 Windows 同一個版本號）。
+  - 打包前檢查解碼器的版本（`AquaTypeEngine --version`）是不是這個 tree 的 commit、沒有未 commit 的修改，不是就出警告
+    （2026-12-22 起；解碼器的版本號每次建置時重算，`decoder/native/cpu/aq_version.cmake`）。發 release 時不能有這個警告。
   - 輸出 `dist\AquaType-<版本>-Setup.exe`，檔名只有 ASCII，跟 Mac 的 `AquaType-<版本>.pkg` 一樣。
   - Setup.exe、模型權重、`syl.onnx`、第三方 DLL 都不進 repo（`dist\` 本來就不在 repo 裡）。
   - ISCC 偶爾在最後寫 Setup.exe 的圖示時失敗（`EndUpdateResource failed ... (110)`，它自己建議把輸出資料夾排除在防毒

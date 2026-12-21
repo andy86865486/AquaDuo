@@ -35,8 +35,14 @@ namespace aq {
 // pass less than gpu_idle ago; otherwise it goes to the CPU session, and the same input runs on the GPU in the background
 // (wake) to bring the clocks up.  Keys that come while that is still running go to the CPU too.  Both sessions give the
 // same output (min cos 1.0000 against the exact pass), so where a key runs never changes a candidate.
+// ONNX Runtime's own log, warnings and up, written like the decoder's [aq] lines.  Its default logger wraps each line in
+// a terminal's colour codes ("\x1b[0;93m"), which the engine's log file (stderr) shows as junk.
+static void ORT_API_CALL ort_log(void*, OrtLoggingLevel level, const char*, const char*, const char* where, const char* message) {
+    static const char tag[] = "VIWEF";                            // ORT_LOGGING_LEVEL_VERBOSE .. _FATAL
+    std::fprintf(stderr, "[ort %c] %s (%s)\n", level >= 0 && level <= 4 ? tag[level] : '?', message ? message : "", where ? where : "");
+}
 struct V2Model::OrtSyl {
-    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype"}; std::string path; Ort::RunOptions run; std::mutex m;
+    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype", ort_log, nullptr}; std::string path; Ort::RunOptions run; std::mutex m;
     std::shared_ptr<Ort::Session> session; int threads = 0;                         // under m
     int want_threads = 0; bool reopening = false; std::thread reopen;               // under m
     std::shared_ptr<Ort::Session> gpu; int gpu_mode = 0;          // under m; 1 hybrid, 2 every key on the GPU

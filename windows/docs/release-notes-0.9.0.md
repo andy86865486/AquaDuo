@@ -1,7 +1,7 @@
 # AquaType for Windows 0.9.0 測試版：release 草稿
 
-狀態：草稿，2026-12-21。**還沒發布**。發布要等使用者在 i5-3570＋RX 6500 XT 那台實測通過、並親口同意。
-第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節以後是發布的人自己看的，不貼。標「待定」的地方要先決定。
+狀態：定稿，2026-12-22。**還沒發布**：i5-3570＋RX 6500 XT 實測已通過，等使用者親口同意後才建標籤 `windows-v0.9.0`、
+Release 和上傳檔案。第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節以後是發布的人自己看的，不貼。
 
 ---
 
@@ -22,7 +22,7 @@ Windows 版跟 Mac 版（[0.9.0](https://github.com/dio7153/AquaType/releases/ta
 
 安裝程式**沒有數位簽章**，執行時 Windows 會顯示「Windows 已保護您的電腦」，請按「其他資訊」→「仍要執行」。
 移除請到 Windows 的「設定」>「應用程式」。安裝、設定與移除的步驟請參閱
-[Windows 版說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md)。<!-- 待定：標籤名稱 -->
+[Windows 版說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md)。
 
 ### 系統需求
 
@@ -33,21 +33,21 @@ Windows 版跟 Mac 版（[0.9.0](https://github.com/dio7153/AquaType/releases/ta
 ### Windows 版的特色
 
 - **運算方式：** 「自動」「CPU」「顯示卡」三選一。安裝的最後會量測這台電腦用哪個比較快，「自動」照結果選；
-  CPU 較舊、但有獨立顯示卡的電腦，改用顯示卡也能打得順。
+  CPU 較舊、但有獨立顯示卡的電腦，改用顯示卡也能打得順。例如 i5-3570（沒有 AVX2）加 RX 6500 XT 實測：只用 CPU
+  每打一鍵約 0.5 秒，「自動」選了顯示卡，每鍵約 0.1 秒。
 - **支援比較舊的 CPU：** 自動挑合適的版本（AVX2、AVX、SSE4.1）。
 - **不打擾遊戲：** AquaType 以較低的優先權執行，沒在打字時不佔資源；全螢幕遊戲在前景時，會自動降低負載。
 - **可選的微軟注音習慣：** 標點符號可以改用微軟注音的按法（例如 Ctrl＋' 打出頓號）、左右 Shift 分開設定、
-  每個程式各自記住中英模式、空白鍵翻頁。
+  每個程式各自記住中英模式、空白鍵翻頁、用數字小鍵盤選字。
 - **一個安裝程式：** 64 位元和 32 位元的程式都能用；更新時直接執行新版的安裝程式；移除時可以選擇保留或刪除個人記憶。
 
 ### 測試版須知
 
 - 這是測試版，可能仍有問題。如果遇到問題，請到 [Issues](https://github.com/andy86865486/AquaType/issues) 回報，
-  並附上 Windows 版本、CPU 和顯示卡型號。<!-- 待定：這個 fork 目前沒開 Issues -->
+  並附上 Windows 版本、CPU 和顯示卡型號。
 - 已知限制請參閱 [Windows 版說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md#已知限制)。
 - 安裝檔很大，因為模型、詞庫和顯示卡元件都包含在內，安裝時不需要連上網路。
 - 移除時預設保留個人記憶；選擇刪除的話，個人記憶無法復原。
-<!-- 待定：i5-3570 實測的結果（顯示卡模式玩遊戲時打字會不會讓遊戲頓）。 -->
 
 ### 授權
 
@@ -202,20 +202,26 @@ Microsoft 程度不低於原授權的條款」。安裝精靈原本的「說明�
 
 1. ~~**授權決定**~~：§3 選了 A（2026-12-21）；`vcomp140.dll` 的「我同意」頁也加了（2026-12-21，使用者同意）。
    - ~~開發人員模式**開**時測 0.5.0~~：通過（2026-12-21），測完已關回來。
-2. ~~依決定改檔案~~：做了（§3「照 A 做了的事」）。剩下這份草稿和 `windows/README.md` 的「待定」。
-3. **i5-3570＋RX 6500 XT 實測**（使用者做）：量測後「自動」選顯示卡、打字沒有可見延遲、玩遊戲時打字不讓遊戲頓、
-   Gemini 版留下的環境變數被清掉。結果寫進 release 內文。
+2. ~~依決定改檔案~~：做了（§3「照 A 做了的事」）。這份草稿和 `windows/README.md` 的「待定」2026-12-22 都處理完了。
+3. ~~**i5-3570＋RX 6500 XT 實測**~~（使用者做，Win11 23H2，裝的是 2026-12-21 23:09 那份 Setup.exe）：通過。engine.log：
+   WebGPU 0.5.0 在 AMD 上能跑，解碼器是 `/avx` 版、3 個執行緒；量測 CPU 每鍵 511 ms、顯示卡 111 ms（p95 143），「自動」選了
+   顯示卡（reason 7）；使用者說打字沒有延遲。結果已寫進 release 內文和 `windows/README.md`。玩遊戲時打字的情況沒有回報。
+   - 實測看到的兩個小瑕疵，2026-12-22 修了：log 裡解碼器的版本號是很久以前 CMake 設定時的 commit（`032122c`），改成每次
+     建置都重新算（`decoder/native/cpu/aq_version.cmake`，有未 commit 的修改時加 `-dirty`），`build_setup.ps1` 也會檢查打包
+     的解碼器是不是這個 tree 的 commit；ONNX Runtime 的警告帶終端機顏色碼（`[0;93m`），改成跟 `[aq]` 一樣的純文字
+     `[ort W] …`。
 4. **commit**（要同意）：文件和授權檔的修改，本機 commit。不 commit DLL、Setup.exe、模型權重、`syl.onnx`。
-5. **從乾淨的樹重編**：`git status` 沒有修改；`windows\build-ort` 和 `windows\build32` 用這個 commit 重編
-   （`aq_decoder_copy` 也要建）；`build_setup.ps1`；ISCC 沒有警告；記下 Setup.exe 大小。
+5. **從乾淨的樹重編**：`git status` 沒有修改；`windows\build-ort` 和 `windows\build32` 用這個 commit 重新設定、重編
+   （`aq_decoder_copy` 也要建）；`build_setup.ps1`；ISCC 沒有警告，也沒有「解碼器不是這個 commit」的警告；記下 Setup.exe
+   大小。
 6. 裝一次重編的 Setup.exe 試打字（這台），算 SHA256，寫 `SHA256SUMS.txt`。
-7. **標籤名稱**（要同意）：建議 `windows-v0.9.0`。`v0.9.0` 已經是 Mac 版（d5f1536，上游的 release），fork 上也有這個標籤，
+7. ~~**標籤名稱**~~：`windows-v0.9.0`（2026-12-22 定）。`v0.9.0` 已經是 Mac 版（d5f1536，上游的 release），fork 上也有這個標籤，
    不能重用。標籤要指向第 5 步編 Setup.exe 的那個 commit，GPL 要求的完整原始碼就是這個標籤。
 8. **push**（要同意）：`windows` 分支和標籤只 push 到使用者的 fork（andy86865486/AquaType），不碰上游。
 9. **在 fork 建 Release**（要同意）：先建成**草稿（draft）**檢查，再改成 **pre-release**（跟 Mac 版的「公開測試版」一樣，
    不設成 latest）。標題、內文用第 1 節。
 10. **附檔**（要同意）：`AquaType-0.9.0-Setup.exe`、`SHA256SUMS.txt`，檔名只有 ASCII（GitHub 會把有空白或其他字元的
     檔名改掉，Mac 的 `build_pkg.sh` 也是這樣規定）。GitHub 自動附的原始碼壓縮檔就是 GPL 的原始碼。
-11. **Issues**（要同意）：fork 目前沒開 Issues，release 內文和 README 都叫人去那裡回報。要開，或改寫回報方式。
-12. **主 README 要不要連到 Windows 版說明**（要同意）：`README.md` 是 Mac 版（上游）的頁面，這次沒有改它。
+11. ~~**Issues**~~：fork 的 Issues 已經開了（2026-12-22 前，另一個工作階段）。
+12. ~~**主 README 連到 Windows 版說明**~~：def5104，README 最上面有 Windows 版的說明和 Releases 連結。
 13. 發布後：從 Release 頁面下載一次，核對 SHA256，在乾淨的電腦（或另一個帳號）裝一次。
