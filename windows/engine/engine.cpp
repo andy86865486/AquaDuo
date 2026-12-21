@@ -6,6 +6,7 @@
 //                  (R: a character's other readings, terra_pinyin.dict.yaml; T: Taiwan's, char_readings_tw.tsv, which
 //                  replace R's for the characters it has; by default the ones beside C, if there)
 //   AquaTypeEngine --command measure --decoder-dir D     (this machine's speed for 運算方式「自動」: HKCU\Software\AquaType\ComputeMeasure)
+//   AquaTypeEngine --command measure-status              (what that measurement says, and whether the hardware changed since)
 //   AquaTypeEngine --check-char-coverage C
 //   AquaTypeEngine --selftest [--raw K] --decoder-dir D ...
 //   AquaTypeEngine --version
@@ -894,6 +895,22 @@ static int run_measure(const Args& a) {
     log("[measure] " + out.dump());
     return saved ? 0 : 1;
 }
+// ---- AquaTypeEngine --command measure-status: the stored measurement, for the installer's 量測 page
+// (windows/docs/installer-spec.md §6.4), which leaves 「現在量測」 unchecked when this user's machine was measured and
+// its CPU and GPUs are still the ones it was measured on.  The GPU names are DXGI's, which the installer's script cannot
+// get, so the engine says it.  One JSON line - measured, and when it is: cpu_ms, gpu_ms (0: the GPU could not be used),
+// date, choice (what 自動 makes of it), hardware_changed - with setting, the 運算方式 chosen.  Nothing is loaded.
+static int run_measure_status() {
+    const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load();
+    ojson out; out["measured"] = m.valid; out["setting"] = aqtip::Settings::load().compute_device;
+    if (m.valid) {
+        const aqtip::ComputeChoice c = aqtip::decide_compute(aqtip::kComputeAuto, m, m.isa != L"sse", false);
+        out["cpu_ms"] = m.cpu_ms; out["gpu_ms"] = m.gpu_ms; out["date"] = narrow(m.date); out["choice"] = c.gpu ? "gpu" : "cpu";
+        out["hardware_changed"] = m.hardware_changed();
+    }
+    std::printf("%s\n", out.dump().c_str()); std::fflush(stdout);
+    return 0;
+}
 
 static int run(int argc, char** argv) {
     Args a(argc, argv);
@@ -907,6 +924,7 @@ static int run(int argc, char** argv) {
     // there the heavy work is on the GPU; here the character model, at least, is on the CPU.  Set before the model loads.
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (a.get("--command") && std::string(a.get("--command")) == "measure") return run_measure(a);
+    if (a.get("--command") && std::string(a.get("--command")) == "measure-status") return run_measure_status();
     const bool command_is_pipe = a.get("--command") && std::string(a.get("--command")) == "serve-pipe";
     // The installed engine: the per-user pipe that every app's text service talks to (no --pipe), or --installed (to test
     // it).  It alone follows the machine: 運算方式, the battery, a full-screen program.
