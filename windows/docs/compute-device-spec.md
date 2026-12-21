@@ -199,27 +199,43 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 
 ## 6. WebGPU 元件
 
-做好的打包（2026-12-20，用下面授權分析的第 1 條）：
+做好的打包（2026-12-20 用下面授權分析的第 1 條；2026-12-21 發 release 前改用 0.5.0，見下一段）：
 - 安裝資料夾裡放：
-  - `webgpu\onnxruntime_providers_webgpu.dll`：ONNX Runtime 官方 MIT 版的 WebGPU plugin（PyPI `onnxruntime-ep-webgpu` 0.6.0）。
-  - `webgpu\D3D12\D3D12Core.dll`、`d3d12SDKLayers.dll`：同一個 wheel 裡的 Agility SDK。一定要附，少了它，開發人員模式開啟時
-    整個程式會當掉。
-  - `webgpu\dxcompiler.dll`：DirectXShaderCompiler 在 GitHub 的正式版 v1.10.2611（wheel 附的 1.8 在開發人員模式開啟時會編譯
-    shader 失敗）。不附 `dxil.dll`。
+  - `webgpu\onnxruntime_providers_webgpu.dll`：ONNX Runtime 官方 MIT 版的 WebGPU plugin（PyPI `onnxruntime-ep-webgpu`
+    **0.5.0**，1.31.0.20261029.3，commit c44523c）。
+  - `webgpu\dxcompiler.dll`：DirectXShaderCompiler 在 GitHub 的正式版 v1.10.2611（不用 wheel 附的 1.8）。不附 `dxil.dll`。
+  - **不附** `webgpu\D3D12\`（D3D12 Agility SDK）。
   - 授權檔：`licenses\webgpu\LICENSE`、`ThirdPartyNotices.txt`（WebGPU plugin，MIT），`licenses\dxc\LICENSE-LLVM.txt`、
     `LICENCE-MIT.txt`（DXC）。
 - `stage.ps1 -WebGpu <資料夾>` 從一個有 `webgpu\` 和 `licenses\` 的資料夾複製這些檔案；沒給時用 repo 旁邊的
   `..\webgpu-release`（有的話）。那個資料夾的 README 寫了每個檔案的來源和 SHA256。
-  - 每個檔案都要跟 2026-12-20 驗證過的那份 SHA256 一樣，不一樣就停下來。這樣不會不小心附到別的版本，例如 Windows ML 套件
-    裡長得很像、但不能散布的那幾個 DLL。換新版時要一起更新 `stage.ps1` 裡的表。
+  - 每個檔案都要跟驗證過的那份 SHA256 一樣（2026-12-21 換成 0.5.0 時更新），不一樣就停下來。這樣不會不小心附到別的版本，
+    例如 Windows ML 套件裡長得很像、但不能散布的那幾個 DLL，或 0.6.0 的 `D3D12\`。換新版時要一起更新 `stage.ps1` 裡的表。
   - 只有含 ONNX Runtime 的建置（`build-ort`）才附；找不到元件時只出警告，這樣裝出來的版本不能用顯示卡。
   - 這些 DLL 不放進 repo（跟 `syl.onnx`、權重一樣）。
-- `install.ps1`：更新時會被佔用的檔案清單加上這 4 個 DLL（先改名放一邊，等沒人用了再刪），並清掉使用者環境變數
-  `AQ_SYL_GPU`／`AQ_SYL_GPU_EP`（§3）。`uninstall.ps1` 整個資料夾刪掉，也清這兩個變數。
+- `install.ps1`：更新時會被佔用的檔案清單加上這些 DLL（先改名放一邊，等沒人用了再刪），並清掉使用者環境變數
+  `AQ_SYL_GPU`／`AQ_SYL_GPU_EP`（§3）。`uninstall.ps1` 整個資料夾刪掉，也清這兩個變數。以前的測試版留下的 `webgpu\D3D12\`，
+  更新時刪掉（Setup 的 `[InstallDelete]`、`install.ps1`）。
 - 解碼器找元件的順序（`webgpu_ep_path()`）：`AQ_SYL_GPU_EP`（檔案在才用）→ 解碼器自己資料夾裡的 `webgpu\` → Windows ML
   下載的套件（package family `Microsoft.WinML.ONNX.WebGPU.EP.2`）。這樣不必再靠環境變數指路徑。在這台實測過：有 `webgpu\`
   時用它；拿掉後改用 Windows ML 的套件。安裝好的引擎不理會 `AQ_SYL_GPU_EP`（§3），所以實際上是後兩個。
-- 安裝包多約 46 MB（plugin 13.4 MB、dxcompiler 21.4 MB、`D3D12\` 11 MB）。
+- 安裝包多約 35 MB（plugin 13.4 MB、dxcompiler 21.4 MB）。0.6.0 時還有 `D3D12\` 11 MB。
+
+**2026-12-21 改用 0.5.0、不附 `D3D12\`**（使用者同意；理由和出處詳見 `release-notes-0.9.0.md` §3）：
+- 0.6.0 附的 `D3D12\` 是 Agility SDK **1.721.3 預覽版**。它的授權（NuGet `Microsoft.Direct3D.D3D12` 1.721.3-preview 的
+  LICENSE.txt）第 4 條 (e) 禁止散布，沒有正式版的「Distributable Code」一節，而且在正式版推出 30 天後終止（正式版 1.621.0
+  在 2026-12-01 推出）。wheel 的 `ThirdPartyNotices.txt` 完全沒提到它。所以不能附在公開發布的安裝包裡。
+- 0.5.0（2026-10-29）是最後一個不帶 Agility 的版本：`plugin-ep-webgpu/v0.5.0` 標籤的 release pipeline、`_packaging_utils.py`、
+  `build_wheel.py` 都還沒有 Agility（#32795 之後的 0.6.0 才有），DLL 裡也沒有 `AgilitySDK` 字串（0.6.0 的有）。不會去載入
+  `D3D12\`，用系統的 D3D12，所以「拿掉 `D3D12\` 會當掉」（下面的實測表）只是 0.6.0 的問題。要求 ONNX Runtime 1.24.4 以上，
+  跟 0.6.0 一樣。
+- ONNX Runtime 的 main 在 2026-12-10 改用正式版 Agility 1.621.0（#34403），但還沒發布新版 wheel。以後的版本附正式版
+  Agility 時，要照正式版條款（使用者同意保護 Microsoft 的條款、indemnify）才能附，到時再評估。
+- 實測（這台 Xeon＋RTX 3080，2026-12-21，`aq_check` 加 `AQ_SYL_GPU=always AQ_SYL_GPU_EP=<0.5.0 的 DLL，旁邊放 GitHub 的
+  dxcompiler>`，乾淨 20 句）：開發人員模式**關**，GPU 正常、沒有錯誤，第一名 17、前三名 20，每鍵 p50 75／p95 99 ms，
+  跟 0.6.0 相同。開發人員模式**開**（使用者同意後暫時打開，測完關回來）：GPU 正常、沒有錯誤、沒有當掉，17、20，p50 74／p95 98 ms。
+  同樣開著時，再用 `stage.ps1` 打包出來的那份 DLL（17、20，p50 72 ms），以及旁邊故意留著 0.6.0 的 `D3D12\`（模擬更新沒刪乾淨，
+  17、20，p50 73 ms）各測一次，都正常：0.5.0 不理會 `D3D12\`。
 
 以下是當初的授權分析和實測，選第 1 條的根據。
 
@@ -316,8 +332,8 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 
 ## 8. 還沒解決的問題
 
-- WebGPU 元件的授權：已經選第 1 條（MIT 和 LLVM／NCSA，不附 `dxil.dll`），授權檔跟著安裝。release 前還要確認
-  `ThirdPartyNotices.txt` 涵蓋到 D3D12 Agility SDK 的條款。
+- WebGPU 元件的授權：已經選第 1 條（MIT 和 LLVM／NCSA，不附 `dxil.dll`），授權檔跟著安裝。2026-12-21 查了 D3D12 Agility
+  SDK：0.6.0 附的預覽版不能散布，`ThirdPartyNotices.txt` 也沒涵蓋，所以改用不帶 Agility 的 0.5.0（§6），開發人員模式開、關都測過。
 - **顯示卡和遊戲**：顯示卡這邊沒辦法設優先權，每鍵會在 GPU 上插進幾毫秒的工作，遊戲裡會不會頓要實測。
 - 全螢幕偵測認 `QUNS_BUSY`，所以全螢幕看影片、簡報模式也會讓一步（2 個執行緒、快速檔）。這是規格的寫法，實機上覺得太敏感
   再改成只認 `QUNS_RUNNING_D3D_FULL_SCREEN`。實機測試時，computer use 的全螢幕控制也讓 Windows 回報 `QUNS_BUSY`，

@@ -59,7 +59,8 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
      - 引擎與解碼器：Apache-2.0。
      - 語言模型：CC BY-NC 4.0，僅限非商業用途。
      - ONNX Runtime：MIT。
-     - WebGPU 元件（ONNX Runtime 的 WebGPU plugin 和它附的 D3D12 Agility SDK）：MIT。
+     - WebGPU 元件（ONNX Runtime 的 WebGPU plugin）：MIT。0.6.0 附的 D3D12 Agility SDK（預覽版）不能散布，2026-12-21 改用
+       不帶它的 0.5.0（`compute-device-spec.md` §6）。
      - DirectXShaderCompiler：LLVM Release License（NCSA）和 MIT。
      - 詞庫資料：各來源的授權（小麥注音、教育部辭典、Rime 地球拼音（LGPL-3.0）等）。
      - 全文和完整出處在安裝後的 `licenses\`。
@@ -79,7 +80,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 全機的（安裝精靈本身，以系統管理員身分做）：
 1. 只停掉安裝資料夾裡的引擎（`AquaTypeEngine.exe`），不碰別處的（例如開發用的 `windows\build-ort\`）。
 2. 會被佔用的檔案（文字服務 DLL 64 和 32 位元、引擎、解碼器（`aquadecoder.dll` 和它挑的 `_avx2`／`_avx`／`_sse` 三個版本）、
-   `vcomp140.dll`、`onnxruntime.dll`、設定 App、WebGPU 的 4 個 DLL）刪不掉就改名成 `<檔名>.old-<時間>` 放一邊；以前留下、現在沒人用的 `.old-*` 刪掉。清單跟 `install.ps1` 相同。
+   `vcomp140.dll`、`onnxruntime.dll`、設定 App、WebGPU 的 DLL，以及以前的測試版留下的 `webgpu\D3D12\`）刪不掉就改名成 `<檔名>.old-<時間>` 放一邊；以前留下、現在沒人用的 `.old-*` 刪掉。清單跟 `install.ps1` 相同。
 3. 複製檔案到 `%ProgramFiles%\AquaType`。
 4. 註冊文字服務 DLL，64 位元和 32 位元（Inno Setup 的 `regserver`，等於 regsvr32）。64 位元失敗就停；32 位元失敗只記錄
    （32 位元的程式不能用 AquaType），跟 `install.ps1` 一樣。移除時的反註冊不交給 Inno Setup（§6.6）。
@@ -206,7 +207,8 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 ## 7. 已知限制（只記錄，這次不解決）
 
 - Setup.exe 沒有數位簽章，SmartScreen 會警告「Windows 已保護您的電腦」，要按「其他資訊」→「仍要執行」。
-- 安裝包很大：要裝的資料夾約 354 MB（`data` 287 MB、`webgpu` 46 MB）。實際 Setup.exe 大小和壓縮時間見 §8。
+- 安裝包很大：要裝的資料夾約 354 MB（`data` 287 MB、`webgpu` 46 MB；2026-12-21 拿掉 `D3D12\` 後 `webgpu` 約 35 MB）。
+  實際 Setup.exe 大小和壓縮時間見 §8。
 - 目標包括 Windows 10 和 Windows 11 23H2（使用者的 i5-3570）。WebGPU 元件要 Windows 10 1909 以上；更舊的 Windows 10
   一樣能裝，只是不能用顯示卡（解碼器退回 CPU）。
 - over-the-shoulder 提升權限（標準使用者輸入另一個系統管理員帳號的密碼）：
@@ -216,8 +218,8 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
   略過」）。請先登出其他帳號。
 - 量測期間有人打字，文字服務會把引擎叫起來跟量測搶電腦（`compute-device-spec.md` §8）。頁面已提醒不要操作電腦。
 - 量測在慢的電腦上會超過一分鐘（量的是固定的句子，CPU 每鍵 400 ms 的話約 2–3 分鐘），提醒文字照設定 App 寫「約需一分鐘」。
-- WebGPU plugin 的 `ThirdPartyNotices.txt` 有沒有涵蓋它附的 D3D12 Agility SDK，release 前還要確認（`compute-device-spec.md`
-  §8）。說明頁照套件的授權寫 MIT。
+- D3D12 Agility SDK：2026-12-21 查過，0.6.0 附的預覽版授權禁止散布，`ThirdPartyNotices.txt` 也沒涵蓋。改用不帶它的
+  WebGPU plugin 0.5.0，安裝包不再附 `webgpu\D3D12\`，更新時刪掉舊的（`[InstallDelete]`）。說明頁的 MIT 照舊正確。
 - 移除程式要求系統管理員權限，所以從「設定 > 應用程式」移除時也會跳 UAC。
 - 移除時還被載入的文字服務 DLL，以 `.old-*` 留在 `%ProgramFiles%\AquaType`，下次開機才消失（§6.6）。
 - 「開機時刪除」的清單（`PendingFileRenameOperations`）裡，每次移除都會多幾筆：還沒刪掉的 `.old-*` 會重複排，安裝資料夾

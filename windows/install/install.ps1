@@ -22,6 +22,10 @@ foreach ($f in "$Target\AquaTypeTSF.dll", "$Target\x86\AquaTypeTSF.dll", "$Targe
     if (Test-Path $f) { try { Remove-Item $f -Force } catch { Rename-Item $f ((Split-Path $f -Leaf) + ".old-$stamp") } }
 }
 Get-ChildItem $Target -Recurse -Filter '*.old-*' -ErrorAction SilentlyContinue | ForEach-Object { try { Remove-Item $_.FullName -Force } catch {} }
+# webgpu\D3D12\: the D3D12 Agility SDK (a preview) of earlier builds, which may not be redistributed and which the WebGPU
+# plugin shipped now (0.5.0) does not use (windows/docs/compute-device-spec.md §6); whatever is still loaded stays renamed
+if (Test-Path "$Target\webgpu\D3D12") { Get-ChildItem "$Target\webgpu\D3D12" -File | Where-Object { $_.Name -notlike '*.old-*' } | ForEach-Object { try { Remove-Item $_.FullName -Force } catch {} }
+                                        if (-not (Get-ChildItem "$Target\webgpu\D3D12")) { Remove-Item "$Target\webgpu\D3D12" -Force } }
 # Only what changed is copied: the model and the dictionary (~190 MB) are the same from one build to the next.  A file
 # counts as unchanged when its size and time match (Copy-Item keeps the source's time).
 Get-ChildItem $src -Recurse -File | ForEach-Object {

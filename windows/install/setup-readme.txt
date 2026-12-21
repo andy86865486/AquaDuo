@@ -11,7 +11,7 @@ AquaType 由下列元件組成，各元件依其授權條款提供：
 ・引擎與解碼器：依 Apache License 2.0 提供。
 ・語言模型：依創用 CC 姓名標示-非商業性 4.0 國際（CC BY-NC 4.0）提供，僅限非商業用途。
 ・ONNX Runtime（Microsoft）：依 MIT License 提供。
-・WebGPU 元件（ONNX Runtime 官方的 WebGPU plugin，連同它附帶的 D3D12 檔案，Microsoft）：依 MIT License 提供。
+・WebGPU 元件（ONNX Runtime 官方的 WebGPU plugin，Microsoft）：依 MIT License 提供。
 ・DirectXShaderCompiler（Microsoft）：依 LLVM Release License（University of Illinois/NCSA）和 MIT License 提供。
 ・詞庫資料：取自小麥注音、教育部辭典（萌典）、sc-dictionary、Rime 地球拼音、pypinyin、jieba、CC-CEDICT、維基百科、ICU 等來源，依各來源的授權條款使用。其中 Rime 地球拼音依 GNU 較寬鬆公共授權條款第 3 版（LGPL-3.0）提供。
 

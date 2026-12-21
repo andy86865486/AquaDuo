@@ -31,10 +31,9 @@ for the data whose licences ask for their own notice to be reproduced.
      Copyright (c) Microsoft Corporation, MIT License (LICENSE-onnxruntime.txt; the
      notices of the code compiled into it are in ThirdPartyNotices-onnxruntime.txt).
    - ONNX Runtime's WebGPU plugin execution provider, from the package
-     onnxruntime-ep-webgpu 0.6.0 (https://pypi.org/project/onnxruntime-ep-webgpu/):
-     webgpu\onnxruntime_providers_webgpu.dll and that package's D3D12 files in
-     webgpu\D3D12\.  Copyright (c) Microsoft Corporation, MIT License
-     (webgpu\LICENSE and webgpu\ThirdPartyNotices.txt).
+     onnxruntime-ep-webgpu 0.5.0 (https://pypi.org/project/onnxruntime-ep-webgpu/):
+     webgpu\onnxruntime_providers_webgpu.dll.  Copyright (c) Microsoft Corporation,
+     MIT License (webgpu\LICENSE and webgpu\ThirdPartyNotices.txt).
    - DirectXShaderCompiler v1.10.2611
      (https://github.com/microsoft/DirectXShaderCompiler, webgpu\dxcompiler.dll),
      under the LLVM Release License (University of Illinois/NCSA Open Source

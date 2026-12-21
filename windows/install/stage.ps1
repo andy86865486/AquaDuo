@@ -1,6 +1,6 @@
 ﻿# Assembles the install folder (dist\AquaType-win) from the build and the restored payload:
 #   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _avx / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\char_readings_tw.tsv  data\terra_pinyin.dict.yaml
-#   webgpu\* (onnxruntime_providers_webgpu.dll, dxcompiler.dll, D3D12\*: the GPU for 運算方式, in AQ_WITH_ORT builds)
+#   webgpu\* (onnxruntime_providers_webgpu.dll, dxcompiler.dll: the GPU for 運算方式, in AQ_WITH_ORT builds)
 #   install.ps1  uninstall.ps1  user.ps1 (development installs; Setup.exe, built from this folder by build_setup.ps1, takes only user.ps1)
 #   licenses\* (windows\install\legal's NOTICE.txt and THIRD-PARTY-LICENSES.txt, the licence texts that apply to Windows)
 #   powershell -File windows\install\stage.ps1 [-Build <build folder>] [-WebGpu <folder>]
@@ -35,19 +35,17 @@ if (Test-Path "$build\onnxruntime.dll") {
     }
 }
 # The WebGPU execution provider (windows/docs/compute-device-spec.md §6), for 運算方式 「顯示卡」 and 「自動」: ONNX Runtime's
-# MIT plugin (PyPI onnxruntime-ep-webgpu 0.6.0) with its whole D3D12\ folder (Agility SDK; without it the program crashes
-# when Developer Mode is on), and DirectXShaderCompiler's release dxcompiler.dll (GitHub v1.10.2611; the plugin's own 1.8
-# fails to compile with Developer Mode on).  The decoder finds them in webgpu\ beside itself.  Taken from a folder laid
+# MIT plugin (PyPI onnxruntime-ep-webgpu 0.5.0, the last one built without the D3D12 Agility SDK: 0.6.0 ships a preview
+# of it, whose licence does not allow redistributing it), and DirectXShaderCompiler's release dxcompiler.dll (GitHub
+# v1.10.2611, not the plugin's own 1.8).  The decoder finds them in webgpu\ beside itself.  Taken from a folder laid
 # out as webgpu\ and licenses\ - ..\webgpu-release, whose README says where each file comes from - and, like syl.onnx,
-# never kept in the repo.  Each file must be the one checked on 2026-12-20 (SHA256 below), so nothing else ships by
-# mistake: the copies in Windows ML's package look alike and may not be redistributed.
+# never kept in the repo.  Each file must be the one checked for the release (SHA256 below, 2026-12-21), so nothing else
+# ships by mistake: the copies in Windows ML's package look alike and may not be redistributed, nor may 0.6.0's D3D12\.
 $webgpuFiles = [ordered]@{
-    'webgpu\onnxruntime_providers_webgpu.dll' = '6bf102c322d6bad5b1b5a04b0b0c3d43191f70f428ad1d6b4c43719674fc57d9'
+    'webgpu\onnxruntime_providers_webgpu.dll' = 'dbbbbe7e22e8323167ca2f4c3f5bd7c72a2cc2ff66d00afe0c80251dadcf6ff0'
     'webgpu\dxcompiler.dll'                   = '518cca724267f5d89e1ab5610b70cdcb29311ed65bb9f20ce956f451e7245238'
-    'webgpu\D3D12\D3D12Core.dll'              = '97e081df6724064c1d1a6cc9de0e9cf5817ada128eca6e0e8201e79be15a4f9a'
-    'webgpu\D3D12\d3d12SDKLayers.dll'         = '67d4065b544f19419ee765c305f5b5e6d127b126fb7e52d1958c57bbd243ee39'
     'licenses\webgpu\LICENSE'                 = 'c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674'
-    'licenses\webgpu\ThirdPartyNotices.txt'   = 'bf8073fd6a112ac2a656bb60799652127e881689e51d37ad20df446cd5188b2d'
+    'licenses\webgpu\ThirdPartyNotices.txt'   = 'c53a76501ef60db6f865f20599f220761201ac4057683acefdab37d861b86622'
     'licenses\dxc\LICENSE-LLVM.txt'           = '729615317e28dd03907e46f0fc3b5e88f7853cee61d1a1471d2749335516b46f'
     'licenses\dxc\LICENCE-MIT.txt'            = '903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c'
 }

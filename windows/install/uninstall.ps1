@@ -1,9 +1,9 @@
 ﻿# Removes AquaType, as administrator:
 #   powershell -ExecutionPolicy Bypass -File "C:\Program Files\AquaType\uninstall.ps1"
 # Everything in the install folder goes: the programs, data\, licenses\, x86\ and webgpu\ (the GPU's
-# onnxruntime_providers_webgpu.dll, dxcompiler.dll, D3D12\).  The personal memory (%USERPROFILE%\.aquatype) and the
-# settings (HKCU\Software\AquaType, with 運算方式's measurement) are kept; -Forget deletes them too, with the engine's log
-# (%LOCALAPPDATA%\AquaType).
+# onnxruntime_providers_webgpu.dll and dxcompiler.dll, and D3D12\ if an earlier build left it).  The personal memory
+# (%USERPROFILE%\.aquatype) and the settings (HKCU\Software\AquaType, with 運算方式's measurement) are kept; -Forget
+# deletes them too, with the engine's log (%LOCALAPPDATA%\AquaType).
 # For an install made with install.ps1 (development).  One made with Setup.exe is removed in Settings > Apps.
 param([string]$Target = "$env:ProgramFiles\AquaType", [switch]$Forget)
 $ErrorActionPreference = 'Continue'

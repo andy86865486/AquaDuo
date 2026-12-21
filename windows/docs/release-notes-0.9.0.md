@@ -1,0 +1,205 @@
+# AquaType for Windows 0.9.0 測試版：release 草稿
+
+狀態：草稿，2026-12-21。**還沒發布**。發布要等使用者在 i5-3570＋RX 6500 XT 那台實測通過、並親口同意。
+第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節以後是發布的人自己看的，不貼。標「待定」的地方要先決定。
+
+---
+
+## 1. Release 內文（草稿）
+
+標題：`AquaType for Windows 0.9.0 測試版`
+
+AquaType Windows 版的第一個公開測試版。AquaType 是注音輸入法，即使按錯鍵，也能判斷你想輸入的內容，列出正確的字詞。
+Windows 版跟 Mac 版（[0.9.0](https://github.com/dio7153/AquaType/releases/tag/v0.9.0)）用同一個模型和詞庫，
+所有處理都在你的電腦上進行，不會連上網路。
+
+### 下載
+
+| 檔案 | 說明 |
+|---|---|
+| **AquaType-0.9.0-Setup.exe** | 安裝程式（約 221 MB） |
+| SHA256SUMS.txt | 檔案的 SHA-256 校驗碼 |
+
+安裝程式**沒有數位簽章**，執行時 Windows 會顯示「Windows 已保護您的電腦」，請按「其他資訊」→「仍要執行」。
+移除請到 Windows 的「設定」>「應用程式」。安裝、設定與移除的步驟請參閱
+[Windows 版說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md)。<!-- 待定：標籤名稱 -->
+
+### 系統需求
+
+- 64 位元（x64）的 Windows 10 或 Windows 11。不支援 ARM 版的 Windows。
+- 有 AVX2 的 CPU 最順。比較舊的 CPU 也能裝，但只用 CPU 時候選會明顯延遲；有獨立顯示卡的話可以改用顯示卡
+  （需要 Windows 10 1909 或以上版本）。
+
+### Windows 版的特色
+
+- **運算方式：** 「自動」「CPU」「顯示卡」三選一。安裝的最後會量測這台電腦用哪個比較快，「自動」照結果選；
+  CPU 較舊、但有獨立顯示卡的電腦，改用顯示卡也能打得順。
+- **支援比較舊的 CPU：** 自動挑合適的版本（AVX2、AVX、SSE4.1）。
+- **不打擾遊戲：** AquaType 以較低的優先權執行，沒在打字時不佔資源；全螢幕遊戲在前景時，會自動降低負載。
+- **可選的微軟注音習慣：** 標點符號可以改用微軟注音的按法（例如 Ctrl＋' 打出頓號）、左右 Shift 分開設定、
+  每個程式各自記住中英模式、空白鍵翻頁。
+- **一個安裝程式：** 64 位元和 32 位元的程式都能用；更新時直接執行新版的安裝程式；移除時可以選擇保留或刪除個人記憶。
+
+### 測試版須知
+
+- 這是測試版，可能仍有問題。如果遇到問題，請到 [Issues](https://github.com/andy86865486/AquaType/issues) 回報，
+  並附上 Windows 版本、CPU 和顯示卡型號。<!-- 待定：這個 fork 目前沒開 Issues -->
+- 已知限制請參閱 [Windows 版說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md#已知限制)。
+- 安裝檔很大，因為模型、詞庫和顯示卡元件都包含在內，安裝時不需要連上網路。
+- 移除時預設保留個人記憶；選擇刪除的話，個人記憶無法復原。
+<!-- 待定：i5-3570 實測的結果（顯示卡模式玩遊戲時打字會不會讓遊戲頓）。 -->
+
+### 授權
+
+- 文字服務與設定視窗衍生自鼠鬚管（Squirrel），以 GPL-3.0 發布；這個版本的完整原始碼就是這個 Release 的標籤。
+- 引擎與解碼器以 Apache-2.0 發布。
+- 模型以 CC BY-NC 4.0 發布，**僅限非商業用途**。
+- ONNX Runtime 與它的 WebGPU 元件（Microsoft，MIT）、DirectXShaderCompiler（Microsoft，LLVM Release License 和 MIT）。
+- 字典資料來自多個開放來源，各依其授權使用。完整的授權條文在安裝後的「C:\Program Files\AquaType\licenses」。
+
+---
+
+The first public beta of AquaType for Windows, a Zhuyin input method. Even if you press the wrong keys, AquaType
+determines what you meant to type and suggests the right words. It uses the same model and dictionaries as the Mac
+version and runs entirely on your PC, offline.
+
+**Download:** AquaType-0.9.0-Setup.exe (about 221 MB). The installer is not code-signed: when Windows shows "Windows
+protected your PC", click "More info", then "Run anyway". Uninstall it from Settings > Apps.
+
+**Requirements:** 64-bit (x64) Windows 10 or 11. A CPU with AVX2 works best; on older CPUs a discrete graphics card
+keeps typing smooth (Windows 10 1909 or later).
+
+This is a beta and may still have issues. The model is licensed under CC BY-NC 4.0, for non-commercial use only.
+
+---
+
+## 2. SHA256（草稿）
+
+目前 `dist\AquaType-0.9.0-Setup.exe`（231,760,998 bytes，2026-12-21 16:46 編的，WebGPU 元件已換成 0.5.0、沒有
+`D3D12\`）的 SHA256：
+
+```
+861b57869a8b0ac83f16471aaf9001ea9cd46ad3010ea3e592bfa70c13cfe8af  AquaType-0.9.0-Setup.exe
+```
+
+- **每次重編都會變**，所以這一行只是格式範例，不能拿來發布。
+- 這個 Setup.exe 是用還沒 commit 的工作目錄（這次的修改）和 d4893bb 時的建置編的，可以拿去 i5-3570 實測，但發布用的
+  要照 §5 第 5 步從乾淨的樹重編。
+- 之前那個含 Agility SDK 預覽版的 Setup.exe（d8f7fe79…，224 MB）已被這次重編取代，不要再用。
+- `SHA256SUMS.txt` 照 Mac 版的格式：每行「64 個十六進位字元、兩個空白、檔名」，結尾換行。最後的 Setup.exe 編好後用：
+
+  ```powershell
+  $h = (Get-FileHash dist\AquaType-0.9.0-Setup.exe -Algorithm SHA256).Hash.ToLower()
+  [IO.File]::WriteAllText("dist\SHA256SUMS.txt", "$h  AquaType-0.9.0-Setup.exe`n")
+  ```
+
+## 3. D3D12 Agility SDK：發布前要決定（授權檢查的結論）
+
+`stage.ps1` 現在附的 `webgpu\D3D12\D3D12Core.dll`、`d3d12SDKLayers.dll` 是 D3D12 Agility SDK **1.721.3 預覽版**
+（NuGet `Microsoft.Direct3D.D3D12` 1.721.3-preview，2026-07-30；`D3D12Core.dll` 跟套件裡的 x64 版位元組數相同，
+`d3d12SDKLayers.dll` 多 40 bytes）。查了原始條款：
+
+- **預覽版的授權不允許散布。** 套件的 LICENSE.txt（NuGet 授權頁，10,233 bytes，跟套件裡的同大小）是「Microsoft
+  Software License Terms – Microsoft DirectX」的預覽版：
+  - 第 4 條 (e) 禁止分享、發布、散布軟體，或交給第三方；**沒有**正式版那一節「Distributable Code」。
+  - 第 2 條「Time-sensitive software」：授權在正式版推出 30 天後終止。正式版 1.621.0 已在 2026-12-01 推出
+    （Shader Model 6.10 升為正式），所以這份授權大約到 2026-12-31。
+  - 第 5 條：預覽版，可能不正常運作。
+- **wheel 的授權檔沒有涵蓋它。** `licenses\webgpu\ThirdPartyNotices.txt` 完全沒提到 D3D12 或 Agility；wheel 的
+  `LICENSE` 是 MIT。Microsoft 自己把這兩個 DLL 放進 MIT 的 wheel，但 Agility SDK 本身的條款明寫不能再散布，
+  MIT 涵不涵蓋這兩個 DLL 並不清楚，不適合拿來公開發布。
+- **SDKLayers 是除錯層。** Microsoft 的 Agility SDK 入門文件要開發者把 `D3D12SDKLayers.dll` 從安裝程式拿掉；
+  D3D12 Redistributable 規格說它只給開發用的電腦，不該裝到使用者的電腦。只拿掉 SDKLayers、留下 Core 的情況沒測過。
+- **ONNX Runtime 已經改用正式版。** main 在 2026-12-10 改成正式版 Agility 1.621.0，並在套件裡附 DXC v1.10.2611
+  （#34403），但還沒發布新版的 wheel：PyPI 最新仍是 0.6.0，準備 0.6.1 的分支也還是 1.721.3 預覽版。
+- **0.5.0 以前的 wheel 沒有 Agility。** 把 Agility 打包進 wheel 的是 #32795（2026-10-21 合併），但 `plugin-ep-webgpu/v0.5.0`
+  標籤（2026-10-27）的 release pipeline、`_packaging_utils.py`、`build_wheel.py` 都還沒有 Agility，v0.6.0 才有。
+  0.5.0 和 0.6.0 要求的 ONNX Runtime 都是 1.24.4 以上（引擎用 1.29）。
+- **正式版的條件**（1.621.0 的 LICENSE.txt，「Distributable Code」一節）：只有套件裡「distributable files.txt」列出的
+  檔案可以散布（這個 93 bytes 的檔案沒讀到，要下載套件）；要在應用程式裡加上主要功能；要讓使用者同意保護 Microsoft
+  程度不低於原授權的條款；要為散布和使用保障 Microsoft（indemnify）；不能用 Microsoft 的商標暗示背書。
+
+選項（使用者交給我決定，2026-12-21 選了 **A**，已照做，見表下）：
+
+| | 做法 | 授權 | 要做的事 |
+|---|---|---|---|
+| A（建議） | 改用 `onnxruntime-ep-webgpu` **0.5.0**：Microsoft 的 MIT wheel，release 流程沒開 Agility（v0.5.0 標籤的 pipeline 沒有 `--use_dawn_agility_sdk`，wheel 13.6 MB，0.6.0 是 18.1 MB），所以不需要 `D3D12\` | 只剩 MIT 和 DXC 的 NCSA／MIT | 下載 wheel（PyPI，13.6 MB）確認沒有 `D3D12\`；在這台測顯示卡（開發人員模式關；開的情況要使用者按 UAC 打開）；更新 `stage.ps1` 的 SHA256 表和 README；Setup.exe 小約 11 MB |
+| B | 留 0.6.0 plugin，拿掉整個 `D3D12\`，解碼器在開發人員模式開啟時不用顯示卡 | 同上 | 改程式（偵測開發人員模式，退回 CPU）；開發人員模式開啟的人不能用顯示卡 |
+| C | 等 Microsoft 發布附正式版 Agility 1.621.0 的 wheel | 正式版條款：可以散布 `distributable files.txt` 列的檔案，有上面那些條件 | 日期未知；要加使用者同意的條款頁和 indemnify；拿掉 SDKLayers；開發人員模式開、關都要測 |
+| D | 只把 `D3D12Core.dll` 換成正式版 1.621.0 | — | **大概不行**：0.6.0 plugin 編譯時要的是 SDK 721 版，版本不合時 Microsoft 文件說建立裝置會失敗 |
+| E | 照現在附預覽版 | 預覽版條款不允許 | 不建議 |
+
+**照 A 做了的事（2026-12-21）：**
+- 從 PyPI 下載 0.5.0 的 wheel（SHA256 `713b94e7…5b61`，跟 PyPI 公布的一致）：裡面只有 `onnxruntime_providers_webgpu.dll`
+  （1.31.0.20261029.3，Microsoft 簽章有效）、`dxcompiler.dll` 1.8、`LICENSE`（MIT，跟 0.6.0 同一份）、`ThirdPartyNotices.txt`，
+  **沒有 `D3D12\`**；DLL 裡也沒有 `AgilitySDK` 字串（0.6.0 的有 3 處）。
+- 實測（這台 Xeon＋RTX 3080，開發人員模式**關**，0.5.0 的 plugin 加 GitHub DXC 1.10，乾淨 20 句、每鍵都走顯示卡）：
+  第一名 17、前三名 20，每鍵 p50 75／p95 99 ms，沒有錯誤，跟 0.6.0 相同。
+- 開發人員模式**開**（使用者同意後暫時打開，測完關回來）：17、20，p50 74／p95 98 ms，沒有錯誤、沒有當掉。另外用 stage 出來的
+  那份 DLL、以及旁邊留著舊 `D3D12\` 的情況各測一次，都正常。
+- `..\webgpu-release` 換成新的一組（README 寫了來源和 SHA256），舊的一組整個搬到 `..\webgpu-release-0.6.0-agility-preview\`。
+- repo：`stage.ps1` 的 SHA256 表和說明、Setup 的 `[InstallDelete]`（更新時刪掉以前的測試版留下的 `webgpu\D3D12\`）、
+  `install.ps1`（同樣刪掉）、`uninstall.ps1` 的說明、NOTICE、`setup-readme.txt`、`compute-device-spec.md` §6／§8、
+  `installer-spec.md` §3／§4／§7。都還沒 commit。
+- Setup.exe 重編：221 MB（少 3 MB；`D3D12\` 壓縮後只佔這些），ISCC 沒有警告。
+- **還沒做：** 裝新的 Setup.exe 試打字。
+
+另外一件相關的事：`vcomp140.dll`（Visual Studio 的 OpenMP）的 Visual Studio 2022 授權也要求「讓使用者同意保護
+Microsoft 程度不低於原授權的條款」。安裝精靈現在的「說明與授權」只顯示、不要求同意（`installer-spec.md` §3 當初的判斷是
+不需要）。要不要加一頁「我同意」，也請使用者決定。
+
+出處（2026-12-21 讀的）：
+- 預覽版授權：<https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.721.3-preview/License>
+- 正式版授權：<https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.621.0/License>；套件的檔案清單（含
+  `distributable files.txt`）在 NuGet 的 catalog：
+  <https://api.nuget.org/v3/catalog0/data/2026.12.02.17.52.57/microsoft.direct3d.d3d12.1.621.0.json>
+- Agility SDK 入門（「Build and ship your game」那一段講 SDKLayers）：
+  <https://devblogs.microsoft.com/directx/gettingstarted-dx12agility/>
+- D3D12 Redistributable 規格（「D3D12 Debug Layer」）：<https://microsoft.github.io/DirectX-Specs/d3d/D3D12Redistributable.html>
+- ONNX Runtime：<https://github.com/microsoft/onnxruntime/pull/32253>、<https://github.com/microsoft/onnxruntime/pull/32795>、
+  <https://github.com/microsoft/onnxruntime/pull/34403>；0.6.0 的 wheel README（要開發人員模式，因為 SDK 是預覽版）：
+  `plugin-ep-webgpu/python/onnxruntime_ep_webgpu/README.md`，commit 2b68ec0
+- PyPI 版本清單：<https://pypi.org/project/onnxruntime-ep-webgpu/#history>
+- Visual Studio 2022 授權（Community 版，「Distribution Requirements」）：
+  <https://visualstudio.microsoft.com/license-terms/vs2022-ga-community/>
+- Inno Setup 授權：<https://jrsoftware.org/files/is/license.txt>
+
+## 4. 授權檔核對（2026-12-21）
+
+| 元件 | `windows/install/legal/` | 安裝後的 `licenses\` | 結果 |
+|---|---|---|---|
+| 文字服務、設定視窗（Squirrel，GPL-3.0） | NOTICE 第 1 條 | `LICENSE-GPL-3.0.txt` | 有 |
+| 引擎、解碼器（Apache-2.0） | NOTICE 第 2 條 | `LICENSE-Apache-2.0.txt`、`LICENSE` | 有 |
+| 模型（CC BY-NC 4.0） | NOTICE 第 2 條 | `LICENSE-CC-BY-NC-4.0.txt` | 有 |
+| ONNX Runtime（MIT） | NOTICE 第 3 條 | `LICENSE-onnxruntime.txt`、`ThirdPartyNotices-onnxruntime.txt` | 有 |
+| WebGPU plugin（MIT） | NOTICE 第 3 條 | `webgpu\LICENSE`、`ThirdPartyNotices.txt` | 有。換成 0.5.0 後，NOTICE、`setup-readme.txt`、`installer-spec.md` 已拿掉「D3D12 檔案也是 MIT」的說法 |
+| DXC（NCSA、MIT） | NOTICE 第 3 條 | `dxc\` | 有 |
+| `vcomp140.dll`（Visual Studio） | NOTICE 第 3 條 | — | 有提到；使用者同意條款的問題見 §3 |
+| 小麥注音（MIT） | 全文 | `THIRD-PARTY-LICENSES.txt` | 有 |
+| 教育部辭典（CC BY-ND 3.0 TW） | 出處＋授權連結 | 同左 | 有 |
+| 地球拼音、rime-essay（LGPL-3.0） | NOTICE 第 4 條 | `LICENSE-LGPL-3.0.txt`（連同 GPL-3.0 全文） | 有 |
+| pypinyin（MIT） | 全文 | `THIRD-PARTY-LICENSES.txt` | 有。pinyin-data、phrase-pinyin-data 只在 NOTICE 提到，沒有各自的 MIT 全文（同一位作者；Mac 版也一樣），可以補 |
+| Inno Setup 正體中文語言檔 | — | — | 不需要：Inno Setup 的授權不要求在安裝程式或產品裡標示；repo 裡的 `.isl` 保留了檔頭的署名 |
+| 其他詞庫來源（sc-dictionary、jieba、CC-CEDICT、維基百科、ICU、libchewing、Tatoeba、Chinese-Names-Corpus、中華郵政地址資料） | NOTICE 第 4 條、需要全文的有全文 | 同左 | 有，跟 Mac 版的同一段逐字相同 |
+
+## 5. 發布清單（每一步標了要不要使用者同意）
+
+1. ~~**授權決定**~~：§3 選了 A（2026-12-21）。還沒決定：`vcomp140.dll` 要不要加同意頁（要同意）。
+   - ~~開發人員模式**開**時測 0.5.0~~：通過（2026-12-21），測完已關回來。
+2. ~~依決定改檔案~~：做了（§3「照 A 做了的事」）。剩下這份草稿和 `windows/README.md` 的「待定」。
+3. **i5-3570＋RX 6500 XT 實測**（使用者做）：量測後「自動」選顯示卡、打字沒有可見延遲、玩遊戲時打字不讓遊戲頓、
+   Gemini 版留下的環境變數被清掉。結果寫進 release 內文。
+4. **commit**（要同意）：文件和授權檔的修改，本機 commit。不 commit DLL、Setup.exe、模型權重、`syl.onnx`。
+5. **從乾淨的樹重編**：`git status` 沒有修改；`windows\build-ort` 和 `windows\build32` 用這個 commit 重編
+   （`aq_decoder_copy` 也要建）；`build_setup.ps1`；ISCC 沒有警告；記下 Setup.exe 大小。
+6. 裝一次重編的 Setup.exe 試打字（這台），算 SHA256，寫 `SHA256SUMS.txt`。
+7. **標籤名稱**（要同意）：建議 `windows-v0.9.0`。`v0.9.0` 已經是 Mac 版（d5f1536，上游的 release），fork 上也有這個標籤，
+   不能重用。標籤要指向第 5 步編 Setup.exe 的那個 commit，GPL 要求的完整原始碼就是這個標籤。
+8. **push**（要同意）：`windows-onnx` 和標籤只 push 到使用者的 fork（andy86865486/AquaType），不碰上游。
+9. **在 fork 建 Release**（要同意）：先建成**草稿（draft）**檢查，再改成 **pre-release**（跟 Mac 版的「公開測試版」一樣，
+   不設成 latest）。標題、內文用第 1 節。
+10. **附檔**（要同意）：`AquaType-0.9.0-Setup.exe`、`SHA256SUMS.txt`，檔名只有 ASCII（GitHub 會把有空白或其他字元的
+    檔名改掉，Mac 的 `build_pkg.sh` 也是這樣規定）。GitHub 自動附的原始碼壓縮檔就是 GPL 的原始碼。
+11. **Issues**（要同意）：fork 目前沒開 Issues，release 內文和 README 都叫人去那裡回報。要開，或改寫回報方式。
+12. **主 README 要不要連到 Windows 版說明**（要同意）：`README.md` 是 Mac 版（上游）的頁面，這次沒有改它。
+13. 發布後：從 Release 頁面下載一次，核對 SHA256，在乾淨的電腦（或另一個帳號）裝一次。
