@@ -1,5 +1,5 @@
-; AquaType for Windows: the installer, one Setup.exe (windows/docs/installer-spec.md).  Pages: 歡迎, 說明與授權 (shown, no
-; "I agree"), the install - what install.ps1 does - then 量測這台電腦 for 運算方式「自動」 and 完成.
+; AquaType for Windows: the installer, one Setup.exe (windows/docs/installer-spec.md).  Pages: 歡迎, 授權合約 (我同意 /
+; 我不同意: no install without 我同意), the install - what install.ps1 does - then 量測這台電腦 for 運算方式「自動」 and 完成.
 ; Built by build_setup.ps1, which stages the install folder (stage.ps1) and runs
 ;   ISCC /DStaged=<dist\AquaType-win> /DAppVersion=<version> /DOutputDir=<dist> windows\install\AquaType.iss
 ; Inno Setup 6.7.3.  Saved as UTF-8 without a BOM, as Inno Setup reads it.
@@ -68,7 +68,10 @@ MinVersion=10.0
 ; them all.  Loaded files are renamed aside instead, as install.ps1 does (CurStepChanged below; installer-spec §6.2).
 CloseApplications=no
 RestartApplications=no
-InfoBeforeFile=setup-readme.txt
+; The agreement people accept before installing (installer-spec §3): the terms Microsoft asks every user of vcomp140.dll
+; to agree to (Visual Studio 2022's Distributable Code), the model's non-commercial licence, and where AquaType goes and
+; how it is removed.  stage.ps1 installs the same text as licenses\LICENSE-AGREEMENT.txt.  A silent install accepts it.
+LicenseFile=setup-license.txt
 WizardStyle=modern dynamic
 ShowLanguageDialog=no
 SetupLogging=yes
@@ -81,9 +84,8 @@ Name: "zh_TW"; MessagesFile: "inno\ChineseTraditional.isl"
 [Messages]
 ; Inno's messages know [name] and [name/ver] but not [ver]: the version is put in by the preprocessor.
 WelcomeLabel2=AquaType 是 Windows 的注音輸入法，使用標準注音鍵盤（大千式）。輸入一整句注音後，AquaType 會用在這台電腦上執行的語言模型轉換成中文；按錯鍵時，候選中也會列出修正後的句子。%n%n系統需求：64 位元的 Windows 10 或 Windows 11。CPU 有 AVX2 的話最順；比較舊的 CPU 可以改用顯示卡，安裝的最後會量測這台電腦該用哪個。%n%n隱私權：AquaType 完全離線，只在這台電腦上執行，不會連線到網際網路，也不會傳送任何資料。你送出的字詞會連同當時按下的按鍵、次數和時間記錄在這台電腦上，稱為「個人記憶」，用來調整候選的順序。%n%n這是 AquaType {#AppVersion} 測試版。
-WizardInfoBefore=說明與授權
-InfoBeforeLabel=安裝前請閱讀以下說明和授權條款。
-InfoBeforeClickLabel=準備好後，請按一下 [安裝]。
+LicenseLabel=安裝前請閱讀以下授權合約。
+LicenseLabel3=請閱讀以下授權合約。選「我同意」後，才能按一下 [安裝]。
 FinishedHeadingLabel=AquaType 安裝完成
 
 [InstallDelete]
@@ -628,8 +630,9 @@ var
   Text: String;
   Delta: Integer;
 begin
-  if CurPageID = wpInfoBefore then
-    { the last page before the install, with no Ready page (DisableReadyPage's help: Inno leaves it 下一步) }
+  if CurPageID = wpLicense then
+    { the last page before the install, with no Ready page (DisableReadyPage's help: Inno leaves it 下一步); Inno keeps
+      it disabled until 我同意 is chosen }
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall)
   else if CurPageID = MeasurePage.ID then begin
     { after the install there is nothing to go back to }

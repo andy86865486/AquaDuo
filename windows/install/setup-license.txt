@@ -1,0 +1,38 @@
+﻿AquaType 授權合約
+
+請閱讀以下條款。按「我同意」，表示你同意這些條款，才能安裝 AquaType。第三條是 Microsoft 要求每位使用者都要同意的條款，只適用於該條所列的 Microsoft 元件；其他各條說明 AquaType 各部分的授權，不會限制那些授權給你的權利。
+
+一、AquaType 的組成和授權
+AquaType 由下列元件組成，各元件依其授權條款提供。各授權條款的全文和完整出處說明，位於安裝後 AquaType 資料夾中的「licenses」。
+・文字服務與設定視窗：衍生自鼠鬚管（Squirrel，著作權屬於佛振及鼠鬚管貢獻者），依 GNU 通用公共授權條款第 3 版（GPL-3.0）提供。每個版本都會公開完整原始碼。
+・引擎與解碼器：依 Apache License 2.0 提供。
+・ONNX Runtime 和它的 WebGPU 元件（Microsoft）：依 MIT License 提供。
+・DirectXShaderCompiler（Microsoft）：依 LLVM Release License（University of Illinois/NCSA）和 MIT License 提供。
+・詞庫資料：取自小麥注音、教育部辭典（萌典）、sc-dictionary、Rime 地球拼音、pypinyin、jieba、CC-CEDICT、維基百科、ICU 等來源，依各來源的授權條款使用。其中 Rime 地球拼音依 GNU 較寬鬆公共授權條款第 3 版（LGPL-3.0）提供。
+本合約不會對這些元件增加任何限制。你依上述授權享有的權利，例如 GPL-3.0 允許的修改和散布，不受本合約影響。
+
+二、模型只限非商業用途
+AquaType 的模型（安裝資料夾中 data\decoder 裡的注音模型和語言模型）依創用 CC 姓名標示-非商業性 4.0 國際（CC BY-NC 4.0）授權條款提供：你可以為非商業目的使用、分享和改作，並須標示出處；不得用於商業目的。授權全文在「licenses」中的 LICENSE-CC-BY-NC-4.0.txt。
+
+三、Microsoft 元件
+AquaType 附帶 Microsoft Visual C++ 的 OpenMP 執行階段（vcomp140.dll），依 Microsoft Visual Studio 2022 授權條款中「可散布程式碼」的規定隨 AquaType 散布。對這個元件，你同意：
+1. 它是授權你使用，不是出售給你。除了本合約給你的權利，Microsoft 保留其他所有權利。
+2. 只能作為 AquaType 的一部分使用。不得單獨分享、發布、出租或出借它，不得把它當作獨立的產品提供給他人，也不得把它或本合約轉讓給第三人。你可以把它當作 AquaType 的一部分，連同 AquaType 一起轉散布；這時，你要讓接收的人也同意本條的條款。
+3. 不得規避它的技術限制；不得對它進行還原工程、解編或反組譯，或以其他方式試圖取得它的原始碼。
+4. 不得移除、淡化、封鎖或修改其中 Microsoft 或其供應商的任何聲明。
+5. 不得以違法的方式使用它，並須遵守適用於它的國內和國際出口法規。
+6. 它依「現狀」授權，使用的風險由你自行承擔。Microsoft 不提供任何明示的擔保、保證或條件；在當地法律允許的範圍內，Microsoft 排除適售性、特定用途適用性及未侵權的默示擔保。Microsoft 沒有義務提供支援。
+7. 你只能向 Microsoft 及其供應商請求最多 5 美元的直接損害賠償，不能請求其他任何損害賠償，包括衍生性損害、利潤損失、特殊損害、間接損害或附隨損害。
+如果你所在地的法律給你更多權利（例如消費者權益），本條不會減少那些權利。
+
+四、免責聲明
+AquaType 依「現狀」提供，不附帶任何明示或默示的擔保，包括但不限於適售性及特定用途適用性的擔保。在法律允許的範圍內，AquaType 的作者和貢獻者不對使用或無法使用 AquaType 所造成的任何損害負責。
+
+────────────
+附註（不屬於上述條款）
+
+安裝位置
+AquaType 會安裝在 Program Files 資料夾中的「AquaType」（通常是 C:\Program Files\AquaType），這台電腦上的所有使用者都可以使用。安裝程式會把「AquaType 注音」加到執行安裝的這個帳號的鍵盤清單；其他帳號請在 Windows 設定的「時間與語言」，從中文（台灣）的語言選項加入鍵盤。每位使用者的設定存在登錄檔的 HKEY_CURRENT_USER\Software\AquaType，個人記憶存在各自使用者資料夾中的「.aquatype」資料夾。
+
+移除 AquaType
+在 Windows 設定的「應用程式」找到 AquaType，選「解除安裝」。移除時會問要不要一併刪除你的個人記憶、設定和記錄檔；預設保留，之後重新安裝會沿用。

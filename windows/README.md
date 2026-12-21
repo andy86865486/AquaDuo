@@ -23,7 +23,9 @@ Windows 版跟 Mac 版用同一個模型和詞庫，所有處理都在你的電�
 2. 打開下載的檔案。安裝程式沒有數位簽章，Windows 會顯示「Windows 已保護您的電腦」：按一下「其他資訊」，確認應用程式
    名稱是「AquaType-0.9.0-Setup.exe」，然後按一下「仍要執行」。
 3. 「使用者帳戶控制」詢問是否允許變更時，按一下「是」。安裝需要系統管理員權限，因為 AquaType 會安裝給這台電腦的所有使用者。
-4. 依照畫面上的指示完成安裝：歡迎 →「說明與授權」→ 安裝 →「量測這台電腦」→ 完成。
+4. 依照畫面上的指示完成安裝：歡迎 →「授權合約」→ 安裝 →「量測這台電腦」→ 完成。在「授權合約」頁要選「我同意」，
+   才能按「安裝」。合約之後也可以在「C:\Program Files\AquaType\licenses\LICENSE-AGREEMENT.txt」再看。
+   用 `/SILENT` 或 `/VERYSILENT` 安靜安裝時，不會顯示這一頁，視為同意合約。
 
 > [!TIP]
 > 想確認下載的檔案完整、沒被改過，可以在 PowerShell 執行下面的指令，把結果跟 Release 頁面的 SHA256SUMS.txt 對照：
@@ -115,6 +117,8 @@ AquaType 不會連上網路，所以不會自己檢查更新。新版本會發�
 - ONNX Runtime 與它的 WebGPU 元件（Microsoft）以 MIT 授權發布；DirectXShaderCompiler（Microsoft）以 LLVM Release
   License 和 MIT 授權發布。
 - 字典資料來自多個開放來源，各依其授權發布。
+- 安裝時要同意的「授權合約」，包括 Microsoft 元件（`vcomp140.dll`）的條款，以及模型只限非商業用途；它不會對其他元件
+  增加限制。
 
 完整的授權條文與資料出處，位於安裝後的「C:\Program Files\AquaType\licenses」，原始碼中則在
 [windows/install/legal](install/legal)。

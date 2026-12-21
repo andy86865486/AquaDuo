@@ -2,7 +2,8 @@
 #   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _avx / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\char_readings_tw.tsv  data\terra_pinyin.dict.yaml
 #   webgpu\* (onnxruntime_providers_webgpu.dll, dxcompiler.dll: the GPU for 運算方式, in AQ_WITH_ORT builds)
 #   install.ps1  uninstall.ps1  user.ps1 (development installs; Setup.exe, built from this folder by build_setup.ps1, takes only user.ps1)
-#   licenses\* (windows\install\legal's NOTICE.txt and THIRD-PARTY-LICENSES.txt, the licence texts that apply to Windows)
+#   licenses\* (windows\install\legal's NOTICE.txt and THIRD-PARTY-LICENSES.txt, the licence texts that apply to Windows,
+#   and setup-license.txt - the agreement Setup.exe shows - as LICENSE-AGREEMENT.txt)
 #   powershell -File windows\install\stage.ps1 [-Build <build folder>] [-WebGpu <folder>]
 # -Build: the 64-bit build to take the binaries from (default windows\build), e.g. windows\build-ort for one configured
 # with -DAQ_WITH_ORT=ON, which also ships onnxruntime.dll and data\decoder\syl.onnx.
@@ -73,6 +74,7 @@ Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1", "$PSScript
 # NOTICE.txt and THIRD-PARTY-LICENSES.txt (windows/docs/installer-spec.md §6.7), with the licence texts that apply here.
 Copy-Item "$repo\LICENSE" "$out\licenses"
 Copy-Item "$PSScriptRoot\legal\NOTICE.txt", "$PSScriptRoot\legal\THIRD-PARTY-LICENSES.txt" "$out\licenses"
+Copy-Item "$PSScriptRoot\setup-license.txt" "$out\licenses\LICENSE-AGREEMENT.txt"   # the agreement Setup.exe asks people to accept, kept to read again
 Copy-Item "$repo\packaging\legal\LICENSE-Apache-2.0.txt", "$repo\packaging\legal\LICENSE-CC-BY-NC-4.0.txt", "$repo\packaging\legal\LICENSE-LGPL-3.0.txt" "$out\licenses"
 Copy-Item "$repo\third_party\squirrel\LICENSE.txt" "$out\licenses\LICENSE-GPL-3.0.txt"     # the text service and the settings window
 $size = (Get-ChildItem -Recurse $out | Measure-Object Length -Sum).Sum / 1MB

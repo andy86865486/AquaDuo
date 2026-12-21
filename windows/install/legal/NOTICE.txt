@@ -6,6 +6,9 @@ named here is in this folder: LICENSE-GPL-3.0.txt, LICENSE-LGPL-3.0.txt,
 LICENSE-Apache-2.0.txt, LICENSE-CC-BY-NC-4.0.txt, LICENSE-onnxruntime.txt (with
 ThirdPartyNotices-onnxruntime.txt), webgpu\ and dxc\, and THIRD-PARTY-LICENSES.txt
 for the data whose licences ask for their own notice to be reproduced.
+LICENSE-AGREEMENT.txt is the agreement accepted when installing (in Traditional
+Chinese): the terms Microsoft asks for vcomp140.dll (section 3 below) and the model's
+non-commercial licence.  It adds no restriction to any other part.
 
 1. The text service and the settings window (AquaTypeTSF.dll, x86\AquaTypeTSF.dll
    and AquaTypeSettings.exe) carry the input method of AquaType for Mac - a modified

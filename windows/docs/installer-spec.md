@@ -11,7 +11,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 - `windows/install/build_setup.ps1`：打包的人執行，先跑 `stage.ps1`，再跑 Inno Setup 的編譯器 `ISCC.exe`，輸出到 `dist\`。
 - `windows/install/user.ps1`：每個使用者自己的步驟（鍵盤清單、登入時啟動、環境變數；移除時也可以刪個人記憶、設定和記錄檔）。
   安裝精靈、`install.ps1`、`uninstall.ps1` 共用這一份。
-- `windows/install/setup-readme.txt`：「說明與授權」頁的內容。
+- `windows/install/setup-license.txt`：「授權合約」頁的內容（要選「我同意」才能安裝），也裝成 `licenses\LICENSE-AGREEMENT.txt`。
 - `windows/install/legal/`：Windows 版的 `NOTICE.txt` 和 `THIRD-PARTY-LICENSES.txt`（Mac 的在 `packaging/legal/`，不動）。
 - 引擎多一個指令 `AquaTypeEngine --command measure-status`（§6.4），給量測頁判斷要不要重新量測。
 
@@ -45,28 +45,35 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 
 ## 3. 頁面
 
-照 Mac 的 `.pkg`（`packaging/build_pkg.sh`）：歡迎 → 說明與授權（只顯示，不必按「同意」）→ 安裝 → 量測 → 完成。
+照 Mac 的 `.pkg`（`packaging/build_pkg.sh`）：歡迎 → 授權合約（要選「我同意」）→ 安裝 → 量測 → 完成。
 
 1. **歡迎**：AquaType 是什麼、系統需求、隱私權（完全離線）。跟 Mac 的歡迎頁同樣內容，改成 Windows 的說法。
    Inno Setup 6 預設跳過歡迎頁，要設 `DisableWelcomePage=no`（第一版漏了，實機測試發現）。版本號用 ISPP 的
    `{#AppVersion}` 寫進去：Inno Setup 的訊息只認得 `[name]`、`[name/ver]`，不認得 `[ver]`（重測發現）。
-2. **說明與授權**（`setup-readme.txt`，用 Inno Setup 的 `InfoBeforeFile`，它只顯示，不像 `LicenseFile` 要選「我同意」）：
-   按鈕是「安裝」（§6.3）。
-   - 安裝位置、移除方式。
-   - 授權：
-     - 文字服務和設定視窗：衍生自鼠鬚管（Squirrel），GPL-3.0（`composer` 照 `SquirrelInputController.swift` 移植；
-       commit ae7c20e 起安裝包就附 GPL-3.0 全文，README 也這樣寫）。2026-12-21 使用者決定照 repo 保留。
-     - 引擎與解碼器：Apache-2.0。
-     - 語言模型：CC BY-NC 4.0，僅限非商業用途。
-     - ONNX Runtime：MIT。
-     - WebGPU 元件（ONNX Runtime 的 WebGPU plugin）：MIT。0.6.0 附的 D3D12 Agility SDK（預覽版）不能散布，2026-12-21 改用
-       不帶它的 0.5.0（`compute-device-spec.md` §6）。
-     - DirectXShaderCompiler：LLVM Release License（NCSA）和 MIT。
-     - 詞庫資料：各來源的授權（小麥注音、教育部辭典、Rime 地球拼音（LGPL-3.0）等）。
-     - 全文和完整出處在安裝後的 `licenses\`。
-   - 免責聲明。
-   - 沒有要使用者同意的條款：WebGPU 元件用的是 MIT 版（`compute-device-spec.md` §6 第 1 條），GPL-3.0 本身也說執行程式
-     不必接受它。
+2. **授權合約**（`setup-license.txt`，用 Inno Setup 的 `LicenseFile`）：要選「我同意」才能按「安裝」（§6.3）。預設選的是
+   「我不同意」，這時「安裝」是灰的（Inno Setup 自己的行為）。2026-12-21 使用者決定加這一頁，取代原本只顯示、不必按同意的
+   「說明與授權」頁（`setup-readme.txt`，已刪），頁數不變。
+   - 為什麼要同意：`vcomp140.dll` 是 Visual Studio 2022 的可散布程式碼。這台用 Build Tools 2022 編譯，它的授權是 Visual Studio
+     Community／Professional／Enterprise 的補充授權，散布條件照 Visual Studio Community 2022 授權（EULAID
+     `VS_Comm_2022_ENU.1033`）第 4 條「Distributable Code」：要讓散布者和使用者同意「保護它不低於原授權」的條款。出處和逐條
+     對照：`release-notes-0.9.0.md` §3。
+   - 內容：
+     - 第一條：各元件和授權（同原本的「說明與授權」）。寫明本合約不對它們增加任何限制：GPL-3.0 §10 禁止加上更多限制，
+       CC BY-NC 4.0 §2(a)(5)(B) 禁止下游限制。
+       - 文字服務和設定視窗：衍生自鼠鬚管（Squirrel），GPL-3.0（`composer` 照 `SquirrelInputController.swift` 移植；
+         commit ae7c20e 起安裝包就附 GPL-3.0 全文，README 也這樣寫）。2026-12-21 使用者決定照 repo 保留。
+       - 引擎與解碼器：Apache-2.0。ONNX Runtime 和它的 WebGPU 元件：MIT（0.6.0 附的 D3D12 Agility SDK 預覽版不能散布，
+         2026-12-21 改用不帶它的 0.5.0，`compute-device-spec.md` §6）。DirectXShaderCompiler：LLVM Release License（NCSA）和
+         MIT。詞庫資料：各來源的授權（小麥注音、教育部辭典、Rime 地球拼音（LGPL-3.0）等）。全文和完整出處在 `licenses\`。
+     - 第二條：模型（`data\decoder` 裡的注音模型和語言模型）CC BY-NC 4.0，只限非商業用途。
+     - 第三條：Microsoft 元件（`vcomp140.dll`）的條款，只套在這個檔案：授權不是出售、只能作為 AquaType 的一部分使用（可以
+       連同 AquaType 轉散布，接收的人也要同意）、不得規避技術限制或還原工程、不得移除聲明、守法和出口法規、依現狀提供、
+       損害賠償最多 5 美元直接損害；當地法律給的更多權利不受影響。對應 Community 授權的 Scope of License、Support、
+       Export Restrictions、Disclaimer of Warranty、Limitation on Damages。
+     - 第四條：AquaType 的免責聲明。
+     - 附註（不屬於條款）：安裝位置、移除方式（原本「說明與授權」頁的兩段）。
+   - 同一份文字裝到 `licenses\LICENSE-AGREEMENT.txt`（`stage.ps1`），之後還看得到。
+   - **安靜安裝**（`/SILENT`、`/VERYSILENT`）不顯示這一頁，Inno Setup 視為同意。
    - Mac 的說明裡有、Windows 沒有的拿掉：MLX、librime（Windows 版沒有這兩個）。
 3. **安裝**：做的事跟 `install.ps1` 一樣（§4）。
 4. **量測這台電腦**（§5）。
@@ -111,6 +118,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 - 更新安裝、而且已經量過、硬體也沒變（`ComputeMeasure` 的 `CpuName`／`GpuName` 跟現在的一樣，同 `compute.cpp` 的
   `hardware_changed()`）：勾選框預設**不勾**，顯示上次的結果。硬體變了就預設勾選，並說明原因。
 - 安靜安裝（`/SILENT`、`/VERYSILENT`）不量測；「自動」照 `compute-device-spec.md` §4.3 第 5 條（還沒量測）決定。
+  安靜安裝也不顯示授權合約頁，視為同意（§3）。
 - 完成頁顯示結論，例如「這台電腦建議用：顯示卡（CPU 每鍵 420 毫秒，顯示卡 60 毫秒）」；沒量或沒量成功就說怎麼之後再量。
   運算方式不是「自動」時，跟設定 App 一樣提醒要改選「自動（建議）」才會照量測結果。
 
@@ -136,7 +144,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 ### 6.3 固定安裝位置，少幾頁
 - 安裝位置固定在 `%ProgramFiles%\AquaType`，不顯示選資料夾的頁面（`install.ps1` 也是固定的，Mac 也是）。
 - 不顯示開始功能表資料夾的頁面（捷徑直接放在「程式集」，跟 `install.ps1` 一樣，更新時不會多一個）。
-- 不顯示「準備安裝」頁：「說明與授權」頁的按鈕直接是「安裝」。`DisableReadyPage=yes` 不會自己改按鈕的字（文件明寫），
+- 不顯示「準備安裝」頁：「授權合約」頁（原本是「說明與授權」頁）的按鈕直接是「安裝」。`DisableReadyPage=yes` 不會自己改按鈕的字（文件明寫），
   要在 `CurPageChanged` 改（第一版漏了，實機測試發現）。
 - 只支援 64 位元 Windows 10、11 的 x64 電腦（`ArchitecturesAllowed=x64os`）。ARM64 的 Windows 上，x64 的文字服務只會
   載入到模擬執行的 x64 程式裡，所以不裝。
@@ -194,6 +202,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
   - `NOTICE.txt`：Windows 的元件和路徑（文字服務和設定視窗 GPL-3.0；引擎、解碼器 Apache-2.0；模型 CC BY-NC 4.0；
     ONNX Runtime、WebGPU plugin、DXC、`vcomp140.dll`；詞庫資料）。
   - `THIRD-PARTY-LICENSES.txt`：Mac 那份裡詞庫資料和創用 CC 的部分（Windows 一樣用），拿掉 librime 和 MLX 的部分。
+  - `LICENSE-AGREEMENT.txt`：授權合約頁的條款（`setup-license.txt`），NOTICE 開頭有說明（2026-12-21）。
 - `stage.ps1` 改用這兩份，不再附 `LICENSE-MLX.txt`。GPL-3.0、LGPL-3.0（地球拼音）、Apache-2.0、CC BY-NC 4.0 的全文照附。
 - 從舊的腳本安裝更新時，安裝資料夾裡的 `LICENSE-MLX.txt` 會被刪掉。
 
@@ -276,3 +285,10 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 - 還沒看：重開機後 `.old-*` 消失、AquaType 還在而且能打字（R5，等下次自然重開機）。
 - 附帶觀察（不是安裝精靈的事）：還原個人記憶時，還載入著文字服務的程式會立刻把引擎叫起來，讀到還原前的空資料；
   還原後要再停一次引擎。
+
+授權合約頁，2026-12-21（這台 Xeon）：
+- `build_setup.ps1`：Setup.exe 221 MB，ISCC 68 秒，沒有警告；`licenses\LICENSE-AGREEMENT.txt` 跟 `setup-license.txt` 逐位元相同。
+- `/DPreview` 版開到這一頁看：標題「授權合約」，條款文字（UTF-8）顯示正常；預設選「我不同意」，「安裝」是灰的；選「我同意」後
+  「安裝」可以按。按「取消」→「是」結束，沒有安裝任何東西。附註那段在背景捲不下去，沒看到畫面（檔案內容核對過）。
+  （預覽版編譯時有兩個「變數沒用到」的提示，只在 `/DPreview` 的分支，正式版沒有。）
+- 正式版還沒實機裝過這一頁。

@@ -56,6 +56,8 @@ Windows 版跟 Mac 版（[0.9.0](https://github.com/dio7153/AquaType/releases/ta
 - 模型以 CC BY-NC 4.0 發布，**僅限非商業用途**。
 - ONNX Runtime 與它的 WebGPU 元件（Microsoft，MIT）、DirectXShaderCompiler（Microsoft，LLVM Release License 和 MIT）。
 - 字典資料來自多個開放來源，各依其授權使用。完整的授權條文在安裝後的「C:\Program Files\AquaType\licenses」。
+- 安裝時要同意「授權合約」：裡面有 Microsoft 元件（`vcomp140.dll`）的條款，並重申模型只限非商業用途；它不會對其他元件
+  增加限制。
 
 ---
 
@@ -75,17 +77,17 @@ This is a beta and may still have issues. The model is licensed under CC BY-NC 4
 
 ## 2. SHA256（草稿）
 
-目前 `dist\AquaType-0.9.0-Setup.exe`（231,760,998 bytes，2026-12-21 16:46 編的，WebGPU 元件已換成 0.5.0、沒有
-`D3D12\`）的 SHA256：
+目前 `dist\AquaType-0.9.0-Setup.exe`（231,763,247 bytes，2026-12-21 20:51 編的：WebGPU 元件是 0.5.0、沒有 `D3D12\`，
+有「授權合約」頁）的 SHA256：
 
 ```
-861b57869a8b0ac83f16471aaf9001ea9cd46ad3010ea3e592bfa70c13cfe8af  AquaType-0.9.0-Setup.exe
+00954657e85bd6df4ed77d9834e085be18aaca10f1e77152626ae29861e1a613  AquaType-0.9.0-Setup.exe
 ```
 
 - **每次重編都會變**，所以這一行只是格式範例，不能拿來發布。
-- 這個 Setup.exe 是用還沒 commit 的工作目錄（這次的修改）和 d4893bb 時的建置編的，可以拿去 i5-3570 實測，但發布用的
+- 這個 Setup.exe 是用還沒 commit 的工作目錄（授權合約頁）和 d4893bb 時的建置編的，可以拿去 i5-3570 實測，但發布用的
   要照 §5 第 5 步從乾淨的樹重編。
-- 之前那個含 Agility SDK 預覽版的 Setup.exe（d8f7fe79…，224 MB）已被這次重編取代，不要再用。
+- 之前的 Setup.exe 都已被取代，不要再用：含 Agility SDK 預覽版的（d8f7fe79…，224 MB）、還沒有授權合約頁的（861b5786…）。
 - `SHA256SUMS.txt` 照 Mac 版的格式：每行「64 個十六進位字元、兩個空白、檔名」，結尾換行。最後的 Setup.exe 編好後用：
 
   ```powershell
@@ -145,8 +147,22 @@ This is a beta and may still have issues. The model is licensed under CC BY-NC 4
 - **還沒做：** 裝新的 Setup.exe 試打字。
 
 另外一件相關的事：`vcomp140.dll`（Visual Studio 的 OpenMP）的 Visual Studio 2022 授權也要求「讓使用者同意保護
-Microsoft 程度不低於原授權的條款」。安裝精靈現在的「說明與授權」只顯示、不要求同意（`installer-spec.md` §3 當初的判斷是
-不需要）。要不要加一頁「我同意」，也請使用者決定。
+Microsoft 程度不低於原授權的條款」。安裝精靈原本的「說明與授權」只顯示、不要求同意。
+**2026-12-21 使用者決定加「我同意」頁**：「說明與授權」改成「授權合約」頁（`windows/install/setup-license.txt`，Inno Setup 的
+`LicenseFile`），要選「我同意」才能按「安裝」；同一份文字裝到 `licenses\LICENSE-AGREEMENT.txt`。安靜安裝（`/SILENT`、
+`/VERYSILENT`）不顯示這一頁，Inno Setup 視為同意。根據：
+- 這台用 Visual Studio Build Tools 2022（17.14.45）編譯，附的 `vcomp140.dll`（14.44.35211.0）跟它
+  `VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.OpenMP\` 裡的逐位元相同。
+- Build Tools 的授權（<https://visualstudio.microsoft.com/license-terms/vs2022-ga-diagnosticbuildtools/>，
+  `Visual-Studio-2022-Diagnostic-Build-Tools-Agent-License_Update-March-2024_EN-2-1.docx`）第 1 條：它是 Visual Studio
+  Community／Professional／Enterprise 的補充授權，要有其中一個的有效授權；本身沒有散布條款。個人開發自己的程式適用
+  Community 的 Individual License。
+- 所以散布條件照 Visual Studio Community 2022 授權（<https://visualstudio.microsoft.com/license-terms/vs2022-ga-community/>，
+  `Visual-Studio-2022-Community-License-EN-3-1.docx`，EULAID `VS_Comm_2022_ENU.1033`）第 4 條「Distributable Code」：
+  可散布清單 <https://aka.ms/vs/17/redistribution>（`VC\redist` 底下的檔案）；Distribution Requirements (ii) 要求散布者和
+  使用者同意保護它不低於原授權的條款。合約第三條 1–7 對應原授權的 Scope of License、Support、Export Restrictions、
+  Disclaimer of Warranty、Limitation on Damages（直接損害最多 5 美元）。
+- 合約第一條寫明不對其他元件增加限制：GPL-3.0 §10 禁止加上更多限制，CC BY-NC 4.0 §2(a)(5)(B) 禁止下游限制。
 
 出處（2026-12-21 讀的）：
 - 預覽版授權：<https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.721.3-preview/License>
@@ -174,7 +190,7 @@ Microsoft 程度不低於原授權的條款」。安裝精靈現在的「說明�
 | ONNX Runtime（MIT） | NOTICE 第 3 條 | `LICENSE-onnxruntime.txt`、`ThirdPartyNotices-onnxruntime.txt` | 有 |
 | WebGPU plugin（MIT） | NOTICE 第 3 條 | `webgpu\LICENSE`、`ThirdPartyNotices.txt` | 有。換成 0.5.0 後，NOTICE、`setup-readme.txt`、`installer-spec.md` 已拿掉「D3D12 檔案也是 MIT」的說法 |
 | DXC（NCSA、MIT） | NOTICE 第 3 條 | `dxc\` | 有 |
-| `vcomp140.dll`（Visual Studio） | NOTICE 第 3 條 | — | 有提到；使用者同意條款的問題見 §3 |
+| `vcomp140.dll`（Visual Studio） | NOTICE 第 3 條 | `LICENSE-AGREEMENT.txt` 第三條 | 有。2026-12-21 加了「我同意」頁（§3） |
 | 小麥注音（MIT） | 全文 | `THIRD-PARTY-LICENSES.txt` | 有 |
 | 教育部辭典（CC BY-ND 3.0 TW） | 出處＋授權連結 | 同左 | 有 |
 | 地球拼音、rime-essay（LGPL-3.0） | NOTICE 第 4 條 | `LICENSE-LGPL-3.0.txt`（連同 GPL-3.0 全文） | 有 |
@@ -184,7 +200,7 @@ Microsoft 程度不低於原授權的條款」。安裝精靈現在的「說明�
 
 ## 5. 發布清單（每一步標了要不要使用者同意）
 
-1. ~~**授權決定**~~：§3 選了 A（2026-12-21）。還沒決定：`vcomp140.dll` 要不要加同意頁（要同意）。
+1. ~~**授權決定**~~：§3 選了 A（2026-12-21）；`vcomp140.dll` 的「我同意」頁也加了（2026-12-21，使用者同意）。
    - ~~開發人員模式**開**時測 0.5.0~~：通過（2026-12-21），測完已關回來。
 2. ~~依決定改檔案~~：做了（§3「照 A 做了的事」）。剩下這份草稿和 `windows/README.md` 的「待定」。
 3. **i5-3570＋RX 6500 XT 實測**（使用者做）：量測後「自動」選顯示卡、打字沒有可見延遲、玩遊戲時打字不讓遊戲頓、
