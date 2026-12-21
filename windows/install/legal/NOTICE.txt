@@ -15,8 +15,8 @@ for the data whose licences ask for their own notice to be reproduced.
    corresponding source code is published with each release.
 
 2. The AquaType engine and the neural decoder (AquaTypeEngine.exe, aquadecoder.dll,
-   aquadecoder_avx2.dll and aquadecoder_sse.dll) are licensed under the Apache
-   License, Version 2.0.  The engine is a separate program that the text service
+   aquadecoder_avx2.dll, aquadecoder_avx.dll and aquadecoder_sse.dll) are licensed
+   under the Apache License, Version 2.0.  The engine is a separate program that the text service
    starts and talks to over a pipe.
 
    The trained model (data\decoder\, with syl.onnx, its syllable part for ONNX

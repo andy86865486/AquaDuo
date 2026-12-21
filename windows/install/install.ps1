@@ -17,7 +17,7 @@ $stamp = Get-Date -Format yyyyMMddHHmmss
 Get-Process AquaTypeEngine -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Target\*" } | Stop-Process -Force   # only the installed one
 New-Item -ItemType Directory -Force $Target, "$Target\x86" | Out-Null
 # Loaded files cannot be overwritten, but they can be renamed; old renamed copies go once nothing holds them.
-foreach ($f in "$Target\AquaTypeTSF.dll", "$Target\x86\AquaTypeTSF.dll", "$Target\AquaTypeEngine.exe", "$Target\aquadecoder.dll", "$Target\aquadecoder_avx2.dll", "$Target\aquadecoder_sse.dll", "$Target\vcomp140.dll", "$Target\onnxruntime.dll", "$Target\AquaTypeSettings.exe",
+foreach ($f in "$Target\AquaTypeTSF.dll", "$Target\x86\AquaTypeTSF.dll", "$Target\AquaTypeEngine.exe", "$Target\aquadecoder.dll", "$Target\aquadecoder_avx2.dll", "$Target\aquadecoder_avx.dll", "$Target\aquadecoder_sse.dll", "$Target\vcomp140.dll", "$Target\onnxruntime.dll", "$Target\AquaTypeSettings.exe",
              "$Target\webgpu\onnxruntime_providers_webgpu.dll", "$Target\webgpu\dxcompiler.dll", "$Target\webgpu\D3D12\D3D12Core.dll", "$Target\webgpu\D3D12\d3d12SDKLayers.dll") {
     if (Test-Path $f) { try { Remove-Item $f -Force } catch { Rename-Item $f ((Split-Path $f -Leaf) + ".old-$stamp") } }
 }

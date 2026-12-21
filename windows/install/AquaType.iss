@@ -329,6 +329,7 @@ begin
   SetAside('AquaTypeEngine.exe', S, ToRoot);
   SetAside('aquadecoder.dll', S, ToRoot);
   SetAside('aquadecoder_avx2.dll', S, ToRoot);
+  SetAside('aquadecoder_avx.dll', S, ToRoot);
   SetAside('aquadecoder_sse.dll', S, ToRoot);
   SetAside('vcomp140.dll', S, ToRoot);
   SetAside('onnxruntime.dll', S, ToRoot);

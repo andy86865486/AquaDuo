@@ -21,7 +21,8 @@ struct ComputeMeasure {
     int cpu_ms = 0;                // the CPU alone
     int gpu_ms = 0;                // the syllable model on the GPU; 0: the GPU could not be used (gpu_error says why)
     std::wstring date;             // yyyy-mm-dd
-    std::wstring cpu_name, gpu_name, gpu_error, isa;   // the machine as it was measured (gpu_name: gpu_names())
+    std::wstring cpu_name, gpu_name, gpu_error, isa;   // the machine as it was measured (gpu_name: gpu_names(); isa: the
+                                                       // decoder build, avx2, avx or sse - only avx2 has AVX2)
     static ComputeMeasure load();
     bool save() const;
     // the CPU or the GPUs are not those it was measured on (a part changed): the settings app suggests measuring again
@@ -58,7 +59,8 @@ struct ComputeState {
     bool save() const;
 };
 
-bool cpu_has_avx2();               // AVX2, FMA and F16C, with an OS that saves the YMM registers (aq_dispatch.cpp's test)
+bool cpu_has_avx2();               // AVX2, FMA and F16C, with an OS that saves the YMM registers (aq_dispatch.cpp's test
+                                   // for its AVX2 build; a CPU with AVX alone gets the AVX build and counts as no AVX2)
 bool on_battery();                 // a machine with a battery, running on it
 std::wstring cpu_name();           // as Windows names it
 std::wstring gpu_names();          // the hardware GPUs (DXGI), " + " between them

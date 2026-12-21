@@ -1,7 +1,7 @@
 // The CPU backend's building blocks: a safetensors reader, a small host array that stands in for the few MLX calls the
 // session makes (AQ_CPU builds), fp16 conversion, and the kernels the two models need - fp32 GEMM, GEMM against MLX's
-// 4-bit affine-quantised weights, layer norm, GELU, exp - on AVX2/FMA, or SSE4.1 in the build for older CPUs
-// (aq_dispatch.cpp), with OpenMP threads.
+// 4-bit affine-quantised weights, layer norm, GELU, exp - on AVX2/FMA, or AVX (no FMA) or SSE4.1 in the builds for
+// older CPUs (aq_dispatch.cpp), with OpenMP threads.
 #pragma once
 #include <cstdint>
 #include <cstring>

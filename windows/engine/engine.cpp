@@ -272,12 +272,17 @@ const std::map<char, std::vector<char>>& neighbours() {
 }  // namespace bopomofo
 
 // ---------------------------------------------------------------- the decoder session
+// The build of the decoder aquadecoder.dll loaded (aq_dispatch.cpp), what aq_version() ends in: avx2, avx or sse.  Only
+// avx2 has AVX2 for 運算方式's rule 5 (windows/docs/compute-device-spec.md §4.3): the AVX build is for CPUs such as Ivy
+// Bridge, which want the GPU as much as the SSE build's do.
+static std::string decoder_isa() { const std::string v = aq_version(); const size_t s = v.rfind('/'); return s == std::string::npos ? std::string() : v.substr(s + 1); }
 static bool g_decode_aborted = false;   // the last aq_decode was stopped by aq_abort (only the dispatcher's worker decodes)
 class DecoderSession {
 public:
     aq_decoder* handle = nullptr; std::vector<std::string> syllable_keys;
     static std::unique_ptr<DecoderSession> open(const std::string& dir, const char* metallib) {
         aq_decoder* d = aq_open(dir.c_str(), metallib); if (!d) { log(std::string("[engine] decoder unavailable: ") + aq_last_error()); return nullptr; }
+        log(std::string("[engine] decoder ") + aq_version());
         auto s = std::make_unique<DecoderSession>(); s->handle = d;
         try { s->syllable_keys = json::parse(read_file(widen(dir) + L"\\tables.json")).at("syllables").get<std::vector<std::string>>(); }
         catch (...) { log("[engine] tables.json has no syllables; the third source cannot follow the model's reading"); }
@@ -441,7 +446,7 @@ struct Engine {
     std::mutex compute_m; std::thread device_thread; std::atomic<bool> device_busy{false};
     void init_compute() {
         compute_setting = aqtip::Settings::load().compute_device; measure = aqtip::ComputeMeasure::load();
-        avx2 = std::string(aq_version()).find("/sse") == std::string::npos; battery = aqtip::on_battery();
+        avx2 = decoder_isa() == "avx2"; battery = aqtip::on_battery();
         std::string m = measure.valid ? "measured " + narrow(measure.date) + ": CPU " + std::to_string(measure.cpu_ms) + " ms a key, GPU "
                                         + (measure.gpu_ms > 0 ? std::to_string(measure.gpu_ms) + " ms" : "not usable") : "not measured";
         log("[engine] compute: setting " + std::to_string(compute_setting) + ", " + m + ", " + (avx2 ? "AVX2" : "no AVX2") + (battery ? ", on battery" : ""));
@@ -875,7 +880,7 @@ static int run_measure(const Args& a) {
     aq_decoder* d = aq_open(dir.c_str(), nullptr);
     if (!d) { ojson f; f["ok"] = false; f["error"] = std::string("decoder unavailable: ") + aq_last_error(); std::printf("%s\n", f.dump().c_str()); log("[measure] " + f.dump()); return 1; }
     aqtip::ComputeMeasure m; m.valid = true; m.date = aqtip::today(); m.cpu_name = aqtip::cpu_name(); m.gpu_name = aqtip::gpu_names();
-    const bool avx2 = std::string(aq_version()).find("/sse") == std::string::npos; m.isa = avx2 ? L"avx2" : L"sse";
+    const std::string isa = decoder_isa(); const bool avx2 = isa == "avx2"; m.isa = widen(isa);
     aq_set_device(d, 0);
     const measure::Result cpu = measure::time_keys(d, 20);
     m.cpu_ms = std::max(1, (int)std::lround(cpu.p50));
@@ -904,7 +909,7 @@ static int run_measure_status() {
     const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load();
     ojson out; out["measured"] = m.valid; out["setting"] = aqtip::Settings::load().compute_device;
     if (m.valid) {
-        const aqtip::ComputeChoice c = aqtip::decide_compute(aqtip::kComputeAuto, m, m.isa != L"sse", false);
+        const aqtip::ComputeChoice c = aqtip::decide_compute(aqtip::kComputeAuto, m, m.isa == L"avx2", false);
         out["cpu_ms"] = m.cpu_ms; out["gpu_ms"] = m.gpu_ms; out["date"] = narrow(m.date); out["choice"] = c.gpu ? "gpu" : "cpu";
         out["hardware_changed"] = m.hardware_changed();
     }

@@ -2,7 +2,7 @@
 // aquadecoder.dll from its own folder (dynamically, so a missing DLL or an unsupported CPU is an exit code, not a
 // loader dialog), types a fixed set of key strings a key at a time the way the engine drives the decoder (warm-up
 // first, decode then maintain, reset between sentences), and prints one JSON line:
-//   {"version":"...","isa":"avx2|sse","cores":N,"keys":K,"seconds":S,"p50":..,"p95":..,"p99":..,"max":..,"overhead":O,"verdict":"ok|discuss|block"}
+//   {"version":"...","isa":"avx2|avx|sse","cores":N,"keys":K,"seconds":S,"p50":..,"p95":..,"p99":..,"max":..,"overhead":O,"verdict":"ok|discuss|block"}
 // The percentiles are the decoder's own per-key times plus --overhead (the pipe and the text service, measured end to
 // end on a known machine).  Exit status: 0 ok (p95 <= --ok), 1 discuss (p95 <= --block), 2 block (p95 > --block),
 // 3 the decoder does not load or decode (CPU without SSE4.1, files missing).
@@ -60,9 +60,10 @@ int main(int argc, char** argv) {
     auto aq_last_error = (str_fn)GetProcAddress(h, "aq_last_error"); auto aq_version = (str_fn)GetProcAddress(h, "aq_version");
     if (!aq_open || !aq_close || !aq_decode || !aq_reset || !aq_maintain || !aq_free || !aq_last_error || !aq_version) return fail("aquadecoder.dll is missing exports", "");
     aq_decoder* d = aq_open(argv[1], nullptr);
-    if (!d) return fail("aq_open", aq_last_error());          // also: a CPU with neither AVX2 nor SSE4.1
+    if (!d) return fail("aq_open", aq_last_error());          // also: a CPU without SSE4.1
     const std::string version = aq_version();
-    const std::string isa = version.find("/avx2") != std::string::npos ? "avx2" : version.find("/sse") != std::string::npos ? "sse" : "?";
+    const size_t slash = version.rfind('/');                    // aq_dispatch.cpp: the build loaded, avx2, avx or sse
+    const std::string isa = slash == std::string::npos ? "?" : version.substr(slash + 1);
 
     std::vector<std::string> work(std::begin(kShort), std::end(kShort));
     work.push_back(std::string(kShort[0]) + kShort[1] + kShort[2]); work.push_back(std::string(kShort[4]) + kShort[5] + kShort[6]);

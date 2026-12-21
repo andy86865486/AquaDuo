@@ -31,7 +31,7 @@ if(AQ_WITH_ORT)
   message(STATUS "AQ_WITH_ORT: ${AQ_ORT_LIB}")
 endif()
 
-# one full decoder per instruction set; ISA is avx2 or sse
+# one full decoder per instruction set; ISA is avx2, avx (AVX with F16C, no FMA: Ivy Bridge) or sse
 function(aq_decoder_lib name isa)
   add_library(${name} SHARED
     ${NATIVE}/edit.cpp ${NATIVE}/enumerate.cpp ${NATIVE}/v2_session.cpp ${NATIVE}/aquadecoder.cpp
@@ -55,21 +55,26 @@ function(aq_decoder_lib name isa)
     target_compile_options(${name} PRIVATE /O2 /fp:precise /utf-8 /EHsc /W3 /wd4244 /wd4267 /wd4305)
     if(isa STREQUAL "avx2")
       target_compile_options(${name} PRIVATE /arch:AVX2)
+    elseif(isa STREQUAL "avx")
+      target_compile_options(${name} PRIVATE /arch:AVX)   # MSVC emits no FMA or AVX2 for it; F16C only from the intrinsics
     endif()                                   # sse: MSVC's x64 default (SSE2) for the compiler's own code; the kernels use SSE4.1
   elseif(isa STREQUAL "avx2")
     target_compile_options(${name} PRIVATE -O3 -mavx2 -mfma -mf16c)
+  elseif(isa STREQUAL "avx")
+    target_compile_options(${name} PRIVATE -O3 -mavx -mf16c)
   else()
     target_compile_options(${name} PRIVATE -O3 -msse4.1)
   endif()
 endfunction()
 
 if(WIN32)
-  # aquadecoder.dll checks the CPU and loads aquadecoder_avx2.dll or aquadecoder_sse.dll (aq_dispatch.cpp)
+  # aquadecoder.dll checks the CPU and loads aquadecoder_avx2.dll, aquadecoder_avx.dll or aquadecoder_sse.dll (aq_dispatch.cpp)
   aq_decoder_lib(aquadecoder_avx2 avx2)
+  aq_decoder_lib(aquadecoder_avx avx)
   aq_decoder_lib(aquadecoder_sse sse)
   add_library(aquadecoder SHARED aq_dispatch.cpp)
   target_include_directories(aquadecoder PUBLIC ${NATIVE})
-  add_dependencies(aquadecoder aquadecoder_avx2 aquadecoder_sse)
+  add_dependencies(aquadecoder aquadecoder_avx2 aquadecoder_avx aquadecoder_sse)
   if(MSVC)
     set_property(TARGET aquadecoder PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
     target_compile_definitions(aquadecoder PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -88,7 +93,7 @@ if(WIN32)
   set(AQ_RUNTIME_DLLS ${AQ_RUNTIME_DLLS} CACHE INTERNAL "runtime DLLs shipped beside aquadecoder")
   # the variants and the runtime sit next to the dispatcher, wherever it is copied
   add_custom_command(TARGET aquadecoder POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:aquadecoder_avx2> $<TARGET_FILE:aquadecoder_sse> ${AQ_RUNTIME_DLLS} $<TARGET_FILE_DIR:aquadecoder>)
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:aquadecoder_avx2> $<TARGET_FILE:aquadecoder_avx> $<TARGET_FILE:aquadecoder_sse> ${AQ_RUNTIME_DLLS} $<TARGET_FILE_DIR:aquadecoder>)
 else()
   aq_decoder_lib(aquadecoder avx2)
 endif()

@@ -18,11 +18,14 @@ namespace aq {
 namespace cpu {
 
 // ---------------------------------------------------------------- vector width
-// The decoder is built twice, aquadecoder_avx2.dll (/arch:AVX2: AVX2, FMA, F16C) and aquadecoder_sse.dll (SSE4.1, for
-// CPUs without AVX2); aquadecoder.dll picks one at run time (aq_dispatch.cpp).  The kernels are written once on vf:
-// 8 lanes of AVX2 or 4 of SSE.  The SSE build has no FMA, so a * b + c rounds twice there.
-#if defined(__AVX2__)
-typedef __m256 vf; typedef __m256i vi; static constexpr int VW = 8;
+// The decoder is built three times: aquadecoder_avx2.dll (/arch:AVX2: AVX2, FMA, F16C), aquadecoder_avx.dll (/arch:AVX
+// with F16C, for Ivy Bridge: 256-bit float but no FMA and no 256-bit integers) and aquadecoder_sse.dll (SSE4.1, for
+// older CPUs); aquadecoder.dll picks one at run time (aq_dispatch.cpp).  The kernels are written once on vf: 8 lanes of
+// AVX or 4 of SSE.  Without FMA (the AVX and SSE builds) a * b + c rounds twice.  Integer work stays 128 bits wide in
+// the AVX build: its 256-bit integer instructions are AVX2's.
+static inline float hsum4(__m128 a) { a = _mm_add_ps(a, _mm_movehl_ps(a, a)); a = _mm_add_ss(a, _mm_shuffle_ps(a, a, 1)); return _mm_cvtss_f32(a); }
+#if defined(__AVX__)
+typedef __m256 vf; static constexpr int VW = 8;
 static inline vf vload(const float* p) { return _mm256_loadu_ps(p); }
 static inline void vstore(float* p, vf v) { _mm256_storeu_ps(p, v); }
 static inline vf vzero() { return _mm256_setzero_ps(); }
@@ -35,17 +38,29 @@ static inline vf vmax(vf a, vf b) { return _mm256_max_ps(a, b); }
 static inline vf vand(vf a, vf b) { return _mm256_and_ps(a, b); }
 static inline vf vor(vf a, vf b) { return _mm256_or_ps(a, b); }
 static inline vf vandnot(vf a, vf b) { return _mm256_andnot_ps(a, b); }
+#if defined(__AVX2__)
 static inline vf vfma(vf a, vf b, vf c) { return _mm256_fmadd_ps(a, b, c); }      // a * b + c
 static inline vf vfnma(vf a, vf b, vf c) { return _mm256_fnmadd_ps(a, b, c); }    // c - a * b
+static inline vf vpow2i(vf n) { return _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_add_epi32(_mm256_cvttps_epi32(n), _mm256_set1_epi32(127)), 23)); }
+static inline vf vload_i8(const int8_t* p) { return _mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64((const __m128i*)p))); }
+#else
+static inline vf vfma(vf a, vf b, vf c) { return _mm256_add_ps(_mm256_mul_ps(a, b), c); }
+static inline vf vfnma(vf a, vf b, vf c) { return _mm256_sub_ps(c, _mm256_mul_ps(a, b)); }
+// the integer steps on two 128-bit halves; the conversions to and from float are AVX's own
+static inline __m256i vjoin(__m128i lo, __m128i hi) { return _mm256_insertf128_si256(_mm256_castsi128_si256(lo), hi, 1); }
+static inline vf vpow2i(vf n) {
+    const __m256i i = _mm256_cvttps_epi32(n); const __m128i b = _mm_set1_epi32(127);
+    return _mm256_castsi256_ps(vjoin(_mm_slli_epi32(_mm_add_epi32(_mm256_castsi256_si128(i), b), 23), _mm_slli_epi32(_mm_add_epi32(_mm256_extractf128_si256(i, 1), b), 23)));
+}
+static inline vf vload_i8(const int8_t* p) { const __m128i b = _mm_loadl_epi64((const __m128i*)p); return _mm256_cvtepi32_ps(vjoin(_mm_cvtepi8_epi32(b), _mm_cvtepi8_epi32(_mm_srli_si128(b, 4)))); }
+#endif
 static inline vf vfloor(vf a) { return _mm256_floor_ps(a); }
 static inline vf vgt(vf a, vf b) { return _mm256_cmp_ps(a, b, _CMP_GT_OQ); }
 static inline vf vblend(vf a, vf b, vf mask) { return _mm256_blendv_ps(a, b, mask); }
-static inline vf vpow2i(vf n) { return _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_add_epi32(_mm256_cvttps_epi32(n), _mm256_set1_epi32(127)), 23)); }
 static inline void vstore_round(int32_t* p, vf v) { _mm256_storeu_si256((__m256i*)p, _mm256_cvtps_epi32(v)); }   // nearest even
-static inline vf vload_i8(const int8_t* p) { return _mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64((const __m128i*)p))); }
-static inline float hsum(vf v) { __m128 a = _mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps(v, 1)); a = _mm_add_ps(a, _mm_movehl_ps(a, a)); a = _mm_add_ss(a, _mm_shuffle_ps(a, a, 1)); return _mm_cvtss_f32(a); }
+static inline float hsum(vf v) { return hsum4(_mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps(v, 1))); }
 #else
-typedef __m128 vf; typedef __m128i vi; static constexpr int VW = 4;
+typedef __m128 vf; static constexpr int VW = 4;
 static inline vf vload(const float* p) { return _mm_loadu_ps(p); }
 static inline void vstore(float* p, vf v) { _mm_storeu_ps(p, v); }
 static inline vf vzero() { return _mm_setzero_ps(); }
@@ -66,7 +81,7 @@ static inline vf vblend(vf a, vf b, vf mask) { return _mm_blendv_ps(a, b, mask);
 static inline vf vpow2i(vf n) { return _mm_castsi128_ps(_mm_slli_epi32(_mm_add_epi32(_mm_cvttps_epi32(n), _mm_set1_epi32(127)), 23)); }
 static inline void vstore_round(int32_t* p, vf v) { _mm_storeu_si128((__m128i*)p, _mm_cvtps_epi32(v)); }
 static inline vf vload_i8(const int8_t* p) { int32_t w; std::memcpy(&w, p, 4); return _mm_cvtepi32_ps(_mm_cvtepi8_epi32(_mm_cvtsi32_si128(w))); }
-static inline float hsum(vf a) { a = _mm_add_ps(a, _mm_movehl_ps(a, a)); a = _mm_add_ss(a, _mm_shuffle_ps(a, a, 1)); return _mm_cvtss_f32(a); }
+static inline float hsum(vf a) { return hsum4(a); }
 #endif
 
 size_t dtype_size(Dtype t) { switch (t) { case Dtype::f32: case Dtype::u32: case Dtype::i32: return 4; case Dtype::f16: return 2; default: return 1; } }
@@ -108,7 +123,8 @@ std::pair<std::map<std::string, array>, std::map<std::string, std::string>> load
 }
 
 // ---------------------------------------------------------------- fp16
-#if defined(__AVX2__)
+#if defined(__AVX__)
+// F16C: aq_dispatch.cpp loads the AVX and AVX2 builds only on a CPU that has it (Ivy Bridge and later)
 float h2f(uint16_t h) { return _mm_cvtss_f32(_mm_cvtph_ps(_mm_cvtsi32_si128(h))); }
 uint16_t f2h(float f) { return (uint16_t)_mm_cvtsi128_si32(_mm_cvtps_ph(_mm_set_ss(f), _MM_FROUND_TO_NEAREST_INT)); }
 void h2f_n(const uint16_t* s, float* d, size_t n) { size_t i = 0; for (; i + 8 <= n; i += 8) _mm256_storeu_ps(d + i, _mm256_cvtph_ps(_mm_loadu_si128((const __m128i*)(s + i)))); for (; i < n; i++) d[i] = h2f(s[i]); }
@@ -145,7 +161,7 @@ void QWeight::dequant_row(int r, float* dst) const {
     const int per = 32 / bits, words = in / per, ng = in / group; const uint32_t mask = (1u << bits) - 1;
     const uint32_t* row = q + (size_t)r * words; const float* sc = scales.data() + (size_t)r * ng; const float* bi = biases.data() + (size_t)r * ng;
 #if !defined(__AVX2__)
-    if (bits == 4 && group % 8 == 0) {
+    if (bits == 4 && group % 8 == 0) {                                // SSE and AVX: the shifts are 128-bit integer work
         for (int w = 0; w < words; w++) {
             const int g = (w * 8) / group; const uint32_t v = row[w]; const __m128 s4 = _mm_set1_ps(sc[g]), b4 = _mm_set1_ps(bi[g]);
             const __m128i lo = _mm_setr_epi32(v & 15, (v >> 4) & 15, (v >> 8) & 15, (v >> 12) & 15), hi = _mm_setr_epi32((v >> 16) & 15, (v >> 20) & 15, (v >> 24) & 15, v >> 28);
@@ -250,19 +266,20 @@ Packed pack_nt(const float* w, int m, int K) {
         for (int k = 0; k < K; k++) dst[(size_t)k * NR] = src[k]; }
     return P;
 }
-#if defined(__AVX2__)
-// 6 rows of x (row stride K) x one panel, every accumulator a named register: MSVC spills arrays of __m256
+#if defined(__AVX__)
+// 6 rows of x (row stride K) x one panel, every accumulator a named register: MSVC spills arrays of __m256.  The AVX
+// build multiplies and adds (vfma) where AVX2 fuses them: one more register, the 16th.
 static inline void mk6(const float* x, int K, const float* panel, float* y, int ldy, int nr, int nc, const float* bias, bool acc) {
     __m256 a0 = _mm256_setzero_ps(), a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, b0 = a0, b1 = a0, b2 = a0, b3 = a0, b4 = a0, b5 = a0;
     const float *x0 = x, *x1 = x + K, *x2 = x + 2 * (size_t)K, *x3 = x + 3 * (size_t)K, *x4 = x + 4 * (size_t)K, *x5 = x + 5 * (size_t)K;
     for (int k = 0; k < K; k++) {
         const __m256 w0 = _mm256_loadu_ps(panel + (size_t)k * NR), w1 = _mm256_loadu_ps(panel + (size_t)k * NR + 8);
-        __m256 v = _mm256_broadcast_ss(x0 + k); a0 = _mm256_fmadd_ps(v, w0, a0); b0 = _mm256_fmadd_ps(v, w1, b0);
-        v = _mm256_broadcast_ss(x1 + k); a1 = _mm256_fmadd_ps(v, w0, a1); b1 = _mm256_fmadd_ps(v, w1, b1);
-        v = _mm256_broadcast_ss(x2 + k); a2 = _mm256_fmadd_ps(v, w0, a2); b2 = _mm256_fmadd_ps(v, w1, b2);
-        v = _mm256_broadcast_ss(x3 + k); a3 = _mm256_fmadd_ps(v, w0, a3); b3 = _mm256_fmadd_ps(v, w1, b3);
-        v = _mm256_broadcast_ss(x4 + k); a4 = _mm256_fmadd_ps(v, w0, a4); b4 = _mm256_fmadd_ps(v, w1, b4);
-        v = _mm256_broadcast_ss(x5 + k); a5 = _mm256_fmadd_ps(v, w0, a5); b5 = _mm256_fmadd_ps(v, w1, b5);
+        __m256 v = _mm256_broadcast_ss(x0 + k); a0 = vfma(v, w0, a0); b0 = vfma(v, w1, b0);
+        v = _mm256_broadcast_ss(x1 + k); a1 = vfma(v, w0, a1); b1 = vfma(v, w1, b1);
+        v = _mm256_broadcast_ss(x2 + k); a2 = vfma(v, w0, a2); b2 = vfma(v, w1, b2);
+        v = _mm256_broadcast_ss(x3 + k); a3 = vfma(v, w0, a3); b3 = vfma(v, w1, b3);
+        v = _mm256_broadcast_ss(x4 + k); a4 = vfma(v, w0, a4); b4 = vfma(v, w1, b4);
+        v = _mm256_broadcast_ss(x5 + k); a5 = vfma(v, w0, a5); b5 = vfma(v, w1, b5);
     }
     alignas(32) float t[MR][NR];
     _mm256_store_ps(t[0], a0); _mm256_store_ps(t[0] + 8, b0); _mm256_store_ps(t[1], a1); _mm256_store_ps(t[1] + 8, b1);
@@ -348,6 +365,7 @@ template <int R> static inline void q4_row(const uint8_t* w, const float* s, con
     for (int r = 0; r < R; r++) out[r] = hsum(acc[r]);
 }
 #else
+// SSE, and AVX too: maddubs on 256 bits is AVX2's
 static inline __m128i q4_dot(__m128i lo, __m128i hi, const int8_t* xe, const int8_t* xo) {
     const __m128i ones = _mm_set1_epi16(1);
     return _mm_add_epi32(_mm_madd_epi16(_mm_maddubs_epi16(lo, _mm_loadu_si128((const __m128i*)xe)), ones),
@@ -362,7 +380,7 @@ template <int R> static inline void q4_row(const uint8_t* w, const float* s, con
             const __m128i t = _mm_add_epi32(q4_dot(lo0, hi0, xg, xg + 32), q4_dot(lo1, hi1, xg + 16, xg + 48));
             acc[r] = _mm_add_ps(acc[r], _mm_mul_ps(_mm_cvtepi32_ps(t), _mm_set1_ps(s[g] * X.d[xr * X.ng + g]))); }
     }
-    for (int r = 0; r < R; r++) out[r] = hsum(acc[r]);
+    for (int r = 0; r < R; r++) out[r] = hsum4(acc[r]);
 }
 #endif
 static bool q8_on() { static const bool on = [] { const char* e = std::getenv("AQ_Q8"); return !(e && std::string(e) == "0"); }(); return on; }
@@ -407,6 +425,7 @@ template <int R> static inline void i8_row(const int8_t* w, const float* s, cons
     for (int r = 0; r < R; r++) out[r] = hsum(acc[r]);
 }
 #else
+// SSE and AVX (as q4_row)
 static inline __m128i i8_dot(__m128i w, const int8_t* x) {      // 16 bytes -> 4 int32 partial sums
     const __m128i xv = _mm_loadu_si128((const __m128i*)x);
     return _mm_madd_epi16(_mm_maddubs_epi16(_mm_sign_epi8(w, w), _mm_sign_epi8(xv, w)), _mm_set1_epi16(1));
@@ -419,7 +438,7 @@ template <int R> static inline void i8_row(const int8_t* w, const float* s, cons
             const __m128i t = _mm_add_epi32(_mm_add_epi32(i8_dot(w0, xg), i8_dot(w1, xg + 16)), _mm_add_epi32(i8_dot(w2, xg + 32), i8_dot(w3, xg + 48)));
             acc[r] = _mm_add_ps(acc[r], _mm_mul_ps(_mm_cvtepi32_ps(t), _mm_set1_ps(s[g] * X.d[xr * X.ng + g]))); }
     }
-    for (int r = 0; r < R; r++) out[r] = hsum(acc[r]);
+    for (int r = 0; r < R; r++) out[r] = hsum4(acc[r]);
 }
 #endif
 void gemm_i8(const float* x, int n, const I8Weight& W, float* y, const float* bias, bool acc) {

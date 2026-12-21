@@ -4,6 +4,7 @@
 2026-12-21 隨安裝精靈（Setup.exe，`installer-spec.md`）做好，實機測試另外進行；§6 用 MIT 版，不需要使用者同意任何條款。
 量測放在安裝時做、WebGPU 元件跟著 AquaType 一起提供，這兩點是同一天依使用者意見改的。
 WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShaderCompiler 正式版）。
+2026-12-21 另外做了 §7 的 AVX 版解碼器（`aquadecoder_avx.dll`），這台 Xeon 上的驗證在 §9，i5-3570 還沒測。
 
 程式在哪裡：
 - 設定和判斷：`windows/tip/compute.h`、`compute.cpp`（`decide_compute()`、量測和狀態的登錄檔、CPU 和顯示卡名稱），
@@ -24,7 +25,8 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 - 在這台 Xeon 上模擬（`AQ_ISA=sse AQ_THREADS=2`）的結果是：每鍵中位數 220 ms（乾淨 20 句）、303 ms（長句）。其中注音模型
   佔一半以上，只打 1 個鍵也要 55 ms。實機還會更慢，因為 ONNX Runtime 只能用 AVX、L3 只有 6 MB、記憶體是 DDR3。
 - 原因：
-  - 沒有 AVX2 的 CPU 會用 `aquadecoder_sse.dll`。
+  - 沒有 AVX2 的 CPU 會用 `aquadecoder_sse.dll`。（2026-12-21 起，有 AVX 和 F16C 的 CPU，例如 i5-3570，改用
+    `aquadecoder_avx.dll`，見 §7。）
   - `num_threads()` 用「邏輯處理器 ÷ 2」，等於假設有超執行緒，所以 4 核只用 2 核。
   - 引擎用 `ABOVE_NORMAL_PRIORITY_CLASS`，打字時會搶走遊戲的 CPU。
 - 對照 Mac 版：Mac 的注音模型和語言模型都在 GPU 上跑（MLX）。CPU 只做幾毫秒的小事，所以才可以用 user-interactive QoS。
@@ -109,7 +111,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
     全程固定用精確檔（`aq_set_tier(0)`），CPU 和顯示卡算的是同樣的工作量。
   - 每鍵毫秒數取中位數。
   - 結果存在 `HKCU\Software\AquaType\ComputeMeasure`：`CpuMs`、`GpuMs`（0 代表不能用，原因在 `GpuError`）、`Date`、
-    `CpuName`（登錄檔的 `ProcessorNameString`）、`GpuName`（DXGI 列出的硬體顯示卡，多張用「 + 」接起來）、`Isa`（`avx2`／`sse`）。
+    `CpuName`（登錄檔的 `ProcessorNameString`）、`GpuName`（DXGI 列出的硬體顯示卡，多張用「 + 」接起來）、`Isa`（解碼器載入的版本：`avx2`／`avx`／`sse`）。
   - 也印一行 JSON（含 p95 和鍵數），成功存檔時結束碼是 0。
   - 在這台 Xeon 上整個量測約 52 秒，量到 CPU 89 ms、顯示卡 112 ms，結論是 CPU。
 - 量測結束後顯示結論，例如「這台電腦建議用：顯示卡（CPU 每鍵 420 毫秒，顯示卡 60 毫秒）」。
@@ -138,8 +140,9 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
    - 改用 CPU 時，顯示卡的工作階段當場關掉，讓顯示卡可以休眠。改用顯示卡時，工作階段在另一個執行緒開，開好之前照樣用 CPU。
    - 「手動選顯示卡」不受這條影響：說明文字已經寫了筆電每次打字都會叫醒獨立顯示卡。
 5. **還沒量過**（安裝精靈做好之前，或量測被跳過）：沒有 AVX2 的 CPU，而且顯示卡能用，就用顯示卡；其他情況用 CPU。
-   這是唯一不靠量測的判斷，因為沒有 AVX2 的 CPU 一定很慢。AVX2 看的是解碼器實際載入的版本（`aq_version()` 結尾是 `/sse`
-   就是沒有），所以用 `AQ_ISA=sse` 可以在有 AVX2 的電腦上測這條。
+   這是唯一不靠量測的判斷，因為沒有 AVX2 的 CPU 一定很慢。AVX2 看的是解碼器實際載入的版本：`aq_version()` 結尾是 `/avx2`
+   才算有，`/avx`（Ivy Bridge 這類只有 AVX 的 CPU）和 `/sse` 都算沒有（引擎的 `decoder_isa()`）。所以用 `AQ_ISA=avx` 或
+   `AQ_ISA=sse` 可以在有 AVX2 的電腦上測這條。設定 App 不載入解碼器，用 `cpu_has_avx2()` 直接問 CPU，結論相同。
 6. 60 ms 是暫定值（`compute.h` 的 `kCpuFastEnoughMs`），之後有新平台的實測再調整。
 
 「顯示卡能用」的意思是三件事都成立：WebGPU 元件在、ONNX Runtime 找得到 WebGPU 裝置、試跑一次成功。試跑是開好工作階段後，
@@ -300,7 +303,12 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 - ~~安裝精靈本身~~：2026-12-21 做好（`installer-spec.md`），安裝時量測直接呼叫 `AquaTypeEngine --command measure`。
   §6 選了 MIT 版，沒有要使用者同意的條款，所以精靈的授權頁只顯示、不必按「同意」。跳過量測的電腦照樣用 §4.3 第 5 條，
   之後可以在設定 App 手動量測（§4.2）。
-- 沒有 AVX2 的 CPU 多做一個 AVX 版的解碼器（Sandy Bridge／Ivy Bridge 有 AVX 和 F16C）。
+- ~~沒有 AVX2 的 CPU 多做一個 AVX 版的解碼器~~：2026-12-21 做好，`aquadecoder_avx.dll`，給有 AVX 和 F16C、沒有 AVX2／FMA
+  的 CPU（Ivy Bridge，例如 i5-3570）。256 位元的浮點運算用乘加兩道指令代替 FMA；整數運算（int8 的矩陣乘法）在 AVX 只有
+  128 位元，跟 SSE 版一樣寬。`aquadecoder.dll` 依序挑 avx2 → avx → sse（CPUID 的 AVX、F16C、OSXSAVE，加上 XGETBV 確認
+  作業系統會存 YMM），`AQ_ISA=avx` 可以在有 AVX2 的電腦上強制用它，`aq_version()` 結尾是 `/avx`。Sandy Bridge 沒有
+  F16C，照舊用 SSE 版。量到的差別不大（§9）：每鍵省 5～6 ms，因為注音模型在 ONNX Runtime 上（它自己挑指令集，本來就用
+  AVX），字模型的矩陣乘法是 int8。
 - 把 ONNX 注音模型轉成 int8，給沒有顯示卡的機器。以前手寫的 int8 在長句上有偏差，要先驗證準確度。
 - 把語言模型也放上 GPU，那是 Mac 的做法，工作量大。
 - 縮小只打 1、2 個鍵時注音模型的固定成本（55 ms）。
@@ -348,6 +356,27 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
     - engine.log 在引擎執行時別的程式讀不到，因為 `--log` 用 `_wfreopen_s` 開檔，這種檔別人連讀都不行。已改用
       `_wfreopen`，現在可以邊跑邊讀（Mac 本來就可以）。
     - 說明裡「）。」單獨佔一行，已修（§3）。
+- AVX 版解碼器（§7），這台 Xeon，2026-12-21：
+  - 指令檢查：`dumpbin /disasm` 掃 `aquadecoder_avx.dll` 的 6 個 .obj 和整個 DLL，找 FMA、AVX2（`vpbroadcast*`、`vpermd`、
+    gather、256 位元的整數指令等）、BMI、LZCNT、MOVBE、AVX-512，以及 AVX1／F16C 以外所有碰到 ymm 的指令。解碼器自己的
+    程式一個都沒有。整個 DLL 有 103 個，全部在微軟的函式庫裡、執行時才依 CPU 選路徑：UCRT 的 `expf`／`logf`／`erff`／
+    `log10` 的 FMA3 版、`strnlen`／`wcslen`、`<wchar.h>` 的 `wmemchr`／`wmemcmp`（看 `_Avx2WmemEnabled`）、C++ 函式庫的
+    `vector_algorithms`。SSE 版的 DLL 也正好是這 103 個（只差暫存器的分配），所以 AVX 版沒有多出 SSE 版沒有的指令。
+    `mk6` 的內圈 16 個 ymm 剛好放得下，沒有存回堆疊。
+  - 結果：乾淨 20 句 `AQ_ISA=avx`，第一名 17、前三名 20，跟 avx2、sse 相同。`composer_test` 76 項全過（預設 avx2，
+    以及 `AQ_ISA=avx`）。
+  - 速度（乾淨 20 句 `aq_check`，`AQ_THREADS=3`，`OMP_WAIT_POLICY=PASSIVE`，注音模型在 ONNX Runtime 上，兩輪交錯跑，
+    數字是 p50／p95 ms，分段是 `AQ_V2_TIME` 的每鍵中位數）：
+    | | sse | avx | avx2 |
+    |---|---|---|---|
+    | CPU 模式 | 162／208 | 157／200 | 143／180 |
+    | 　注音模型／語言模型／spans | 83／59／8.1 | 83／58／5.2 | 83／46／3.8 |
+    | 顯示卡模式（RTX 3080） | 126／170 | 120／160 | 100／133 |
+    | 　注音模型／語言模型／spans | 24／83／8.0 | 24／80／5.2 | 24／62／3.7 |
+  - 注音模型三種都一樣，因為 ONNX Runtime 自己依 CPU 挑指令集（這台都用 AVX2），所以這台模擬不出 i5-3570 上的注音模型。
+    AVX 版快的是浮點的部分：spans 8.1 → 5.2 ms，字模型裡的 gelu 和 lse 少 35% 和 25%（`AQ_PROF`）。字模型的 int8 矩陣
+    乘法在 AVX 版反而比 SSE 版慢約 8%，雖然指令比較少（VEX 的三運算元）；可能是這台 Broadwell 在執行 256 位元指令時會
+    降頻，Ivy Bridge 沒有這個機制，所以 i5-3570 上應該至少有這台的差距。
 - i5-3570＋RX 6500 XT：只能由使用者在那台實測。量測後自動應該選顯示卡，打字不能有可見延遲，玩遊戲時打字不能讓遊戲頓。
   那台目前設了 Gemini 版的使用者環境變數，新版安裝時會清掉，要確認。
 - 新平台（Intel 12～14 代、Ryzen 7000／9000）：手邊沒有電腦，目前沒辦法測，§4.3 的門檻之後再調。

@@ -1,8 +1,10 @@
 # AquaType Windows：安裝精靈（Setup.exe）規格
 
-狀態：設計談定於 2026-12-21，同一天做好（branch `windows-onnx`，還沒 commit），在這台 Xeon 上編譯、試跑過，也做了實機測試
-（§8）。實機測試的三個不通過（移除後要重新開機才能重裝、沒有歡迎頁、說明頁的按鈕是「下一步」）和四個小問題同一天修好，
-也重測通過；重測只多找到歡迎頁的版本號沒換進去，已修（這一處還沒再實機看過）。i5-3570 那台還沒測。第 1–5 節是談定的設計，第 6 節是實作時決定的事，第 7 節是已知限制。
+狀態：設計談定於 2026-12-21，同一天做好，commit 在 branch `windows-onnx`（032122c，已 push 到使用者的 fork），在這台
+Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三個不通過（移除後要重新開機才能重裝、沒有歡迎頁、說明頁的按鈕是
+「下一步」）和四個小問題同一天修好，也重測通過；重測只多找到歡迎頁的版本號沒換進去，已修（這一處還沒再實機看過）。
+同一天晚些，安裝的檔案多了 AVX 版的解碼器 `aquadecoder_avx.dll`（`compute-device-spec.md` §7），Setup.exe 重編過，這一版還沒
+實機裝過。i5-3570 那台還沒測。第 1–5 節是談定的設計，第 6 節是實作時決定的事，第 7 節是已知限制。
 
 程式在哪裡：
 - `windows/install/AquaType.iss`：Inno Setup 腳本（頁面、安裝、量測、移除）。
@@ -76,8 +78,8 @@
 
 全機的（安裝精靈本身，以系統管理員身分做）：
 1. 只停掉安裝資料夾裡的引擎（`AquaTypeEngine.exe`），不碰別處的（例如開發用的 `windows\build-ort\`）。
-2. 會被佔用的檔案（文字服務 DLL 64 和 32 位元、引擎、解碼器、`vcomp140.dll`、`onnxruntime.dll`、設定 App、WebGPU 的
-   4 個 DLL）刪不掉就改名成 `<檔名>.old-<時間>` 放一邊；以前留下、現在沒人用的 `.old-*` 刪掉。清單跟 `install.ps1` 相同。
+2. 會被佔用的檔案（文字服務 DLL 64 和 32 位元、引擎、解碼器（`aquadecoder.dll` 和它挑的 `_avx2`／`_avx`／`_sse` 三個版本）、
+   `vcomp140.dll`、`onnxruntime.dll`、設定 App、WebGPU 的 4 個 DLL）刪不掉就改名成 `<檔名>.old-<時間>` 放一邊；以前留下、現在沒人用的 `.old-*` 刪掉。清單跟 `install.ps1` 相同。
 3. 複製檔案到 `%ProgramFiles%\AquaType`。
 4. 註冊文字服務 DLL，64 位元和 32 位元（Inno Setup 的 `regserver`，等於 regsvr32）。64 位元失敗就停；32 位元失敗只記錄
    （32 位元的程式不能用 AquaType），跟 `install.ps1` 一樣。移除時的反註冊不交給 Inno Setup（§6.6）。

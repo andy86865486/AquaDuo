@@ -1,7 +1,9 @@
-// aquadecoder.dll on Windows: the C API, forwarded to the build of the decoder this CPU can run - aquadecoder_avx2.dll
-// (AVX2, FMA and F16C, with an OS that saves the YMM registers) or aquadecoder_sse.dll (SSE4.1), from the same folder.
-// Both are full decoders built from the same sources; only the instruction set differs, so nothing compiled for AVX2
-// can reach a CPU without it.  AQ_ISA=sse picks the SSE build on any machine (to test the fallback).
+// aquadecoder.dll on Windows: the C API, forwarded to the best build of the decoder this CPU can run, from the same
+// folder - aquadecoder_avx2.dll (AVX2, FMA and F16C), aquadecoder_avx.dll (AVX and F16C: Ivy Bridge; Sandy Bridge has
+// no F16C) or aquadecoder_sse.dll (SSE4.1).  The two AVX builds also need an OS that saves the YMM registers.  All are
+// full decoders built from the same sources; only the instruction set differs, so nothing compiled for AVX2 can reach a
+// CPU without it.  AQ_ISA=avx or AQ_ISA=sse picks that build instead, when the CPU can run it (to test it on a newer
+// machine).  aq_version() ends in the build loaded: /avx2, /avx or /sse.
 #include "aquadecoder.h"
 #include <windows.h>
 #include <intrin.h>
@@ -19,14 +21,16 @@ struct Api {
 };
 Api api{}; bool loaded = false; std::string err, version; std::once_flag once;
 
-bool has_avx2() {
-    int r[4]; __cpuid(r, 0); if (r[0] < 7) return false;
+// the best build this CPU runs: "avx2", "avx", "sse", or empty (not even SSE4.1)
+std::string best_isa() {
+    int r[4]; __cpuid(r, 0); const int top = r[0];
     __cpuid(r, 1); const int c = r[2];
-    if (!((c >> 12) & 1) || !((c >> 27) & 1) || !((c >> 28) & 1) || !((c >> 29) & 1)) return false;   // FMA, OSXSAVE, AVX, F16C
-    if ((_xgetbv(0) & 6) != 6) return false;                                                              // the OS saves XMM and YMM
-    __cpuidex(r, 7, 0); return (r[1] >> 5) & 1;
+    const bool sse41 = (c >> 19) & 1, fma = (c >> 12) & 1;
+    // AVX, F16C and OSXSAVE, and only then XGETBV: the OS saves XMM and YMM
+    const bool avx = ((c >> 28) & 1) && ((c >> 29) & 1) && ((c >> 27) & 1) && (_xgetbv(0) & 6) == 6;
+    if (avx && fma && top >= 7) { __cpuidex(r, 7, 0); if ((r[1] >> 5) & 1) return "avx2"; }
+    return avx ? "avx" : sse41 ? "sse" : "";
 }
-bool has_sse41() { int r[4]; __cpuid(r, 1); return (r[2] >> 19) & 1; }
 
 std::wstring own_dir() {
     HMODULE m = nullptr;
@@ -36,26 +40,29 @@ std::wstring own_dir() {
 }
 
 void load() {
-    const char* force = std::getenv("AQ_ISA");
-    const bool avx2 = has_avx2() && !(force && std::string(force) == "sse");
-    if (!avx2 && !has_sse41()) { err = "this CPU has neither AVX2 nor SSE4.1"; return; }
-    const char* name = avx2 ? "aquadecoder_avx2.dll" : "aquadecoder_sse.dll";
-    const std::wstring path = own_dir() + (avx2 ? L"aquadecoder_avx2.dll" : L"aquadecoder_sse.dll");
+    std::string isa = best_isa();
+    if (isa.empty()) { err = "this CPU has no SSE4.1"; return; }
+    if (const char* force = std::getenv("AQ_ISA")) {               // a lower build than the best: sse anywhere, avx where AVX is
+        const std::string f = force;
+        if (f == "sse" || (f == "avx" && isa == "avx2")) isa = f;
+    }
+    const std::string name = "aquadecoder_" + isa + ".dll";
+    const std::wstring path = own_dir() + std::wstring(name.begin(), name.end());
     // OpenMP's idle workers spin by default.  On a machine whose cores are busy with other programs the spinning threads
     // take the CPU from the one still working, and a keystroke's p95 went from 0.15 s to 8.8 s (4 cores, 2 busy
     // programs).  Sleeping workers cost a few ms on an idle machine.  vcomp reads this when it loads, with the variant.
     wchar_t wp[16];
     if (!GetEnvironmentVariableW(L"OMP_WAIT_POLICY", wp, 16)) SetEnvironmentVariableW(L"OMP_WAIT_POLICY", L"PASSIVE");
     HMODULE h = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-    if (!h) { err = std::string("cannot load ") + name + " (error " + std::to_string(GetLastError()) + ")"; return; }
+    if (!h) { err = "cannot load " + name + " (error " + std::to_string(GetLastError()) + ")"; return; }
     bool ok = true;
     auto get = [&](auto& f, const char* sym) { f = reinterpret_cast<std::remove_reference_t<decltype(f)>>(GetProcAddress(h, sym)); if (!f) ok = false; };
     get(api.open, "aq_open"); get(api.close, "aq_close"); get(api.decode, "aq_decode"); get(api.reset, "aq_reset");
     get(api.maintain, "aq_maintain"); get(api.char_id, "aq_char_id"); get(api.readings, "aq_readings"); get(api.free, "aq_free");
     get(api.last_error, "aq_last_error"); get(api.version, "aq_version"); get(api.tier, "aq_tier"); get(api.set_tier, "aq_set_tier"); get(api.abort, "aq_abort");
     get(api.set_low_impact, "aq_set_low_impact"); get(api.set_device, "aq_set_device"); get(api.device_name, "aq_device_name");
-    if (!ok) { err = std::string(name) + " lacks part of the C API"; return; }
-    version = std::string(api.version()) + (avx2 ? "/avx2" : "/sse");
+    if (!ok) { err = name + " lacks part of the C API"; return; }
+    version = std::string(api.version()) + "/" + isa;
     loaded = true;
 }
 bool ready() { std::call_once(once, load); return loaded; }
