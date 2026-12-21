@@ -2,6 +2,8 @@
 
 **中文** | [English](README.en.md)
 
+> **Windows 版（測試中）：** 這個 fork 把 AquaType 移植到 64 位元的 Windows 10／11，程式在 [`windows/`](windows/)，安裝與使用說明見 [windows/README.md](windows/README.md)，下載請到這個 fork 的 [Releases](https://github.com/andy86865486/AquaType/releases)。Mac 版請到原專案 [dio7153/AquaType](https://github.com/dio7153/AquaType)；下面是 Mac 版的說明。
+
 AquaType 是適用於 Mac 的注音輸入法。即使按錯鍵，AquaType 也能判斷你想輸入的內容，列出正確的字詞。
 
 以 RIME（鼠鬚管）為基礎，雜訊通道解碼引擎完全在裝置端執行，可離線運作。
@@ -9,7 +11,8 @@ AquaType 是適用於 Mac 的注音輸入法。即使按錯鍵，AquaType 也能
 AquaType is a Zhuyin input method for Mac. Even if you press the wrong keys, AquaType determines what you meant to type and suggests the right words.<br>
 Built on RIME (Squirrel) with a noisy-channel decoding engine that runs entirely on device and works offline.
 
-[![Release](https://img.shields.io/github/v/release/dio7153/AquaType?include_prereleases&label=release)](../../releases)
+[![Windows release](https://img.shields.io/github/v/release/andy86865486/AquaType?include_prereleases&label=Windows%20release)](https://github.com/andy86865486/AquaType/releases)
+[![Mac release](https://img.shields.io/github/v/release/dio7153/AquaType?include_prereleases&label=Mac%20release)](https://github.com/dio7153/AquaType/releases)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%2B-555555)
 [![License](https://img.shields.io/badge/license-GPL--3.0%20%2F%20Apache--2.0%20%2F%20CC%20BY--NC%204.0-blue)](NOTICE.txt)
@@ -32,7 +35,7 @@ Built on RIME (Squirrel) with a noisy-channel decoding engine that runs entirely
 
 ## 安裝
 
-1. 從 [Releases](../../releases) 下載「AquaType-0.9.0.pkg」並打開，依照畫面上的指示完成安裝。
+1. 從 [Releases](https://github.com/dio7153/AquaType/releases) 下載「AquaType-0.9.0.pkg」並打開，依照畫面上的指示完成安裝。
 2. 選擇「蘋果」選單 >「登出」，然後重新登入。
 3. 打開「系統設定」>「鍵盤」>「文字輸入」，按一下「編輯」。按一下「+」，選取「繁體中文」，然後按一下「加入」。
 
@@ -42,7 +45,7 @@ Built on RIME (Squirrel) with a noisy-channel decoding engine that runs entirely
 ## 移除
 
 1. 從輸入法選單切換到其他輸入法，例如「ABC」。
-2. 從 [Releases](../../releases) 下載並打開「AquaType-0.9.0-Uninstall.pkg」，依照畫面上的指示完成移除。
+2. 從 [Releases](https://github.com/dio7153/AquaType/releases) 下載並打開「AquaType-0.9.0-Uninstall.pkg」，依照畫面上的指示完成移除。
 3. 選擇「蘋果」選單 >「登出」，然後重新登入。
 
 > [!WARNING]
@@ -67,7 +70,7 @@ Built on RIME (Squirrel) with a noisy-channel decoding engine that runs entirely
 
 ## 回報問題
 
-請到 [Issues](../../issues) 回報問題，並附上 macOS 版本、Mac 機型，以及發生問題的 App。安全性問題請參閱 [SECURITY.md](SECURITY.md) 私下回報。
+請到 [Issues](https://github.com/dio7153/AquaType/issues) 回報問題，並附上 macOS 版本、Mac 機型，以及發生問題的 App。安全性問題請參閱 [SECURITY.md](SECURITY.md) 私下回報。
 
 AquaType 是個人維護的專案，回覆可能需要幾天。如果想修改程式碼，請先開 Issue 討論。
 

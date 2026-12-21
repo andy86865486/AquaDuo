@@ -2,11 +2,14 @@
 
 [中文](README.md) | **English**
 
+> **Windows version (in testing):** this fork ports AquaType to 64-bit Windows 10/11. The code is in [`windows/`](windows/), the install and usage guide (in Traditional Chinese) is [windows/README.md](windows/README.md), and downloads are on this fork's [Releases](https://github.com/andy86865486/AquaType/releases). For the Mac version, go to the original project, [dio7153/AquaType](https://github.com/dio7153/AquaType); the rest of this page describes the Mac version.
+
 AquaType is a Zhuyin input method for Mac. Even if you press the wrong keys, AquaType determines what you meant to type and suggests the right words.
 
 Built on RIME (Squirrel) with a noisy-channel decoding engine that runs entirely on device and works offline.
 
-[![Release](https://img.shields.io/github/v/release/dio7153/AquaType?include_prereleases&label=release)](../../releases)
+[![Windows release](https://img.shields.io/github/v/release/andy86865486/AquaType?include_prereleases&label=Windows%20release)](https://github.com/andy86865486/AquaType/releases)
+[![Mac release](https://img.shields.io/github/v/release/dio7153/AquaType?include_prereleases&label=Mac%20release)](https://github.com/dio7153/AquaType/releases)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%2B-555555)
 [![License](https://img.shields.io/badge/license-GPL--3.0%20%2F%20Apache--2.0%20%2F%20CC%20BY--NC%204.0-blue)](NOTICE.txt)
@@ -29,7 +32,7 @@ Built on RIME (Squirrel) with a noisy-channel decoding engine that runs entirely
 
 ## Install
 
-1. Download AquaType-0.9.0.pkg from [Releases](../../releases), open it, and follow the onscreen instructions.
+1. Download AquaType-0.9.0.pkg from [Releases](https://github.com/dio7153/AquaType/releases), open it, and follow the onscreen instructions.
 2. Choose Apple menu > Log Out, then log back in.
 3. Open System Settings > Keyboard > Text Input, then click Edit. Click the Add button (+), select Chinese, Traditional, then click Add.
 
@@ -39,7 +42,7 @@ Built on RIME (Squirrel) with a noisy-channel decoding engine that runs entirely
 ## Uninstall
 
 1. Switch to another input source from the Input menu, such as ABC.
-2. Download AquaType-0.9.0-Uninstall.pkg from [Releases](../../releases), open it, and follow the onscreen instructions.
+2. Download AquaType-0.9.0-Uninstall.pkg from [Releases](https://github.com/dio7153/AquaType/releases), open it, and follow the onscreen instructions.
 3. Choose Apple menu > Log Out, then log back in.
 
 > [!WARNING]
@@ -64,7 +67,7 @@ Built on RIME (Squirrel) with a noisy-channel decoding engine that runs entirely
 
 ## Report an issue
 
-Report issues in [Issues](../../issues), and include your macOS version, your Mac model, and the app where the issue occurred. To report a security issue privately, see [SECURITY.md](SECURITY.md).
+Report issues in [Issues](https://github.com/dio7153/AquaType/issues), and include your macOS version, your Mac model, and the app where the issue occurred. To report a security issue privately, see [SECURITY.md](SECURITY.md).
 
 AquaType is maintained by one person, so replies may take a few days. If you'd like to change the code, please open an issue to discuss it first.
 
