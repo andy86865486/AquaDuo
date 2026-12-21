@@ -170,6 +170,7 @@ public:
     static bool is_raw_key(char c);
     static char key_char(uint32_t vk);                              // the US-layout character of a key, 0 for none
     static char numpad_char(uint32_t vk);                           // a numeric keypad key's digit or + - * / ., 0 for none
+    static int numpad_digit(uint32_t vk);                           // the numeric keypad's 1-9, 0 for any other key (its 0 too)
 
 private:
     void begin_seq();
@@ -195,6 +196,10 @@ private:
     std::vector<std::vector<int>> pages() const { return pages_of(shown_list()); }
     std::vector<std::vector<int>> pages_of(const std::vector<Candidate>& list) const;
     int page_of(int index) const;
+    // The n-th candidate (from 1) on the page shown, which digits pick - the panel numbers the whole list, so on the
+    // second page 1 picks the one shown as 10; -1 when that page has no n-th row or what is shown cannot be picked (an
+    // answer for fewer keys than typed, or none yet).
+    int page_row(int n) const;
     // 整句直出
     static std::vector<std::string> segments(const std::string& raw);   // each syllable's keys, its tone key last; the last may be unfinished
     const Candidate* best_whole() const;                                 // the sentence shown: the best one that keeps the characters picked

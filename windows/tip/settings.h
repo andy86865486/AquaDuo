@@ -34,6 +34,11 @@ struct Settings {
     int punctuation_style = 0;           // 標點符號習慣: 0 the Mac's keys (` → ·, [ → 「 ...), 1 Microsoft Bopomofo's (Ctrl+' → 、, Ctrl+[ → 【 ..., the plain keys half width)
     bool punctuation_commit = true;      // 打標點時自動送出: a sentence's end (，。？！；‧ , . ? ! ;) sends the whole composition; other punctuation stays in it
     bool space_paging = false;           // 空白鍵翻頁: Space after a tone turns the page (Windows' way); off, it does nothing (AquaType's)
+    // 用數字小鍵盤選字: while the list shows, the numeric keypad's 1-9 pick the n-th on the page shown (the panel still
+    // numbers the whole list: on the second page 1 picks the one shown as 10).
+    // Off (the default): they join the composition as digits, the way to type 3個 or 2026年 in it.  整句直出's list is
+    // always picked from with the digits, the keypad's too, whatever this says.
+    bool numpad_select = false;
     bool remember_punctuation = false;   // 記住上次選的標點: a symbol picked from a punctuation's list is what that key types next time
     // 運算方式 (windows/docs/compute-device-spec.md §3; compute.h): where the syllable model runs - 0 自動 (by the measurement),
     // 1 CPU, 2 顯示卡 (every key on the GPU).  The engine reads it at start.
@@ -45,7 +50,7 @@ struct Settings {
             && fuzzy_en_eng == o.fuzzy_en_eng && fuzzy_an_ang == o.fuzzy_an_ang && fuzzy_retroflex == o.fuzzy_retroflex && lexicon_priority == o.lexicon_priority
             && candidate_size == o.candidate_size && candidate_theme == o.candidate_theme && punctuation_style == o.punctuation_style
             && punctuation_commit == o.punctuation_commit && space_paging == o.space_paging && remember_punctuation == o.remember_punctuation
-            && compute_device == o.compute_device;
+            && compute_device == o.compute_device && numpad_select == o.numpad_select;
     }
     static Settings load();
     bool save() const;

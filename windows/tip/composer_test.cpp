@@ -58,7 +58,8 @@ int main(int argc, char** argv) {
     {   // which Shift switches 中/英: each side on its own; one that does not say which, if either would
         Settings s; s.shift_left = false; s.shift_right = true;
         const bool ok = !s.shift_toggles(ShiftSide::Left) && s.shift_toggles(ShiftSide::Right) && s.shift_toggles(ShiftSide::Either)
-            && (s.shift_right = false, !s.shift_toggles(ShiftSide::Either)) && Settings{}.shift_toggles(ShiftSide::Left) && !Settings{}.start_english;
+            && (s.shift_right = false, !s.shift_toggles(ShiftSide::Either)) && Settings{}.shift_toggles(ShiftSide::Left) && !Settings{}.start_english
+            && !Settings{}.numpad_select;
         std::printf("%s Shift sides and defaults\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
     }
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring state = std::wstring(tmp) + L"aq-composer-test-" + std::to_wstring(GetCurrentProcessId());
@@ -177,6 +178,36 @@ int main(int argc, char** argv) {
     check("numeric keypad joins", [](Composer& c, RecordingHost& h) { Key n; n.vk = VK_NUMPAD1; if (c.wants(n) || c.key(n) != Result::Pass) throw 1;
         type(c, "rup wu0 "); for (uint32_t vk : {VK_NUMPAD1, VK_NUMPAD2, VK_DECIMAL, VK_ADD}) press(c, vk);
         if (h.preedit != L"今天12.+" || !c.composing()) { h.committed = L"preedit:" + h.preedit; return; } type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天12.+好");
+    // 用數字小鍵盤選字 (off by default).  Each case its own syllable: what it commits is learned, and other cases count on
+    // the order of theirs.
+    auto numpad = [](Composer& c, bool keep = false) { Settings s; s.numpad_select = true; s.punctuation_commit = !keep; c.set_settings(s); };
+    check("numpad off: digits join, list or not", [](Composer& c, RecordingHost& h) { classic(c); type(c, "xu4"); settle(c);
+        if (!c.panel_visible()) throw 1;
+        const std::wstring hl = highlighted(c); press(c, VK_NUMPAD2); press(c, VK_NUMPAD0);
+        if (h.preedit != hl + L"20" || !c.composing()) { h.committed = L"preedit:" + h.preedit; return; }
+        press(c, VK_RETURN); h.committed = h.committed == hl + L"20" ? L"ok" : h.committed + L" not " + hl + L"20"; }, L"ok");
+    check("numpad on: 2 picks the second", [&](Composer& c, RecordingHost& h) { numpad(c); type(c, "g4"); settle(c);
+        const PanelView v = c.panel(); if (v.rows.size() < 2) throw 1;
+        const Candidate& second = (*v.cands)[v.rows[1]]; if (second.consumed) throw 2; const std::wstring want = second.wtext;
+        Key n; n.vk = VK_NUMPAD2; if (!c.wants(n) || c.key(n) != Result::Eaten || c.composing()) throw 3;
+        h.committed = h.committed == want ? L"ok" : h.committed + L" not " + want; }, L"ok");
+    // on the second page 1 picks the first row there, the one the panel shows as 10 (it numbers the whole list)
+    check("numpad on: 1 on the second page", [&](Composer& c, RecordingHost& h) { numpad(c); type(c, "xu3"); settle(c); press(c, VK_NEXT);
+        const PanelView v = c.panel(); if (v.rows.empty() || v.rows[0] == 0) throw 1;     // (a list of one page)
+        const Candidate& first = (*v.cands)[v.rows[0]]; if (first.consumed) throw 2; const std::wstring want = first.wtext;
+        press(c, VK_NUMPAD1); if (c.composing()) throw 3;
+        h.committed = h.committed == want ? L"ok" : h.committed + L" not " + want; }, L"ok");
+    check("numpad on: 0 and + type, no list: digits", [&](Composer& c, RecordingHost& h) { numpad(c); type(c, "53"); settle(c); const std::wstring hl = highlighted(c);
+        press(c, VK_NUMPAD0); press(c, VK_ADD); if (h.preedit != hl + L"0+") { h.committed = L"1 preedit:" + h.preedit; return; }
+        press(c, VK_NUMPAD1); if (h.preedit != hl + L"0+1" || c.panel_visible()) { h.committed = L"2 preedit:" + h.preedit; return; }   // the place after them: no list
+        press(c, VK_RETURN); h.committed = h.committed == hl + L"0+1" ? L"ok" : h.committed; }, L"ok");
+    check("numpad on: a mark's list", [&](Composer& c, RecordingHost& h) { numpad(c, true); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true);
+        press(c, VK_DOWN); const PanelView v = c.panel(); if (!c.on_punct() || v.rows.size() != 4 || (*v.cands)[v.rows[3]].wtext != L"、") throw 1;
+        Key n9; n9.vk = VK_NUMPAD9; if (c.key(n9) != Result::Eaten || h.preedit != L"今天，" || !c.on_punct()) { h.committed = L"9 preedit:" + h.preedit; return; }   // no 9 on this page: nothing
+        press(c, VK_NUMPAD4); if (h.preedit != L"今天、" || !c.on_punct()) { h.committed = L"4 preedit:" + h.preedit; return; }   // the mark changes, as a click does
+        press(c, VK_RETURN); }, L"今天、");
+    check("numpad on: after a mark, the digit joins", [&](Composer& c, RecordingHost& h) { numpad(c, true); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true);
+        press(c, VK_NUMPAD3); if (h.preedit != L"今天，3") { h.committed = L"preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天，3");
     check("↓ after a mark: its list", [](Composer& c, RecordingHost& h) { keep_all(c); type(c, "rup wu0 "); press(c, VK_OEM_COMMA, true);
         press(c, VK_DOWN); if (!c.on_punct() || highlighted(c) != L"，") { h.committed = L"highlighted:" + highlighted(c); return; }
         press(c, VK_DOWN); if (h.preedit != L"今天﹐" || highlighted(c) != L"﹐") { h.committed = L"preedit:" + h.preedit; return; }
@@ -277,6 +308,18 @@ int main(int argc, char** argv) {
     check("整句直出: Space after a tone commits", [](Composer& c, RecordingHost&) { sentence(c); type(c, "cl3"); settle(c); Key k; k.vk = VK_SPACE; c.key(k); if (c.composing()) throw 1; }, L"好");
 
     check("整句直出: Shift+letter commits", [](Composer& c, RecordingHost&) { sentence(c); type(c, "rup wu0 "); settle(c); Key k; k.vk = 'A'; k.shift = true; if (c.key(k) != Result::Pass || c.composing()) throw 1; }, L"今天");
+    // 整句直出's list: the keypad's 1-9 pick as the main row's do (whatever 用數字小鍵盤選字 says): the n-th on the page shown
+    check("整句直出: keypad 3 picks the third", [](Composer& c, RecordingHost& h) { sentence(c); type(c, "g3"); settle(c); press(c, VK_DOWN); settle(c);
+        const PanelView v = c.panel(); if (v.rows.size() < 3) throw 1; const std::wstring want = (*v.cands)[v.rows[2]].wtext;
+        Key n; n.vk = VK_NUMPAD3; if (c.key(n) != Result::Eaten || c.panel_visible() || h.preedit != want) { h.committed = L"preedit:" + h.preedit + L" not " + want; return; }
+        press(c, VK_RETURN); h.committed = h.committed == want ? L"ok" : h.committed + L" not " + want; }, L"ok");
+    check("整句直出: keypad 1 on the second page", [](Composer& c, RecordingHost& h) { sentence(c); type(c, "u3"); settle(c); press(c, VK_DOWN); settle(c); press(c, VK_NEXT);
+        const PanelView v = c.panel(); if (v.rows.empty() || v.rows[0] == 0) throw 1;          // (a list of one page)
+        const std::wstring want = (*v.cands)[v.rows[0]].wtext;
+        press(c, VK_NUMPAD1); if (h.preedit != want) { h.committed = L"preedit:" + h.preedit + L" not " + want; return; }
+        press(c, VK_RETURN); h.committed = h.committed == want ? L"ok" : h.committed + L" not " + want; }, L"ok");
+    check("整句直出: keypad 0 closes and commits", [](Composer& c, RecordingHost&) { sentence(c); type(c, "rup wu0 "); settle(c); press(c, VK_DOWN); settle(c);
+        Key n; n.vk = VK_NUMPAD0; if (c.key(n) != Result::Pass || c.composing()) throw 1; }, L"今天");   // the 0 itself goes to the app
     // each clause is remembered on its own (spec §5): picked once, it comes first the next time
     {
         std::wstring x, y;
@@ -285,6 +328,14 @@ int main(int argc, char** argv) {
         check("... each remembered", [&](Composer& c, RecordingHost& h) { if (x.empty() || y.empty()) throw 1; type(c, "u4"); settle(c); const std::wstring a = highlighted(c); press(c, VK_ESCAPE);
             type(c, "ru4"); settle(c); const std::wstring b = highlighted(c); press(c, VK_ESCAPE);
             h.committed = a == x && b == y ? L"ok" : a + L"、" + b + L" not " + x + L"、" + y; }, L"ok");
+    }
+    {   // 用數字小鍵盤選字 while the answer for the keys typed has not come (an engine that never answers): the keypad's digit
+        // does nothing - nothing picked, no digit in the composition
+        struct Silent : EngineLink { bool send(const std::string&) override { return true; } bool next_line(std::string*, uint32_t) override { return false; } } silent;
+        RecordingHost host; Composer c(host, silent); Settings s; s.numpad_select = true; c.set_settings(s);
+        type(c, "cl3"); Key n; n.vk = VK_NUMPAD1; const bool eaten = c.key(n) == Result::Eaten;
+        const bool ok = eaten && c.composing() && host.preedit == L"ㄏㄠˇ" && host.committed.empty(); failed += !ok;
+        std::printf("%s %-34s preedit \"%s\"\n", ok ? "ok  " : "FAIL", "numpad on: no answer yet, nothing", u8(host.preedit).c_str());
     }
     {   // a second engine for the same pipe leaves at once instead of loading the model to find the pipe taken
         STARTUPINFOW si2{}; si2.cb = sizeof si2; PROCESS_INFORMATION p2{}; std::wstring again = cmd; const ULONGLONG t0 = GetTickCount64();

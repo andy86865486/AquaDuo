@@ -93,6 +93,7 @@ char Composer::numpad_char(uint32_t vk) {
     if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return (char)('0' + (vk - VK_NUMPAD0));
     switch (vk) { case VK_MULTIPLY: return '*'; case VK_ADD: return '+'; case VK_SUBTRACT: return '-'; case VK_DECIMAL: return '.'; case VK_DIVIDE: return '/'; default: return 0; }
 }
+int Composer::numpad_digit(uint32_t vk) { return vk >= VK_NUMPAD1 && vk <= VK_NUMPAD9 ? (int)(vk - VK_NUMPAD0) : 0; }
 static char shifted(char c) {
     static const std::map<char, char> m = {{'1','!'},{'2','@'},{'3','#'},{'4','$'},{'5','%'},{'6','^'},{'7','&'},{'8','*'},{'9','('},{'0',')'},{'-','_'},{'=','+'},
         {'[','{'},{']','}'},{'\\','|'},{';',':'},{'\'','"'},{',','<'},{'.','>'},{'/','?'},{'`','~'}};
@@ -531,6 +532,11 @@ std::vector<std::vector<int>> Composer::pages_of(const std::vector<Candidate>& l
     return out;
 }
 int Composer::page_of(int index) const { auto ps = pages(); for (int p = 0; p < (int)ps.size(); p++) for (int i : ps[p]) if (i == index) return p; return 0; }
+int Composer::page_row(int n) const {
+    const PanelView v = panel();
+    if (!v.cands || v.interim || n < 1 || n > (int)v.rows.size()) return -1;
+    return v.rows[n - 1];
+}
 void Composer::move(int to) {
     if (sentence_mode()) { if (!pick_.empty()) { pick_hi_ = std::max(0, std::min((int)pick_.size() - 1, to)); panel_version_++; } return; }
     if (on_punct()) { replace_punct(to); return; }
@@ -718,13 +724,14 @@ Result Composer::sentence_key(const Key& k, char, bool* handled) {
             case VK_RETURN: case VK_SPACE: pick(pick_hi_); return Result::Eaten;
             case VK_ESCAPE: case VK_BACK: close_pick(); panel_version_++; return Result::Eaten;
             case VK_LEFT: case VK_RIGHT: case VK_HOME: case VK_END: close_pick(); panel_version_++; break;   // the list closes, the caret moves
-            default:
-                if (k.vk >= '1' && k.vk <= '9' && !k.shift) {                  // while the list is open the digits pick, as in Microsoft Bopomofo
-                    auto ps = pages(); const int p = page_of(pick_hi_), i = (int)(k.vk - '1');
-                    if (i < (int)ps[p].size()) pick(ps[p][i]);
-                    return Result::Eaten;
-                }
+            default: {
+                // While the list is open the digits pick, as in Microsoft Bopomofo: the n-th on this page (the panel
+                // numbers the whole list, so on the second page 1 picks the one shown as 10), from the main row or the
+                // numeric keypad.  The keypad's 0 and + - * / . are any other key.  A page without an n-th: nothing.
+                const int n = k.vk >= '1' && k.vk <= '9' && !k.shift ? (int)(k.vk - '0') : numpad_digit(k.vk);
+                if (n) { const int i = page_row(n); if (i >= 0) pick(i); return Result::Eaten; }
                 close_pick(); panel_version_++; *handled = false; return Result::Pass;   // any other key does what it always does
+            }
         }
     }
     const int n = (int)slots().size(), c0 = caret_ < 0 ? n : caret_;
@@ -1017,6 +1024,15 @@ Result Composer::clause_key(const Key& k) {
         if (k.ctrl && !k.alt && k.vk == VK_HOME) { go_to(stops().front()); return Result::Eaten; }   // before everything
         if (k.ctrl && !k.alt && k.vk == VK_END) { go_to(stops().back()); return Result::Eaten; }     // the last clause, or after everything
         commit_whole(/*remember=*/false); return Result::Pass;                 // a shortcut ends the composition; what it committed is not learned
+    }
+    // 用數字小鍵盤選字 (off by default): while the list shows, the keypad's 1-9 pick the n-th candidate on the page shown
+    // (as 整句直出's digits do; the panel keeps numbering the whole list), as a click on it does (a sentence or a part of
+    // it, learned the same way; a punctuation mark's list: the mark changes).  Nothing to pick - the answer for the keys
+    // typed has not come yet, or the page has no n-th - and the key does nothing: a digit put into the composition
+    // instead is not what the person meant.  No list (the place after a mark or English): the digit joins, as below.
+    if (const int n = numpad_digit(k.vk); n && comp && settings_.numpad_select && panel_visible()) {
+        if (const int i = page_row(n); i >= 0) select(i);
+        return Result::Eaten;
     }
     if (const char d = numpad_char(k.vk)) {                                     // the numeric keypad joins the composition, as English does
         if (!comp) return Result::Pass;
