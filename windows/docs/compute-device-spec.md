@@ -1,6 +1,6 @@
 # AquaType Windows：運算方式（CPU／顯示卡）規格
 
-狀態：設計談定於 2026-12-20，同一天實作了 §3、§4.2–4.3、§5、§6（branch `windows-onnx`）。§4.1 的「安裝時量測」在
+狀態：設計談定於 2026-12-20，同一天實作了 §3、§4.2–4.3、§5、§6（branch `windows`，2026-12-21 以前叫 `windows-onnx`）。§4.1 的「安裝時量測」在
 2026-12-21 隨安裝精靈（Setup.exe，`installer-spec.md`）做好，實機測試另外進行；§6 用 MIT 版，不需要使用者同意任何條款。
 量測放在安裝時做、WebGPU 元件跟著 AquaType 一起提供，這兩點是同一天依使用者意見改的。
 WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShaderCompiler 正式版）。

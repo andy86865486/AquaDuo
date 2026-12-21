@@ -211,7 +211,7 @@ Microsoft 程度不低於原授權的條款」。安裝精靈原本的「說明�
 6. 裝一次重編的 Setup.exe 試打字（這台），算 SHA256，寫 `SHA256SUMS.txt`。
 7. **標籤名稱**（要同意）：建議 `windows-v0.9.0`。`v0.9.0` 已經是 Mac 版（d5f1536，上游的 release），fork 上也有這個標籤，
    不能重用。標籤要指向第 5 步編 Setup.exe 的那個 commit，GPL 要求的完整原始碼就是這個標籤。
-8. **push**（要同意）：`windows-onnx` 和標籤只 push 到使用者的 fork（andy86865486/AquaType），不碰上游。
+8. **push**（要同意）：`windows` 分支和標籤只 push 到使用者的 fork（andy86865486/AquaType），不碰上游。
 9. **在 fork 建 Release**（要同意）：先建成**草稿（draft）**檢查，再改成 **pre-release**（跟 Mac 版的「公開測試版」一樣，
    不設成 latest）。標題、內文用第 1 節。
 10. **附檔**（要同意）：`AquaType-0.9.0-Setup.exe`、`SHA256SUMS.txt`，檔名只有 ASCII（GitHub 會把有空白或其他字元的

@@ -1,6 +1,6 @@
 # AquaType Windows：安裝精靈（Setup.exe）規格
 
-狀態：設計談定於 2026-12-21，同一天做好，commit 在 branch `windows-onnx`（032122c，已 push 到使用者的 fork），在這台
+狀態：設計談定於 2026-12-21，同一天做好，commit 在 branch `windows`（2026-12-21 以前叫 `windows-onnx`；032122c，已 push 到使用者的 fork），在這台
 Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三個不通過（移除後要重新開機才能重裝、沒有歡迎頁、說明頁的按鈕是
 「下一步」）和四個小問題同一天修好，也重測通過；重測只多找到歡迎頁的版本號沒換進去，已修（這一處還沒再實機看過）。
 同一天晚些，安裝的檔案多了 AVX 版的解碼器 `aquadecoder_avx.dll`（`compute-device-spec.md` §7），Setup.exe 重編過，這一版還沒
