@@ -61,6 +61,9 @@ static void unregister_profile() {
     if (SUCCEEDED(CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER, IID_ITfInputProcessorProfileMgr, (void**)&mgr))) { mgr->UnregisterProfile(CLSID_AquaType, kLangId, GUID_Profile, 0); mgr->Release(); }
     ITfCategoryMgr* cat = nullptr;
     if (SUCCEEDED(CoCreateInstance(CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfCategoryMgr, (void**)&cat))) { for (const GUID& g : kCategories) cat->UnregisterCategory(CLSID_AquaType, g, CLSID_AquaType); cat->Release(); }
+    // Those calls leave the service's own key behind - its Category subkeys and an empty LanguageProfile\0x00000404 -
+    // in this process's view: the 64-bit one, or WOW6432Node's for the 32-bit DLL (installer-spec §6.6).
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, (L"SOFTWARE\\Microsoft\\CTF\\TIP\\" + guid_string(CLSID_AquaType)).c_str());
 }
 }  // namespace aqtsf
 
