@@ -1,7 +1,8 @@
 ﻿# Assembles the install folder (dist\AquaType-win) from the build and the restored payload:
 #   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\char_readings_tw.tsv  data\terra_pinyin.dict.yaml
 #   webgpu\* (onnxruntime_providers_webgpu.dll, dxcompiler.dll, D3D12\*: the GPU for 運算方式, in AQ_WITH_ORT builds)
-#   install.ps1  uninstall.ps1  licenses\*
+#   install.ps1  uninstall.ps1  user.ps1 (development installs; Setup.exe, built from this folder by build_setup.ps1, takes only user.ps1)
+#   licenses\* (windows\install\legal's NOTICE.txt and THIRD-PARTY-LICENSES.txt, the licence texts that apply to Windows)
 #   powershell -File windows\install\stage.ps1 [-Build <build folder>] [-WebGpu <folder>]
 # -Build: the 64-bit build to take the binaries from (default windows\build), e.g. windows\build-ort for one configured
 # with -DAQ_WITH_ORT=ON, which also ships onnxruntime.dll and data\decoder\syl.onnx.
@@ -69,9 +70,12 @@ Copy-Item "$ds\dictionary_fallback.v1.aqds", "$ds\dictionary_fallback.v1.aqds.ma
 Copy-Item "$repo\data\char_to_keys.json" "$out\data"
 Copy-Item "$repo\data\char_readings_tw.tsv" "$out\data"   # Taiwan's readings, which replace Terra Pinyin's for the characters it has (packaging\build_char_readings.py)
 Copy-Item "$repo\packaging\payload\rime\terra_pinyin.dict.yaml" "$out\data"   # a character's other readings: the engine reads it beside char_to_keys.json
-Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1" $out
-Copy-Item "$repo\LICENSE", "$repo\NOTICE.txt" "$out\licenses"
-Copy-Item "$repo\packaging\legal\*" "$out\licenses"
+Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\user.ps1" $out
+# The Mac's notices (packaging\legal) name its own parts and paths - MLX, librime, AquaType.app - so Windows has its own
+# NOTICE.txt and THIRD-PARTY-LICENSES.txt (windows/docs/installer-spec.md §6.7), with the licence texts that apply here.
+Copy-Item "$repo\LICENSE" "$out\licenses"
+Copy-Item "$PSScriptRoot\legal\NOTICE.txt", "$PSScriptRoot\legal\THIRD-PARTY-LICENSES.txt" "$out\licenses"
+Copy-Item "$repo\packaging\legal\LICENSE-Apache-2.0.txt", "$repo\packaging\legal\LICENSE-CC-BY-NC-4.0.txt", "$repo\packaging\legal\LICENSE-LGPL-3.0.txt" "$out\licenses"
 Copy-Item "$repo\third_party\squirrel\LICENSE.txt" "$out\licenses\LICENSE-GPL-3.0.txt"     # the text service and the settings window
 $size = (Get-ChildItem -Recurse $out | Measure-Object Length -Sum).Sum / 1MB
 "staged $out ({0:N0} MB)" -f $size

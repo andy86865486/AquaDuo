@@ -4,13 +4,14 @@
 # 2. registers the text service, 64-bit and 32-bit (regsvr32)
 # 3. adds "AquaType 注音" to this user's keyboards (zh-TW)
 # 4. starts the engine at logon (HKCU Run); until then the first app that uses AquaType starts it
+# Steps 3-4 are user.ps1's, which Setup.exe runs too (windows/docs/installer-spec.md): here they are for the account
+# this script runs as.  Setup.exe is how people install AquaType; this script is for development.
 # -RegisterOnly: steps 1-2 only (a test install: the keyboard is not added to the list, nothing starts at logon)
 param([string]$Target = "$env:ProgramFiles\AquaType", [switch]$RegisterOnly)
 $ErrorActionPreference = 'Stop'
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw "run this as administrator" }
 $src = $PSScriptRoot
-$clsid = '{87FA8DDA-2BA4-476C-8510-93DCD553AD2B}'; $prof = '{3A6B588B-D85E-4EB1-A28D-38F3F7BEBE92}'
 $stamp = Get-Date -Format yyyyMMddHHmmss
 
 Get-Process AquaTypeEngine -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Target\*" } | Stop-Process -Force   # only the installed one
@@ -41,19 +42,7 @@ if (Test-Path $dll32) {                                 # the 32-bit copy, for 3
 }
 
 if ($RegisterOnly) { "registered in $Target (not added to the keyboards)"; return }
-# An earlier build's switcher (切換運算模式.bat) chose the CPU or the GPU with user environment variables.  The settings
-# app's 運算方式 does that now (the installed engine ignores the variables), so they go, rather than linger with a path
-# that may no longer be there.  (AQ_SYL_GPU and AQ_SYL_GPU_EP stay for measuring, set in a shell for aq_check.)
-foreach ($v in 'AQ_SYL_GPU', 'AQ_SYL_GPU_EP') {
-    if ($null -ne [Environment]::GetEnvironmentVariable($v, 'User')) { [Environment]::SetEnvironmentVariable($v, $null, 'User'); "cleared the user environment variable $v" }
-}
-Add-Type -Namespace AquaType -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string psz, uint flags);'
-if (-not [AquaType.Input]::InstallLayoutOrTip("0404:$clsid$prof", 0)) { Write-Warning "could not add the keyboard; add it in Settings > Time & language > Language > 中文(台灣) > Keyboards" }
-
-$engine = "$Target\AquaTypeEngine.exe"; $data = "$Target\data"; $log = "$env:LOCALAPPDATA\AquaType\engine.log"
-New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
-$cmd = "`"$engine`" --command serve-pipe --decoder-dir `"$data\decoder`" --char-to-keys `"$data\char_to_keys.json`" --fallback-aqds `"$data\dict_store\dictionary_fallback.v1.aqds`" --fallback-manifest `"$data\dict_store\dictionary_fallback.v1.aqds.manifest.json`" --log `"$log`""
-Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AquaTypeEngine' -Value $cmd
+& "$src\user.ps1" -Install -Target $Target
 # the settings, in the Start menu too (also: right click on the taskbar's 中/英, or Windows Settings' 「選項」)
 $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\AquaType 設定.lnk")
 $lnk.TargetPath = "$Target\AquaTypeSettings.exe"; $lnk.WorkingDirectory = $Target; $lnk.Save()

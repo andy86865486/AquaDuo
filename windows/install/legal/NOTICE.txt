@@ -1,0 +1,85 @@
+AquaType for Windows
+Copyright (c) 2026 Dio Hsieh
+
+AquaType is made of parts under different licences.  The full text of every licence
+named here is in this folder: LICENSE-GPL-3.0.txt, LICENSE-LGPL-3.0.txt,
+LICENSE-Apache-2.0.txt, LICENSE-CC-BY-NC-4.0.txt, LICENSE-onnxruntime.txt (with
+ThirdPartyNotices-onnxruntime.txt), webgpu\ and dxc\, and THIRD-PARTY-LICENSES.txt
+for the data whose licences ask for their own notice to be reproduced.
+
+1. The text service and the settings window (AquaTypeTSF.dll, x86\AquaTypeTSF.dll
+   and AquaTypeSettings.exe) carry the input method of AquaType for Mac - a modified
+   version of Squirrel (https://github.com/rime/squirrel) by 佛振 (Lotem) and the
+   Squirrel contributors - over to Windows, and are distributed under the GNU
+   General Public License version 3 (LICENSE-GPL-3.0.txt).  The complete
+   corresponding source code is published with each release.
+
+2. The AquaType engine and the neural decoder (AquaTypeEngine.exe, aquadecoder.dll,
+   aquadecoder_avx2.dll and aquadecoder_sse.dll) are licensed under the Apache
+   License, Version 2.0.  The engine is a separate program that the text service
+   starts and talks to over a pipe.
+
+   The trained model (data\decoder\, with syl.onnx, its syllable part for ONNX
+   Runtime) is licensed under the Creative Commons Attribution-NonCommercial 4.0
+   International licence (LICENSE-CC-BY-NC-4.0.txt): it may be used, shared and
+   adapted for non-commercial purposes, with attribution.  Some of the text it was
+   trained on is licensed for non-commercial use only.  The model was trained from
+   scratch; no pretrained model was used.
+
+3. Libraries the engine and the decoder run on, each under its own licence:
+   - ONNX Runtime (https://github.com/microsoft/onnxruntime, onnxruntime.dll),
+     Copyright (c) Microsoft Corporation, MIT License (LICENSE-onnxruntime.txt; the
+     notices of the code compiled into it are in ThirdPartyNotices-onnxruntime.txt).
+   - ONNX Runtime's WebGPU plugin execution provider, from the package
+     onnxruntime-ep-webgpu 0.6.0 (https://pypi.org/project/onnxruntime-ep-webgpu/):
+     webgpu\onnxruntime_providers_webgpu.dll and that package's D3D12 files in
+     webgpu\D3D12\.  Copyright (c) Microsoft Corporation, MIT License
+     (webgpu\LICENSE and webgpu\ThirdPartyNotices.txt).
+   - DirectXShaderCompiler v1.10.2611
+     (https://github.com/microsoft/DirectXShaderCompiler, webgpu\dxcompiler.dll),
+     under the LLVM Release License (University of Illinois/NCSA Open Source
+     License) and the MIT License (dxc\LICENSE-LLVM.txt and dxc\LICENCE-MIT.txt).
+   - The OpenMP runtime of Microsoft Visual C++ (vcomp140.dll), redistributed under
+     the terms of Microsoft Visual Studio.
+
+4. Dictionary data (data\: dict_store\dictionary_fallback.v1.aqds, char_to_keys.json,
+   char_readings_tw.tsv and terra_pinyin.dict.yaml) is AquaType's own compilation of
+   the following sources, each under its own licence - the same data as the Mac
+   version's.  The files that draw on CC BY-SA sources - data\terra_pinyin.dict.yaml
+   and data\dict_store\dictionary_fallback.v1.aqds, built from AquaType's Rime
+   dictionaries - are distributed under CC BY-SA 3.0 as well.
+
+   Readings (which bopomofo a word or character is typed with):
+   - McBopomofo (https://github.com/openvanilla/McBopomofo), MIT License
+   - 教育部《重編國語辭典修訂本》 (Ministry of Education, Taiwan), CC BY-ND 3.0 TW,
+     via g0v/moedict-data (https://github.com/g0v/moedict-data), whose format
+     conversion and later use the Ministry has stated are not restricted by the
+     no-derivatives term
+   - rime-terra-pinyin (https://github.com/rime/rime-terra-pinyin) by 佛振 (Lotem),
+     LGPL-3.0, itself drawing on CC-CEDICT (CC BY-SA 3.0); shipped as
+     data\terra_pinyin.dict.yaml without the characters AquaType does not use,
+     with the character forms Taiwan does not write rewritten to Taiwan's and
+     weights from rime-essay's essay.txt (LGPL-3.0)
+   - pypinyin (https://github.com/mozillazg/python-pinyin) and its pinyin-data and
+     phrase-pinyin-data, MIT License
+
+   Words:
+   - sc-dictionary (https://github.com/samejack/sc-dictionary) by SJ Chou,
+     CC BY 3.0 TW: its Traditional Chinese words
+   - AquaType's word list, drawn from:
+     McBopomofo (MIT); the Ministry of Education's Revised and Concise Mandarin
+     Chinese Dictionaries (CC BY-ND 3.0 TW); jieba (https://github.com/fxsjy/jieba,
+     MIT); CC-CEDICT (https://cc-cedict.org, CC BY-SA 3.0); the titles of Chinese
+     Wikipedia and Wiktionary (CC BY-SA); ICU's cjdict
+     (https://github.com/unicode-org/icu; BSD, with the libtabe and IPADIC
+     terms); libchewing's phrase table and its counts
+     (https://github.com/chewing/libchewing, LGPL-2.1-or-later, used under
+     LGPL-3.0); Tatoeba (https://tatoeba.org, CC BY 2.0 FR); Chinese-Names-Corpus
+     (https://github.com/wainshine/Chinese-Names-Corpus, Apache-2.0); and
+     Taiwan's county, district and road names, compiled from Chunghwa Post's
+     address data in
+     https://github.com/donma/TaiwanAddressCityAreaRoadChineseEnglishJSON
+     (MIT License)
+
+The training data of the model is listed in the model card published with the
+source code.
