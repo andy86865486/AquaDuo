@@ -9,6 +9,7 @@
 // own while it runs): the person's are neither read nor changed.
 #define NOMINMAX
 #include <windows.h>
+#include <ctffunc.h>
 #include <msctf.h>
 #include <textstor.h>
 #include <richedit.h>
@@ -151,6 +152,14 @@ static DWORD WINAPI run(void* arg) {
     clear(); type(rich, "populat"); press(rich, VK_SPACE); result("Space at once is a space", shown() == L"populat ", shown());
     clear(); { HWND pw = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 0, 200, 500, 60, top, nullptr, nullptr, nullptr); SendMessageW(pw, EM_SETEDITSTYLE, SES_USECTF, SES_USECTF); SetWindowLongW(pw, GWL_STYLE, GetWindowLongW(pw, GWL_STYLE) | ES_PASSWORD);
       SetFocus(pw); pump(200); type(pw, "infor"); result("a password box: nothing", !panel(false), L""); SetFocus(rich); pump(100); DestroyWindow(pw); }
+
+    // the sign-in, lock and UAC screens, where it runs as SYSTEM: bopomofo only, no engine reached (it would have
+    // candidates to show), and no settings window
+    { auto chinese = [](LONG v) { ITfCompartmentMgr* cm = nullptr; ITfCompartment* c = nullptr; g_tm->QueryInterface(IID_ITfCompartmentMgr, (void**)&cm); cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION, &c); VARIANT x; VariantInit(&x); x.vt = VT_I4; x.lVal = v; c->SetValue(1, &x); c->Release(); cm->Release(); pump(30); };
+      auto on = [&](DWORD flags) { g_keys->Release(); g_keys = nullptr; tip->Deactivate(); tip->ActivateEx(g_tm, id, flags); tip->QueryInterface(IID_ITfKeyEventSink, (void**)&g_keys); SetFocus(rich); pump(200); clear(); chinese(TF_CONVERSIONMODE_NATIVE); type(rich, "ji"); };
+      on(0); const bool usual = panel() != nullptr && shown() == L"ㄨㄛ"; press(rich, VK_ESCAPE); chinese(0);
+      on(TF_TMAE_SECUREMODE); const bool none = !panel(false), typed = shown() == L"ㄨㄛ"; ITfFnConfigure* settings = nullptr; const HRESULT got = tip->QueryInterface(IID_ITfFnConfigure, (void**)&settings), opened = settings ? settings->Show(nullptr, 0, GUID_NULL) : E_FAIL; if (settings) settings->Release();
+      press(rich, VK_ESCAPE); chinese(0); result("the sign-in screen: no engine, no settings", usual && none && typed && SUCCEEDED(got) && opened == E_ACCESSDENIED, std::to_wstring(usual) + std::to_wstring(none) + std::to_wstring(typed) + L" " + std::to_wstring(opened) + L" " + shown()); clear(); }
 
     // a program that is left alone, told while it runs (the settings window's message), and back
     { static const wchar_t list[] = L"other.exe\0TYPING_TEST.exe\0"; auto told = [] { EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM) -> BOOL { wchar_t c[64] = L""; GetClassNameW(h, c, 64); if (wcsstr(c, L"AquaTypeMessage")) SendMessageW(h, RegisterWindowMessageW(L"AquaTypeSettingsChanged"), 0, 0); return TRUE; }, 0); };

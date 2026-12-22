@@ -38,6 +38,7 @@
 #include "aqds.h"
 #include "compute.h"
 #include "english.h"
+#include "identity.h"
 #include "memory.h"
 #include "screen.h"
 #include "settings.h"
@@ -46,6 +47,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <sddl.h>
+#include <shlobj.h>
 
 using namespace aqw;
 using json = nlohmann::json;
@@ -737,18 +739,13 @@ private:
 // connects to the pipe; a thread per connection reads its lines into the dispatcher, whose worker writes each answer
 // back on the connection it came in on.  Reads and writes of one connection run on different threads, so the pipe is
 // overlapped: a synchronous handle would hold the answer's write behind the pending read.
-static std::wstring default_pipe_name() {
-    wchar_t user[256]; DWORD n = 256; if (!GetUserNameW(user, &n)) wcscpy_s(user, L"user");
-    return std::wstring(L"\\\\.\\pipe\\AquaTypeEngine-") + user;
-}
-// Owner and SYSTEM full access; AppContainer apps (the Store apps the text service is loaded into) read/write; low
-// integrity allowed to write, since browsers' sandboxed processes run there.
+// Its name is identity.h's engine_pipe_name().
+// Owned by the user (the text service refuses a pipe that is anyone else's); the user and SYSTEM full access;
+// AppContainer apps (the Store apps the text service is loaded into) read/write; low integrity allowed to write, since
+// browsers' sandboxed processes run there.
 static bool pipe_security(SECURITY_ATTRIBUTES* sa) {
-    HANDLE tok = nullptr; if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return false;
-    DWORD len = 0; GetTokenInformation(tok, TokenUser, nullptr, 0, &len); std::vector<uint8_t> buf(len);
-    const bool ok = GetTokenInformation(tok, TokenUser, buf.data(), len, &len) != 0; CloseHandle(tok); if (!ok) return false;
-    LPWSTR sid = nullptr; if (!ConvertSidToStringSidW(((TOKEN_USER*)buf.data())->User.Sid, &sid)) return false;
-    const std::wstring sddl = L"D:P(A;;GA;;;SY)(A;;GA;;;" + std::wstring(sid) + L")(A;;GRGW;;;AC)S:(ML;;NW;;;LW)"; LocalFree(sid);
+    const std::wstring sid = aqtip::user_sid(); if (sid.empty()) return false;
+    const std::wstring sddl = L"O:" + sid + L"D:P(A;;GA;;;SY)(A;;GA;;;" + sid + L")(A;;GRGW;;;AC)S:(ML;;NW;;;LW)";
     PSECURITY_DESCRIPTOR sd = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) return false;
     sa->nLength = sizeof(*sa); sa->lpSecurityDescriptor = sd; sa->bInheritHandle = FALSE; return true;   // kept for the life of the process
@@ -770,12 +767,13 @@ struct PipeConnection {                            // closed once neither its re
     void write(const std::string& s) { std::lock_guard<std::mutex> g(write_lock); DWORD w = 0; pipe_io(p, 1, (void*)s.data(), (DWORD)s.size(), &w); }
 };
 static int serve_pipe(Engine& engine, const std::wstring& name) {
-    SECURITY_ATTRIBUTES sa{}; const bool secured = pipe_security(&sa);
+    SECURITY_ATTRIBUTES sa{};
+    if (!pipe_security(&sa)) { log("[engine] cannot build the pipe's security descriptor"); return 1; }   // never serve keys on a default one
     Dispatcher dispatcher(engine); std::thread worker([&] { dispatcher.run(); });
     bool first = true;
     while (true) {
         HANDLE p = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0), PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                                    PIPE_UNLIMITED_INSTANCES, 1 << 16, 1 << 16, 0, secured ? &sa : nullptr);
+                                    PIPE_UNLIMITED_INSTANCES, 1 << 16, 1 << 16, 0, &sa);
         if (p == INVALID_HANDLE_VALUE) {
             if (first && GetLastError() == ERROR_ACCESS_DENIED) { log("[engine] another engine already serves " + narrow(name)); dispatcher.stop(); worker.join(); return 0; }
             log("[engine] cannot create pipe (error " + std::to_string(GetLastError()) + ")"); Sleep(1000); continue;
@@ -798,7 +796,9 @@ static int serve_pipe(Engine& engine, const std::wstring& name) {
 }
 static void make_engine(Engine& e, const Args& a) {
     e.fallback = std::make_unique<AQDSFallbackStore>(widen(a.required("--fallback-aqds")), widen(a.required("--fallback-manifest")));
-    std::string state; if (const char* s = a.get("--state-dir")) state = s; else { char* home = nullptr; size_t n = 0; _dupenv_s(&home, &n, "USERPROFILE"); state = std::string(home ? home : ".") + "\\.aquatype"; free(home); }
+    std::string state; if (const char* s = a.get("--state-dir")) state = s; else {
+        PWSTR home = nullptr;                                           // the profile folder in UTF-16: a user named in Chinese has one too
+        state = (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &home)) ? narrow(home) : std::string(".")) + "\\.aquatype"; CoTaskMemFree(home); }
     CreateDirectoryW(widen(state).c_str(), nullptr);                    // the user's profile is already private to them
     if (const char* p = a.get("--char-to-keys")) { try { e.char_index = std::make_unique<CharKeyIndex>(widen(p)); } catch (...) {} }
     if (!e.char_index) log("[engine] char_to_keys.json not found; the third source has no character table");
@@ -1010,7 +1010,8 @@ static int run(int argc, char** argv) {
         // One engine per pipe, decided before the model is loaded: the engine started at logon and one an app starts
         // for its first key (or two apps') can overlap, and each used to load the model (seconds, ~200 MB, on a cold
         // disk after a reboot) only to find the pipe taken.  The claim is held for the life of the process.
-        const std::wstring pipe = a.get("--pipe") ? widen(a.get("--pipe")) : default_pipe_name();
+        const std::wstring pipe = a.get("--pipe") ? widen(a.get("--pipe")) : aqtip::engine_pipe_name();
+        if (pipe.empty()) { log("[engine] this user's SID cannot be read: no pipe"); return 1; }
         const std::wstring claim = L"Local\\" + pipe.substr(pipe.find_last_of(L'\\') + 1);
         const HANDLE held = CreateMutexW(nullptr, FALSE, claim.c_str());
         if ((held && GetLastError() == ERROR_ALREADY_EXISTS) || (!held && GetLastError() == ERROR_ACCESS_DENIED)) {   // denied: an elevated engine holds it
@@ -1026,7 +1027,7 @@ static int run(int argc, char** argv) {
         r.context_identity = contract::context_identity(""); r.max_candidates = 9; emit(engine.respond(r)); return 0; }
     const std::string command = a.get("--command") ? a.get("--command") : "serve-ui-jsonl";
     if (command != "serve-ui-jsonl" && command != "serve-pipe") throw contract::invalid("unknown --command");
-    if (command == "serve-pipe") return serve_pipe(engine, a.get("--pipe") ? widen(a.get("--pipe")) : default_pipe_name());
+    if (command == "serve-pipe") return serve_pipe(engine, a.get("--pipe") ? widen(a.get("--pipe")) : aqtip::engine_pipe_name());
     // serve-ui-jsonl: lines on stdin, answers on stdout, through the same dispatcher as the pipe
     Dispatcher dispatcher(engine); std::thread worker([&] { dispatcher.run(); });
     std::string line;
@@ -1040,7 +1041,12 @@ static int run(int argc, char** argv) {
     return 0;
 }
 
-int main(int argc, char** argv) {
+// wmain: the arguments come in UTF-16 and are kept in UTF-8, as every path in here is (main would hand over the ANSI code
+// page's, and a folder named in Chinese would come out wrong).
+int wmain(int argc, wchar_t** wargv) {
+    std::vector<std::string> args; for (int i = 0; i < argc; i++) args.push_back(narrow(wargv[i]));
+    std::vector<char*> pointers; for (std::string& s : args) pointers.push_back(&s[0]); pointers.push_back(nullptr);
+    char** argv = pointers.data();
     _setmode(_fileno(stdin), _O_BINARY); _setmode(_fileno(stdout), _O_BINARY);
     // --log FILE: stderr to a file, for an engine started without a console (the text service starts it detached)
     // The decoder's own messages ([aq] ..., such as which GPU it runs on) come from its DLL's C runtime, which takes the

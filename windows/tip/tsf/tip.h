@@ -66,6 +66,7 @@ private:
     void start_composition(TfEditCookie ec, ITfContext* ctx);
     void end_composition(TfEditCookie ec);
     void apply_attribute(TfEditCookie ec, ITfContext* ctx, ITfRange* range, TfGuidAtom atom);
+    bool secure_mode() const { return (flags_ & TF_TMAE_SECUREMODE) != 0; }   // the sign-in, lock and UAC screens, where this runs as SYSTEM
     void on_engine();
     void on_select(int index); void on_page(bool down);
     static LRESULT CALLBACK msg_proc(HWND, UINT, WPARAM, LPARAM);

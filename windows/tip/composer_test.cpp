@@ -5,6 +5,7 @@
 // of the cases, all of them without it.  Each run has an engine and a state folder of its own, so the parts can run at
 // once, in a third of the time.
 #include <cstdio>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <string>
@@ -12,16 +13,17 @@
 #include "composer.h"
 #include "engine_link.h"
 #include "english_typing.h"
+#include "identity.h"
 #include <psapi.h>
 
 using namespace aqtip;
 
 struct RecordingHost : Host {
-    std::wstring preedit, committed; bool secure = false, unlearned = false; int beeps = 0, caret = -1, mark_from = -1, mark_len = 0; std::map<std::string, std::wstring> memory;
+    std::wstring preedit, committed; bool secure = false, unlearned = false; int beeps = 0, caret = -1, mark_from = -1, mark_len = 0; std::map<std::string, std::wstring> memory; std::string before;
     void set_preedit(const std::wstring& t, int c, int mf, int ml) override { preedit = t; caret = c; mark_from = mf; mark_len = ml; }
     void commit(const std::wstring& t) override { committed += t; preedit.clear(); }
     void beep() override { beeps++; }
-    std::string context_before_caret() override { return ""; }
+    std::string context_before_caret() override { return before; }
     bool secure_input() override { return secure || unlearned; }
     bool secret_input() override { return secure; }
     std::wstring punctuation_memory(const std::string& k) override { auto it = memory.find(k); return it == memory.end() ? std::wstring() : it->second; }
@@ -117,7 +119,7 @@ int main(int argc, char** argv) {
         s.english_skip.reset(); ok = ok && s.save() && Settings::load() == s && Settings::load().skips(L"Code.exe");
         RegOverridePredefKey(HKEY_CURRENT_USER, nullptr); RegCloseKey(mine); RegDeleteTreeW(HKEY_CURRENT_USER, name.c_str()); std::printf("%s settings kept and read again\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
     }
-    wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring state = std::wstring(tmp) + L"aq-composer-test-" + std::to_wstring(GetCurrentProcessId());
+    wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring state = std::wstring(tmp) + L"aq-composer-test-\u5c0f\u660e-" + std::to_wstring(GetCurrentProcessId());   // in Chinese, as a user's folder can be: what is kept there must be kept
     CreateDirectoryW(state.c_str(), nullptr); DeleteFileW((state + L"\\personal_memory.v2.tsv").c_str());
     // a pipe and a state folder of this run's own: two sessions running the test at once must not share an engine
     const std::wstring pipe = L"\\\\.\\pipe\\AquaTypeEngine-composer-test-" + std::to_wstring(GetCurrentProcessId());
@@ -147,6 +149,23 @@ int main(int argc, char** argv) {
     check("echo while composing", [](Composer& c, RecordingHost& h) { classic(c); type(c, "rup wu0 "); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ") h.committed = L"echo:" + h.preedit; else { press(c, VK_ESCAPE); } }, L"");
     check("Escape cancels", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); press(c, VK_ESCAPE); }, L"");
     check("Backspace takes a syllable", [](Composer& c, RecordingHost&) { type(c, "rup wu0 cl3"); press(c, VK_BACK); settle(c); press(c, VK_RETURN); }, L"今天");
+    // whose pipe it is: another program's of this user's, another account's (a service's, there on every Windows), none
+    if (!skipped()) {
+        const std::wstring exe = std::filesystem::absolute(std::filesystem::path(w(argv[1]))).wstring(), mine = pipe + L"-mine"; const std::string ask = "{\"schema\":\"x\"}\n";
+        const HANDLE other = CreateNamedPipeW(mine.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES, 4096, 4096, 0, nullptr);
+        PipeEngine right(pipe, EngineLaunch{exe, L""}), relative(pipe, EngineLaunch{w(argv[1]), L""}), wrong(mine, EngineLaunch{exe, L""}), theirs(L"\\\\.\\pipe\\wkssvc", EngineLaunch{}), none(L"", EngineLaunch{});
+        HANDLE service = CreateFileW(L"\\\\.\\pipe\\wkssvc", GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
+        const bool there = service != INVALID_HANDLE_VALUE, refused = there && !engine_pipe_trusted(service, L""); if (there) CloseHandle(service);
+        const bool a = right.send(ask), b = relative.send(ask), c = wrong.send(ask), d = theirs.send(ask), e = none.send(ask) || none.send_now(ask); none.prestart(); CloseHandle(other);
+        const bool ok = a && b && !c && !d && !e && refused && may_start_engine(); failed += !ok;
+        std::printf("%s %-34s the engine's %d %d, another program's %d, another account's %d (reached %d, refused %d), no name %d; may start one %d\n", ok ? "ok  " : "FAIL", "whose pipe it is", a, b, c, d, there, refused, e, may_start_engine());
+    }
+    // a password field: the text before the caret stays in the app.  (A field that is only not to be learned still sends it.)
+    if (!skipped()) {
+        struct Tap : SilentEngine { std::string sent; bool send(const std::string& l) override { sent += l; return true; } }; bool ok = true;
+        for (int kind = 0; kind < 3; kind++) { RecordingHost h; h.before = "hunter2"; h.secure = kind == 2; h.unlearned = kind == 1; Tap t; Composer c(h, t); type(c, "ji3"); ok = ok && !t.sent.empty() && (t.sent.find("hunter2") != std::string::npos) == (kind != 2); }
+        failed += !ok; std::printf("%s a password field's text is not sent\n", ok ? "ok  " : "FAIL");
+    }
     // a character's other readings, Taiwan's (char_readings_tw.tsv: McBopomofo's and the Ministry's), and Terra Pinyin's for
     // the characters Taiwan's list does not have: 欸 ㄟˋ, 切 ㄑㄧㄝ, 嚼 ㄐㄧㄠˊ, 聽 ㄊㄧㄥˋ, 和 ㄏㄢˋ, 這 ㄓㄟˋ.  From the table
     // itself: the model may offer some of them too, far down or not at all.
@@ -297,7 +316,8 @@ int main(int argc, char** argv) {
     check("shared: punctuation picked in one app types in another", [&](Composer& c, RecordingHost& h) { Settings s; s.punctuation_style = 1; s.remember_punctuation = true; c.set_settings(s); c.set_sharing(true);
         c.key(ctrl_key(VK_OEM_6)); for (int i = 0; i < 5; i++) press(c, VK_DOWN); const std::wstring picked = h.preedit; if (picked.empty() || picked == L"】") throw 1;
         press(c, VK_RETURN); if (h.committed != picked) throw 2;
-        other_app([&](Composer& c2, RecordingHost& h2) { c2.set_settings(s); answer(c2); if (h2.memory["w:C]"] != picked) throw 3;
+        other_app([&](Composer& c2, RecordingHost& h2) { c2.set_settings(s); for (int i = 0; i < 20 && h2.memory["w:C]"] != picked; i++) answer(c2);   // (two connections: the question can overtake what the first app said a moment ago)
+            if (h2.memory["w:C]"] != picked) throw 3;
             c2.key(ctrl_key(VK_OEM_6)); press(c2, VK_RETURN); if (h2.committed != picked) throw 4; });
         std::string file; if (FILE* f = _wfopen((state + L"\\shared_state.json").c_str(), L"rb")) { char b[4096]; file.assign(b, std::fread(b, 1, sizeof b, f)); std::fclose(f); }
         if (file.find("\"w:C]\"") == std::string::npos) throw 5;                   // kept on disk, for the next engine

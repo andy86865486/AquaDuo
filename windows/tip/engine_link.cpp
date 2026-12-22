@@ -1,12 +1,8 @@
 #include "engine_link.h"
+#include "identity.h"
 #include <shlobj.h>
 
 namespace aqtip {
-
-std::wstring PipeEngine::default_pipe_name() {
-    wchar_t user[256]; DWORD n = 256; if (!GetUserNameW(user, &n)) wcscpy_s(user, L"user");
-    return std::wstring(L"\\\\.\\pipe\\AquaTypeEngine-") + user;
-}
 
 EngineLaunch default_launch(HMODULE self) {
     wchar_t path[MAX_PATH]; GetModuleFileNameW(self, path, MAX_PATH);
@@ -25,7 +21,7 @@ EngineLaunch default_launch(HMODULE self) {
     return l;
 }
 
-PipeEngine::PipeEngine(std::wstring pipe, EngineLaunch launch) : pipe_name_(std::move(pipe)), launch_(std::move(launch)) {}
+PipeEngine::PipeEngine(std::wstring pipe, EngineLaunch launch) : pipe_name_(std::move(pipe)), launch_(std::move(launch)), may_start_(!launch_.exe.empty() && may_start_engine()) {}
 
 // The pipe is opened for overlapped I/O: a synchronous handle serialises a write behind the reader's pending read, and
 // the read only completes when the engine answers the request that write is carrying.
@@ -42,15 +38,18 @@ static bool pipe_exists(const std::wstring& name) { return WaitNamedPipeW(name.c
 
 void PipeEngine::prestart() {
     { std::lock_guard<std::mutex> g(m_); if (pipe_ != INVALID_HANDLE_VALUE) return; }
-    if (launch_.exe.empty() || pipe_exists(pipe_name_)) return;
+    if (pipe_name_.empty() || launch_.exe.empty() || pipe_exists(pipe_name_)) return;
     launch(); watch();
 }
 // Never waits for an engine that is not there: the key that finds none is answered without it (bopomofo), the engine is
 // started, and the watcher reports when it can be reached.
 bool PipeEngine::connect(bool patient) {
     if (pipe_ != INVALID_HANDLE_VALUE) return true;
+    if (pipe_name_.empty()) { SetLastError(ERROR_FILE_NOT_FOUND); return false; }
     for (int attempt = 0; attempt < 2; attempt++) {
-        HANDLE h = CreateFileW(pipe_name_.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+        // SECURITY_IDENTIFICATION: whatever serves the pipe may learn who we are, never act as us
+        HANDLE h = CreateFileW(pipe_name_.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
+        if (h != INVALID_HANDLE_VALUE && !engine_pipe_trusted(h, launch_.exe)) { CloseHandle(h); SetLastError(ERROR_ACCESS_DENIED); return false; }
         if (h != INVALID_HANDLE_VALUE) {
             if (reader_.joinable()) reader_.join();                              // the previous connection's reader has ended with it
             ResetEvent(stop_);
@@ -65,10 +64,11 @@ bool PipeEngine::connect(bool patient) {
     }
     return false;
 }
-// Not running: start it, at most once every ten seconds.  An app sandboxed so that it cannot start processes simply
-// finds no engine and composes bopomofo until one is running.  Two engines started at once (this and the one started
+// Not running: start it, at most once every ten seconds.  An app that may not (elevated, sandboxed: may_start_engine)
+// simply finds no engine and composes bopomofo until one is running, which the watcher looks for all the same.  Two engines started at once (this and the one started
 // at logon, or two apps') do not both load the model: the second finds the first's claim on the name and exits.
 void PipeEngine::launch() {
+    if (!may_start_) return;
     if (GetTickCount64() - last_launch_ <= 10000) return;
     last_launch_ = GetTickCount64();
     std::wstring cmd = L"\"" + launch_.exe + L"\" " + launch_.args; STARTUPINFOW si{}; si.cb = sizeof si; PROCESS_INFORMATION pi{};

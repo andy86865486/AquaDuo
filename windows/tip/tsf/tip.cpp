@@ -1,4 +1,5 @@
 #include "tip.h"
+#include "../identity.h"
 #include "field.h"
 #include "modemenu.h"
 #include "session.h"
@@ -168,17 +169,21 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = msg_proc; wc.hInstance = g_module; wc.lpszClassName = kMsgClass; RegisterClassExW(&wc);
     // a hidden top-level window rather than a message-only one: the theme change is broadcast only to top-level windows
     msg_hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW, kMsgClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_module, this);
+    // On the sign-in, lock and UAC screens this runs as SYSTEM: it composes bopomofo only, with no engine to start or
+    // reach, and nothing in its menu starts a program (show_menu, Show).
     // AQ_PIPE=<name>: another engine than the person's, never started from here (typing_test.cpp)
     wchar_t pipe[256]; const DWORD other = GetEnvironmentVariableW(L"AQ_PIPE", pipe, 256);
-    engine_ = other && other < 256 ? std::make_unique<aqtip::PipeEngine>(pipe, aqtip::EngineLaunch{}) : std::make_unique<aqtip::PipeEngine>(aqtip::PipeEngine::default_pipe_name(), aqtip::default_launch(g_module));
+    if (secure_mode()) engine_ = std::make_unique<aqtip::PipeEngine>(std::wstring(), aqtip::EngineLaunch{});
+    else if (other && other < 256) engine_ = std::make_unique<aqtip::PipeEngine>(pipe, aqtip::EngineLaunch{});
+    else engine_ = std::make_unique<aqtip::PipeEngine>(aqtip::engine_pipe_name(), aqtip::default_launch(g_module));
     engine_->set_notify(msg_hwnd_, WM_ENGINE);
     // The engine takes seconds to start; the moment between choosing the input method and typing is where that wait
     // belongs (the Mac input method's warmUp in activateServer), not the first key.  Usually it is already running,
-    // started at logon, and this only looks for its pipe.  Not from the secure desktop or an AppContainer app: their
-    // first key still starts one, as before, but merely passing through them does not.
-    sharing_allowed_ = !(flags & TF_TMAE_SECUREMODE) && !in_app_container();
+    // started at logon, and this only looks for its pipe.  Not from an AppContainer app, which may not start one: its
+    // first key looks for the one that is running.
+    sharing_allowed_ = !secure_mode() && !in_app_container();
     if (sharing_allowed_) engine_->prestart();
-    host_ = std::make_unique<HostImpl>(); host_->ts = this; host_->secure = host_->secret = (flags & TF_TMAE_SECUREMODE) != 0;
+    host_ = std::make_unique<HostImpl>(); host_->ts = this; host_->secure = host_->secret = secure_mode();
     composer_ = std::make_unique<aqtip::Composer>(*host_, *engine_);
     settings_msg_ = RegisterWindowMessageW(aqtip::kSettingsChangedMessage);
     if (settings_msg_) ChangeWindowMessageFilterEx(msg_hwnd_, settings_msg_, MSGFLT_ALLOW, nullptr);   // the settings app may run at a higher integrity than this app
@@ -271,11 +276,12 @@ static UINT place_menu(POINT* at) {
 void TextService::show_menu(POINT at) {
     if (!msg_hwnd_ || !composer_) return;
     enum : UINT { kToggle = 1, kSettings = 2 };
-    const std::vector<MenuEntry> entries = {{kToggle, (composer_->ascii_mode() || !keyboard_open()) ? L"切換到中文" : L"切換到英文"}, {0, nullptr}, {kSettings, L"設定…"}};
+    std::vector<MenuEntry> entries = {{kToggle, (composer_->ascii_mode() || !keyboard_open()) ? L"切換到中文" : L"切換到英文"}};
+    if (!secure_mode()) { entries.push_back({0, nullptr}); entries.push_back({kSettings, L"設定…"}); }
     const UINT align = place_menu(&at);
     const UINT cmd = show_mode_menu(entries, at, align, taskbar_dark());   // in the Windows mode's colors, whatever app this is
     if (cmd == kToggle) toggle_mode();
-    else if (cmd == kSettings) open_settings_app();
+    else if (cmd == kSettings && !secure_mode()) open_settings_app();
 }
 
 void open_settings_app() {
@@ -290,7 +296,7 @@ void open_settings_app() {
 }
 
 STDMETHODIMP TextService::GetDisplayName(BSTR* name) { if (!name) return E_INVALIDARG; *name = SysAllocString(L"AquaType 設定"); return *name ? S_OK : E_OUTOFMEMORY; }
-STDMETHODIMP TextService::Show(HWND, LANGID, REFGUID) { open_settings_app(); return S_OK; }
+STDMETHODIMP TextService::Show(HWND, LANGID, REFGUID) { if (secure_mode()) return E_ACCESSDENIED; open_settings_app(); return S_OK; }
 
 // The input mode compartment is what Windows shows as 中/英 on the taskbar, and clicking that indicator changes it.
 ITfCompartment* TextService::compartment(REFGUID g) {
@@ -432,7 +438,9 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* e
     aqtip::Result r = aqtip::Result::Pass;
     run(ctx, [&](TfEditCookie ec) {
         host_->ec = ec; host_->ctx = ctx;
-        if (!composer_->composing()) { host_->context = context_before_caret(ec, ctx); const bool desk = (flags_ & TF_TMAE_SECUREMODE) != 0; const Field f = field_at_caret(ec, ctx); host_->secure = desk || f.unlearned; host_->secret = desk || f.secret; }
+        if (!composer_->composing()) {                               // a password field's text is not read at all
+            const Field f = field_at_caret(ec, ctx); host_->secure = secure_mode() || f.unlearned; host_->secret = secure_mode() || f.secret;
+            host_->context = host_->secret ? std::string() : context_before_caret(ec, ctx); }
         r = composer_->key(k);
         after_edit(ec, ctx); sync_input_mode();
         host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr;

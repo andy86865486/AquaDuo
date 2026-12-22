@@ -16,16 +16,16 @@ option(AQ_TIP_ONLY "build only the text service" OFF)
 if(NOT AQ_TIP_ONLY)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../decoder/native/cpu decoder)
 
-add_executable(AquaTypeEngine engine/engine.cpp engine/aqds.cpp engine/memory.cpp engine/english.cpp engine/screen.cpp engine/util.cpp tip/settings.cpp tip/compute.cpp)
+add_executable(AquaTypeEngine engine/engine.cpp engine/aqds.cpp engine/memory.cpp engine/english.cpp engine/screen.cpp engine/util.cpp engine/engine.manifest tip/settings.cpp tip/compute.cpp tip/identity.cpp)
 target_include_directories(AquaTypeEngine PRIVATE tip)
-target_link_libraries(AquaTypeEngine PRIVATE aquadecoder nlohmann_json::nlohmann_json bcrypt advapi32 shell32 dxgi dwmapi)
+target_link_libraries(AquaTypeEngine PRIVATE aquadecoder nlohmann_json::nlohmann_json bcrypt advapi32 shell32 ole32 dxgi dwmapi)
 target_compile_definitions(AquaTypeEngine PRIVATE _CRT_SECURE_NO_WARNINGS)
 if(MSVC)
   target_compile_options(AquaTypeEngine PRIVATE /O2 /utf-8 /EHsc /W3)
   set_property(TARGET AquaTypeEngine PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")   # runs on machines without the VC++ redistributable; the decoder's memory crosses only through aq_free
 endif()
 # No console window: the text service and the logon entry start it in the background.  Pipes still work for stdio mode (tests).
-target_link_options(AquaTypeEngine PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+target_link_options(AquaTypeEngine PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
 # the dispatcher and the three builds it picks from, next to the engine: a target of its own, so a rebuilt decoder is
 # copied even when the engine itself did not relink
 add_custom_target(aq_decoder_copy ALL COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:aquadecoder>
@@ -33,7 +33,7 @@ add_custom_target(aq_decoder_copy ALL COMMAND ${CMAKE_COMMAND} -E copy_if_differ
 endif()
 
 # the text service's core, without TSF, and its test against the real engine
-add_library(aqtip_core STATIC tip/composer.cpp tip/english_typing.cpp tip/engine_link.cpp tip/settings.cpp)
+add_library(aqtip_core STATIC tip/composer.cpp tip/english_typing.cpp tip/engine_link.cpp tip/identity.cpp tip/settings.cpp)
 target_include_directories(aqtip_core PUBLIC tip)
 target_link_libraries(aqtip_core PUBLIC nlohmann_json::nlohmann_json ole32 shell32 advapi32)
 target_compile_definitions(aqtip_core PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -65,7 +65,7 @@ if(MSVC)
 endif()
 # AquaTypeSettings.exe: the settings window (right click on the taskbar's 中/英, or Windows Settings' 「選項」)
 if(NOT AQ_TIP_ONLY)
-add_executable(AquaTypeSettings WIN32 settings/settings_app.cpp tip/tsf/modemenu.cpp settings/settings_app.rc settings/settings_app.manifest tip/settings.cpp tip/compute.cpp)
+add_executable(AquaTypeSettings WIN32 settings/settings_app.cpp tip/tsf/modemenu.cpp settings/settings_app.rc settings/settings_app.manifest tip/settings.cpp tip/compute.cpp tip/identity.cpp)
 target_include_directories(AquaTypeSettings PRIVATE tip)
 target_link_libraries(AquaTypeSettings PRIVATE comctl32 advapi32 shell32 user32 gdi32 uxtheme dwmapi dxgi)
 if(MSVC)

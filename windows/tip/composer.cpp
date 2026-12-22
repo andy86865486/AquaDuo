@@ -792,7 +792,7 @@ Seg Composer::new_seg(Seg::Kind kind) { Seg s; s.kind = kind; s.id = next_id_++;
 void Composer::start_clause() { segs_.push_back(new_seg(Seg::Clause)); enter((int)segs_.size() - 1); }
 
 std::string Composer::clause_context() const {
-    std::wstring w = widen(host_.context_before_caret());
+    std::wstring w = host_.secret_input() ? std::wstring() : widen(host_.context_before_caret());   // a password field's text stays in the app
     if (!sentence_mode()) { for (int i = 0; i < focus_ && i < (int)segs_.size(); i++) w += segs_[i].text; w += pieces_text(pieces_); }
     if (w.size() > 256) w.erase(0, w.size() - 256);
     if (!w.empty() && w[0] >= 0xDC00 && w[0] <= 0xDFFF) w.erase(0, 1); // never start inside a surrogate pair

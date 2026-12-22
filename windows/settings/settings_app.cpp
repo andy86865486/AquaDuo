@@ -3,6 +3,7 @@
 // running text services to reread, and restarts the engine when a setting it reads at start has changed.  「效能」 also
 // shows where the engine runs the syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
 #include "compute.h"
+#include "identity.h"
 #include "settings.h"
 #include "tsf/modemenu.h"
 #define WIN32_LEAN_AND_MEAN
@@ -304,7 +305,10 @@ void stop_engine() {
     }
     CloseHandle(snap);
 }
+// Not from an elevated settings window (opened in an elevated app): the engine would be elevated too, for every app.  The
+// next key in an ordinary app starts it.
 void start_engine() {
+    if (!aqtip::may_start_engine()) return;
     wchar_t cmd[4096]; DWORD n = sizeof cmd;
     if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"AquaTypeEngine", RRF_RT_REG_SZ, nullptr, cmd, &n) != ERROR_SUCCESS) return;   // the text service starts it on the next key
     STARTUPINFOW si{sizeof si}; PROCESS_INFORMATION pi{};

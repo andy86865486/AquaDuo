@@ -1,5 +1,6 @@
-// The text service's connection to the engine: the per-user named pipe of AquaTypeEngine --command serve-pipe.  The
-// engine is started (windowless, detached) when the pipe is not there; replies are read on a thread of their own and
+// The text service's connection to the engine: the per-user named pipe of AquaTypeEngine --command serve-pipe, accepted
+// only when it is this user's engine that serves it (identity.h).  The engine is started (windowless, detached) when the
+// pipe is not there and this app runs at the user's ordinary level; replies are read on a thread of their own and
 // handed to the composer through a queue, with an optional window message to say one has arrived.
 //
 // Starting the engine takes seconds (the model, the dictionaries, a warm-up decode), so nothing here waits for it: the
@@ -27,7 +28,7 @@ EngineLaunch default_launch(HMODULE self);   // the engine and its data beside t
 
 class PipeEngine : public EngineLink {
 public:
-    PipeEngine(std::wstring pipe, EngineLaunch launch);
+    PipeEngine(std::wstring pipe, EngineLaunch launch);   // no pipe name: there is no engine, and every key is answered without one
     ~PipeEngine() override;
     void set_notify(HWND hwnd, UINT msg) { std::lock_guard<std::mutex> g(m_); notify_hwnd_ = hwnd; notify_msg_ = msg; }
     bool send(const std::string& line) override;
@@ -37,14 +38,13 @@ public:
     // Starts the engine if it is not running, without waiting for it (and without connecting: an app that never types
     // costs the engine nothing).  Called when the input method comes on in an app.
     void prestart();
-    static std::wstring default_pipe_name();
 private:
     bool connect(bool patient = true);   // not patient: no wait for a busy pipe, and nothing is started
     bool write(HANDLE p, const std::string& line, DWORD wait_ms);
-    void launch();                   // at most once every ten seconds
+    void launch();                   // at most once every ten seconds, and only from an app that may (may_start_engine)
     void watch();                    // the watcher thread, unless it is already looking
     void reader(HANDLE pipe);
-    std::wstring pipe_name_; EngineLaunch launch_;
+    std::wstring pipe_name_; EngineLaunch launch_; bool may_start_;
     std::mutex m_; std::condition_variable cv_; std::deque<std::string> lines_;
     HANDLE pipe_ = INVALID_HANDLE_VALUE; std::thread reader_;
     HANDLE stop_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);   // set: the reader cancels its read and ends
