@@ -33,7 +33,14 @@ Inputs, as used for the file in data/ (kept outside the repo; their SHA-256 is c
   both made from the Google Books Ngram corpus, version 20200217, CC BY 3.0
   (https://storage.googleapis.com/books/ngrams/books/datasetsv3.html)
 
-  python -I packaging/build_english_words.py --sources ../english-words-src [--out data/english_words.txt]
+Also data/english_whole.txt, for 英文模式也補 (spec 9.2): what may be a word on its own when it is typed, among the
+beginnings of the words offered (port, of portion).  In English mode nothing is suggested then, since the Space, Tab or →
+that follows would turn it into another word.  SCOWL's words of that size, its names of any size, the syllables Chinese
+names are written in (Hanyu Pinyin, Wade-Giles), packaging/english_words_whole.txt (abbreviations, by hand), and the
+WHOLE_BOOKS most used words of gwordlist.  Books are scanned, and a word cut at a line's end leaves pieces (milli, chara):
+one of those counts only if it is used at least WHOLE_SHARE as much as the word it would be completed to.
+
+  python -I packaging/build_english_words.py --sources ../english-words-src [--out data/english_words.txt] [--whole-out data/english_whole.txt]
 
 --sources: a folder with scowl/, gwordlist/ and google-books-top/, each holding the files named above.
 """
@@ -60,6 +67,8 @@ MAX_WORDS = 40000
 SIZE_PER_MILLION = {35: 0.5, 40: 0.3, 50: 0.1, 60: 0.02}     # for a word no count is known for
 FORM_SHARE = {"est": 0.01, "er": 0.015, "ing": 0.15, "ed": 0.25, "s": 0.3, "": 0.25}   # ... or this part of its base word's
 NAME_PER_MILLION = 20.0                                       # the hand-made names: about the 4,000th word
+WHOLE_BOOKS, WHOLE_SHARE = 100000, 0.01                        # (measured: docs/punctuation-composition-spec.md 9.2)
+COMMON_LETTERS = 4                                            # English mode offers a common word from this many letters on
 NOT_WORDS = {"pre", "suf", "we", "wp", "x"}                   # prefixes, endings, parts of phrases, Roman numerals
 
 WORD = re.compile(r"[A-Za-z][A-Za-z'-]*[A-Za-z]")
@@ -144,6 +153,50 @@ def check(words: list[str], estimated: set[str]) -> None:
         raise SystemExit("the list is not written:\n  " + "\n  ".join(wrong))
 
 
+# The syllables of Chinese names: Hanyu Pinyin (every initial with every final; the ones that do not exist do no harm),
+# and Wade-Giles without its marks, as in Taiwan's passports.
+PINYIN = ("b p m f d t n l g k h j q x zh ch sh r z c s y w".split() + [""],
+          "a o e ai ei ao ou an en ang eng ong i ia ie iao iu ian in iang ing iong u ua uo uai ui uan un uang ue v ve er".split())
+WADE_GILES = """
+chang cheng chi chia chiang chiao chieh chien chih chin ching chiu cho chou chu chua chuan chuang chueh chui chun chung en erh
+fa fan fang fei feng fo fou fu ha hai han hang hao heng ho hou hsi hsia hsiang hsiao hsieh hsien hsin hsing hsiu hsiung hsu
+hsuan hsueh hsun hu hua huai huan huang hui hun hung huo jan jang jao jen jeng jih jo jou ju juan jui jun jung kai kan kang kao
+ken keng ko kou ku kua kuai kuan kuang kuei kun kung kuo lai lan lang lao lei leng li liang liao lien lin ling liu lo lou lu
+luan lun lung ma mai man mang mao mei men meng mi miao mien min ming mo mou mu na nai nan nang nao nei nen neng ni niang niao
+nieh nien nin ning niu no nu nuan nung ou pa pai pan pang pao pei pen peng pi piao pien pin ping po pou pu sa sai san sang sao
+se sen seng sha shai shan shang shao she shen sheng shih shou shu shuang shui shun so sou ssu su suan sui sun sung szu ta tai
+tan tang tao te teng ti tiao tieh tien ting tiu to tou tsai tsang tsao tse tseng tso tsou tsu tsui tsun tsung tu tuan tui tun
+tung tzu wa wai wan wang wei wen weng wo wu ya yang yao yeh yen yi yin ying yo yu yuan yueh yun yung""".split()
+
+
+def scowl_names(path: Path) -> set[str]:
+    out = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if re.search(r"<n/(name|person|surname|place|upper)", line):
+            m = re.search(r": (\S+) <", line)
+            if m and m.group(1).isascii() and m.group(1).isalpha():
+                out.add(m.group(1).lower())
+    return out
+
+
+def whole_words(words: list[str], known: set[str], names: set[str], by_hand: set[str], books: list[tuple[str, int]]) -> list[str]:
+    first: dict[str, str] = {}                                # a beginning, and the word it would be completed to
+    for w in words:
+        for n in range(2, len(w) - (w == w.lower())):          # (a word with capitals of its own is offered one letter short: Chin, China)
+            first.setdefault(w[:n].lower(), w.lower())
+    used = {}
+    for w, n in books:
+        used[w] = max(used.get(w, 0), n)
+    syllables = {i + f for i in PINYIN[0] for f in PINYIN[1] if len(i + f) >= 2} | set(WADE_GILES)
+    whole = {w for w in known | names | by_hand if w in first and w.isascii()} | syllables | by_hand
+    whole |= {w for w, n in books[:WHOLE_BOOKS] if len(w) >= COMMON_LETTERS and w in first and n >= WHOLE_SHARE * used.get(first[w], 1)}
+    return sorted(whole)
+
+
+WHOLE_HAS = ("port", "chin", "peng", "kang", "univ", "corp", "struct", "chen", "even", "multi")   # checked before it is written ...
+WHOLE_HAS_NOT = ("milli", "chara", "syst", "informat", "goog", "conten")                  # ... these must stay beginnings
+
+
 def read_blocked(path: Path) -> tuple[set[str], tuple[str, ...]]:
     exact, stems = set(), []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -159,6 +212,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sources", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=ROOT / "data/english_words.txt")
+    ap.add_argument("--whole-out", type=Path, default=ROOT / "data/english_whole.txt")
     ap.add_argument("--any-version", action="store_true", help="do not check that the inputs are the files named above")
     a = ap.parse_args()
     for name, want in FILES.items():
@@ -174,12 +228,15 @@ def main() -> None:
     # occurrences per million, by the word in small letters; and the capitals Google Books has most often
     usual: dict[str, str] = {}
     counts: dict[str, int] = {}
+    books: list[tuple[str, int]] = []                         # as listed, the most used first
     for line in (a.sources / "gwordlist/frequency-alpha-alldicts.txt").read_text(encoding="utf-8").splitlines():
         f = line.split()
         if len(f) < 3 or not f[0].isdigit():
             continue
         counts[f[1].lower()] = int(f[2].replace(",", ""))
         usual[f[1].lower()] = f[1]
+        if f[1].isascii() and f[1].isalpha():
+            books.append((f[1].lower(), counts[f[1].lower()]))
     total = sum(counts.values())
     per_million = {w: n * 1e6 / total for w, n in counts.items()}
     with open(a.sources / "google-books-top/1grams_english.csv", encoding="utf-8", newline="") as f:
@@ -233,6 +290,17 @@ def main() -> None:
             "# Ngram counts (CC BY 3.0; through gwordlist and google-books-ngram-frequency, CC BY 3.0), with modern names added\n"
             "# by hand.  Licences: windows/install/legal/NOTICE.txt.\n")
     check(words, estimated)
+    by_hand = {w for w in (line.split("#", 1)[0].strip().lower() for line in
+                           (ROOT / "packaging/english_words_whole.txt").read_text(encoding="utf-8").splitlines()) if w}
+    whole = whole_words(words, {w.lower() for w in sizes} | {w.lower() for w in words}, scowl_names(a.sources / "scowl/scowl-pre.txt"), by_hand, books)
+    wrong = [w for w in WHOLE_HAS if w not in whole] + [w for w in WHOLE_HAS_NOT if w in whole]
+    if wrong:
+        raise SystemExit("the table of whole words is not written; wrong about " + ", ".join(wrong))
+    a.whole_out.write_text("# Beginnings of the words in english_words.txt that are words, names or abbreviations themselves: 英文模式也補\n"
+                           "# suggests nothing for them.  Made by packaging/build_english_words.py from the same sources (SCOWL; Google\n"
+                           "# Books Ngram counts through gwordlist, CC BY 3.0).  Licences: windows/install/legal/NOTICE.txt.\n"
+                           + "\n".join(whole) + "\n", encoding="utf-8", newline="\n")
+    print(f"{a.whole_out}: {len(whole)} words, {a.whole_out.stat().st_size / 1024:.0f} KB")
     a.out.write_text(head + "\n".join(words) + "\n", encoding="utf-8", newline="\n")
     print(f"{a.out}: {len(words)} words, {a.out.stat().st_size / 1024:.0f} KB "
           f"(SCOWL <= {MAX_SIZE}: {len(forms)}; {len(names)} names by hand; left out {left_out})")

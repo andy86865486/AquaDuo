@@ -12,6 +12,7 @@
 
 namespace aqtsf {
 
+class TypingHost;
 class TextService : public ITfTextInputProcessorEx, public ITfThreadMgrEventSink, public ITfKeyEventSink, public ITfCompositionSink,
                     public ITfThreadFocusSink, public ITfDisplayAttributeProvider, public ITfCompartmentEventSink, public ITfFnConfigure {
 public:
@@ -56,7 +57,6 @@ public:
     void set_preedit(TfEditCookie ec, ITfContext* ctx, const std::wstring& text, int caret = -1, int mark_from = -1, int mark_len = 0);
     void commit(TfEditCookie ec, ITfContext* ctx, const std::wstring& text);
     std::string context_before_caret(TfEditCookie ec, ITfContext* ctx);
-    bool secure_input(TfEditCookie ec, ITfContext* ctx);
     void after_edit(TfEditCookie ec, ITfContext* ctx);           // place and redraw the panel
 private:
     ~TextService();
@@ -99,6 +99,10 @@ private:
     ULONGLONG shift_down_at_ = 0; bool shift_held_ = false; bool other_key_with_shift_ = false; aqtip::ShiftSide shift_side_ = aqtip::ShiftSide::Either;
     void shift_down(aqtip::ShiftSide side); bool shift_up(ITfContext* ctx);
     UINT settings_msg_ = 0;
+    TypingHost* typing_ = nullptr;                                   // 英文模式也補 (typing.h); null: off, or this program is left alone
+    bool typing_shows() const;
+    void drop_typing();
+    bool typing_key(ITfContext* ctx, const aqtip::Key& k, LPARAM l, bool test);
 };
 
 // AquaTypeSettings.exe, next to the 64-bit text service

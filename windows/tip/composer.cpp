@@ -1,4 +1,5 @@
 #include "composer.h"
+#include "english_typing.h"
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -396,6 +397,10 @@ void Composer::handle_line(const std::string& line) {
     if (!j.is_object() || !j.contains("schema") || !j["schema"].is_string()) return;
     const std::string schema = j["schema"];
     if (j.value("client_id", std::string()) == pick_client_id_) { handle_pick_line(line); return; }
+    if (schema == kEnglishSchema && j.value("client_id", std::string()) == EnglishTyping::client) {
+        if (j.value("op", std::string()) == "word") typed_answer_ = {j.value("seq", (uint64_t)0), widen(j.value("word", std::string()))};
+        return;
+    }
     if (j.value("client_id", std::string()) != client_id_) return;
     if (schema == kSharedSchema) {
         if (j.value("op", std::string()) != "state") return;
@@ -909,7 +914,7 @@ bool Composer::at_english_end() const {
 }
 void Composer::update_suggestion() {
     std::wstring word; uint64_t part = 0; size_t at = 0;
-    if (settings_.english_completion && at_english_end() && !host_.secure_input()) {        // a password field: never
+    if (settings_.english_completion && at_english_end() && !host_.secret_input()) {        // a password field: never
         const Seg& e = segs_[focus_ - 1]; at = word_start(e.text); word = e.text.substr(at); part = e.id;
     }
     if (word.empty()) { drop_suggestion(); asked_.clear(); if (part == closed_part_ && at == closed_at_) closed_part_ = 0; return; }   // (deleted: another word begins here)
@@ -1080,7 +1085,7 @@ void Composer::commit_parts(int n, bool remember) {
             }
         }
     std::vector<std::string> english;                                     // 英文補完 learns the English words (spec §9.1)
-    if (remember && settings_.english_completion && !host_.secure_input())
+    if (remember && settings_.english_completion && !host_.secure_input() && !host_.secret_input())
         for (int i = 0; i < n; i++) if (segs_[i].kind == Seg::English) for (auto& w : english_words(segs_[i].text)) english.push_back(w);
     if (settings_.remember_punctuation)
         for (int i = 0; i < n; i++) if (segs_[i].kind == Seg::Punct && segs_[i].picked && !segs_[i].key.empty()) punct.push_back({segs_[i].key, segs_[i].text});

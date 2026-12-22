@@ -47,7 +47,7 @@ void PipeEngine::prestart() {
 }
 // Never waits for an engine that is not there: the key that finds none is answered without it (bopomofo), the engine is
 // started, and the watcher reports when it can be reached.
-bool PipeEngine::connect() {
+bool PipeEngine::connect(bool patient) {
     if (pipe_ != INVALID_HANDLE_VALUE) return true;
     for (int attempt = 0; attempt < 2; attempt++) {
         HANDLE h = CreateFileW(pipe_name_.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
@@ -58,6 +58,7 @@ bool PipeEngine::connect() {
             reader_ = std::thread(&PipeEngine::reader, this, h); return true;
         }
         const DWORD e = GetLastError();
+        if (!patient) { SetLastError(e); return false; }
         if (e == ERROR_PIPE_BUSY) { WaitNamedPipeW(pipe_name_.c_str(), 200); continue; }   // running; its next instance comes at once
         if (e == ERROR_FILE_NOT_FOUND && !launch_.exe.empty()) { launch(); watch(); }
         return false;
@@ -121,9 +122,25 @@ bool PipeEngine::send(const std::string& line) {
     HANDLE p;
     { std::lock_guard<std::mutex> g(m_); p = pipe_; }
     if (p == INVALID_HANDLE_VALUE) { if (!connect()) return false; std::lock_guard<std::mutex> g(m_); p = pipe_; }
+    return write(p, line, 2000);
+}
+// The pipe takes a line of this size at once unless the engine has stopped reading: then the connection is given up, as
+// for any line it does not take, and not tried again for two seconds.
+bool PipeEngine::send_now(const std::string& line) {
+    HANDLE p;
+    { std::lock_guard<std::mutex> g(m_); p = pipe_; }
+    if (p == INVALID_HANDLE_VALUE) {
+        if (GetTickCount64() < not_before_) return false;
+        if (!connect(false)) { if (GetLastError() != ERROR_PIPE_BUSY) not_before_ = GetTickCount64() + 2000; return false; }   // (busy: its next instance comes at once, so the next key tries)
+        std::lock_guard<std::mutex> g(m_); p = pipe_;
+    }
+    if (write(p, line, 5)) return true;
+    not_before_ = GetTickCount64() + 2000; return false;
+}
+bool PipeEngine::write(HANDLE p, const std::string& line, DWORD wait_ms) {
     OVERLAPPED ov{}; ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr); DWORD w = 0;
     bool ok = WriteFile(p, line.data(), (DWORD)line.size(), nullptr, &ov) || GetLastError() == ERROR_IO_PENDING;
-    if (ok) { if (WaitForSingleObject(ov.hEvent, 2000) != WAIT_OBJECT_0) { CancelIoEx(p, &ov); ok = false; } GetOverlappedResult(p, &ov, &w, TRUE); }
+    if (ok) { if (WaitForSingleObject(ov.hEvent, wait_ms) != WAIT_OBJECT_0) { CancelIoEx(p, &ov); ok = false; } GetOverlappedResult(p, &ov, &w, TRUE); }
     CloseHandle(ov.hEvent);
     if (!ok || w != line.size()) { std::lock_guard<std::mutex> g(m_); if (pipe_ == p) { pipe_ = INVALID_HANDLE_VALUE; SetEvent(stop_); } return false; }   // the reader ends and closes it
     return true;

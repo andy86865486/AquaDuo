@@ -3,7 +3,9 @@
 // after saving; the text service rereads on that and on activation, the engine reads once at start (the settings app
 // restarts it).
 #pragma once
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace aqtip {
 
@@ -40,8 +42,16 @@ struct Settings {
     // always picked from with the digits, the keypad's too, whatever this says.
     bool numpad_select = false;
     bool remember_punctuation = false;   // 記住上次選的標點: a symbol picked from a punctuation's list is what that key types next time
-    // 英文補完 (spec §9.1): 0 off, 1 English typed inside a Chinese composition, 2 all English (a later version; until then as 1)
+    // 英文補完 (spec §9): 0 off, 1 English typed inside a Chinese composition, 2 that and English typed in 英 mode
     int english_completion = 0;
+    // In 英 mode → always takes the word; so does 0 Tab, 1 Space (which puts a space after it), 2 nothing else
+    int english_accept = 0;
+    // The programs where 英 mode suggests and learns nothing: file names (Code.exe).  None stored: skip_apps_default(), so a
+    // later version's list reaches whoever never changed theirs.
+    std::optional<std::vector<std::wstring>> english_skip;
+    static const std::vector<std::wstring>& skip_apps_default();
+    const std::vector<std::wstring>& skip_apps() const { return english_skip ? *english_skip : skip_apps_default(); }
+    bool skips(const std::wstring& program) const;
     // 運算方式 (windows/docs/compute-device-spec.md §3; compute.h): where the syllable model runs - 0 自動 (by the measurement),
     // 1 CPU, 2 顯示卡 (every key on the GPU).  The engine reads it at start.
     int compute_device = 0;
@@ -52,7 +62,8 @@ struct Settings {
             && fuzzy_en_eng == o.fuzzy_en_eng && fuzzy_an_ang == o.fuzzy_an_ang && fuzzy_retroflex == o.fuzzy_retroflex && lexicon_priority == o.lexicon_priority
             && candidate_size == o.candidate_size && candidate_theme == o.candidate_theme && punctuation_style == o.punctuation_style
             && punctuation_commit == o.punctuation_commit && space_paging == o.space_paging && remember_punctuation == o.remember_punctuation
-            && compute_device == o.compute_device && numpad_select == o.numpad_select && english_completion == o.english_completion;
+            && compute_device == o.compute_device && numpad_select == o.numpad_select && english_completion == o.english_completion
+            && english_accept == o.english_accept && english_skip == o.english_skip;
     }
     static Settings load();
     bool save() const;

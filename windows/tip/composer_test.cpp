@@ -1,8 +1,8 @@
 // composer_test: the composition state machine against the real engine (serve-pipe), with a host that records what the
 // text service would do.  Each case types keys and checks the text committed.
-//   composer_test <AquaTypeEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|clauses|sentence|english]
+//   composer_test <AquaTypeEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|clauses|sentence|english|typing]
 // english_words.txt: the common words for 英文補完's cases (by default the one beside char_to_keys.json).  The last: one part
-// of the cases, all of them without it.  Each run has an engine and a state folder of its own, so the four parts can run at
+// of the cases, all of them without it.  Each run has an engine and a state folder of its own, so the parts can run at
 // once, in a third of the time.
 #include <cstdio>
 #include <functional>
@@ -11,17 +11,19 @@
 #include <vector>
 #include "composer.h"
 #include "engine_link.h"
+#include "english_typing.h"
 #include <psapi.h>
 
 using namespace aqtip;
 
 struct RecordingHost : Host {
-    std::wstring preedit, committed; bool secure = false; int beeps = 0, caret = -1, mark_from = -1, mark_len = 0; std::map<std::string, std::wstring> memory;
+    std::wstring preedit, committed; bool secure = false, unlearned = false; int beeps = 0, caret = -1, mark_from = -1, mark_len = 0; std::map<std::string, std::wstring> memory;
     void set_preedit(const std::wstring& t, int c, int mf, int ml) override { preedit = t; caret = c; mark_from = mf; mark_len = ml; }
     void commit(const std::wstring& t) override { committed += t; preedit.clear(); }
     void beep() override { beeps++; }
     std::string context_before_caret() override { return ""; }
-    bool secure_input() override { return secure; }
+    bool secure_input() override { return secure || unlearned; }
+    bool secret_input() override { return secure; }
     std::wstring punctuation_memory(const std::string& k) override { auto it = memory.find(k); return it == memory.end() ? std::wstring() : it->second; }
     void remember_punctuation(const std::string& k, const std::wstring& sym) override { memory[k] = sym; }
     void shared_punctuation(const std::map<std::string, std::wstring>& by_key) override { for (auto& [k, v] : by_key) memory[k] = v; }
@@ -70,6 +72,32 @@ static std::wstring suggestion(Composer& c, bool wanted = true) {
 }
 static void completing(Composer& c) { Settings s; s.english_completion = 1; c.set_settings(s); }
 
+// 英文模式也補: an app's text box - it gets every key the suggestion does not take, and says what is around its caret
+struct TextBox {
+    EnglishTyping t; PipeEngine* pipe = nullptr; EngineLink& engine; std::wstring text; size_t at = 0, selected = 0; bool secret = false, tells = true, late = false, keep = true; std::vector<uint32_t> got; double slowest = 0;
+    TextBox(EngineLink& e, int accept = 0, bool can_replace = true) : t(e), engine(e) { t.set_accept(accept); t.set_can_replace(can_replace); }
+    CaretText around() const { CaretText c; c.readable = !secret; c.keep = keep; if (secret) return c; c.selected = selected > 0; c.line_empty = true;
+        for (size_t i = at + selected; i < text.size() && text[i] != L'\n'; i++) if (text[i] != L' ') c.line_empty = false;
+        const size_t from = at > EnglishTyping::max_before ? at - EnglishTyping::max_before : 0; c.before = text.substr(from, at - from); return c; }
+    void changed() { if (tells && t.wants_text()) t.changed(around()); }
+    void put(const std::wstring& w) { text.replace(at, selected, w); at += w.size(); selected = 0; }
+    void read_answers() { std::string l; while (engine.next_line(&l, 0)) { const size_t q = l.find("\"seq\":"), w = l.find("\"word\":\""); if (l.find("\"typing\"") == std::string::npos || w == std::string::npos) continue;
+        const std::string word = l.substr(w + 8, l.find('"', w + 8) - w - 8); t.answer(std::strtoull(l.c_str() + q + 6, nullptr, 10), std::wstring(word.begin(), word.end())); } }
+    // what is suggested once the engine has answered, shown now (wanted: some; else given 60 ms, hundreds of times what an answer takes)
+    std::wstring offer(bool wanted = true) { for (int i = 0; i < (wanted ? 200 : 12); i++) { read_answers(); if (wanted && !t.word().empty()) break; Sleep(5); } if (!t.word().empty()) t.shown(GetTickCount()); return t.word(); }
+    void key(uint32_t vk, wchar_t ch = 0, bool shift = false, bool ctrl = false, bool repeat = false) {
+        Key k; k.vk = vk; k.shift = shift; k.ctrl = ctrl; k.time = GetTickCount(); LARGE_INTEGER f, a, b; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&a);
+        const auto how = t.takes(k, repeat); bool taken = how != EnglishTyping::Take::None;
+        if (how == EnglishTyping::Take::Close) t.close();
+        else if (taken) { if (const auto in = t.take(how, around())) { at -= in->erase; text.erase(at, in->erase); put(in->text); } else taken = false; }
+        if (!taken) { t.passed(k); got.push_back(vk); if (vk == VK_BACK && at) text.erase(--at, 1); else if (vk == VK_RIGHT && at < text.size()) at++; else if (vk == VK_RETURN) put(L"\n"); else if (ch && !ctrl) put(std::wstring(1, ch)); }
+        if (!late) changed(); QueryPerformanceCounter(&b); slowest = std::max(slowest, (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart); }
+    void type(const std::string& s) { static const std::string marks = "@_+:(", keys = "2-=;9";
+        for (char c : s) { const size_t m = marks.find(c); const bool cap = c >= 'A' && c <= 'Z'; key(m != std::string::npos ? (keys[m] == '=' ? VK_OEM_PLUS : vk_of(keys[m])) : cap ? (uint32_t)c : c == '\\' ? VK_OEM_5 : vk_of(c), (wchar_t)(unsigned char)c, cap || m != std::string::npos); } }
+    bool app_got(uint32_t vk) const { return !got.empty() && got.back() == vk; }
+};
+struct SilentEngine : EngineLink { int lines = 0; bool there = true; bool send(const std::string&) override { throw 1; } bool send_now(const std::string&) override { lines++; return there; } bool next_line(std::string*, uint32_t) override { return false; } };
+
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8); setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc < 4) { std::fprintf(stderr, "usage: composer_test <engine.exe> <payload dir> <char_to_keys.json>\n"); return 2; }
@@ -77,8 +105,17 @@ int main(int argc, char** argv) {
         Settings s; s.shift_left = false; s.shift_right = true;
         const bool ok = !s.shift_toggles(ShiftSide::Left) && s.shift_toggles(ShiftSide::Right) && s.shift_toggles(ShiftSide::Either)
             && (s.shift_right = false, !s.shift_toggles(ShiftSide::Either)) && Settings{}.shift_toggles(ShiftSide::Left) && !Settings{}.start_english
-            && !Settings{}.numpad_select && Settings{}.english_completion == 0;
+            && !Settings{}.numpad_select && Settings{}.english_completion == 0 && Settings{}.english_accept == 0 && !Settings{}.english_skip
+            && Settings{}.skips(L"code.exe") && Settings{}.skips(L"EXCEL.EXE") && Settings{}.skips(L"Antigravity IDE.exe") && !Settings{}.skips(L"notepad.exe") && !Settings{}.skips(L"Obsidian.exe")
+            && (s.english_skip = std::vector<std::wstring>{L"notepad.exe"}, s.skips(L"Notepad.exe") && !s.skips(L"Code.exe"));
         std::printf("%s Shift sides and defaults\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
+    }
+    {   // the settings kept and read again, in a key of this run's own: the programs left alone - none stored (the default list), some, an empty list
+        const std::wstring name = L"Software\\AquaTypeComposerTest-" + std::to_wstring(GetCurrentProcessId()); HKEY mine = nullptr; RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &mine, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, mine);
+        Settings s; s.english_completion = 2; s.english_accept = 1; bool ok = s.save() && Settings::load() == s && !Settings::load().english_skip;
+        s.english_skip = std::vector<std::wstring>{L"Antigravity IDE.exe", L"\u7a0b\u5f0f.exe"}; ok = ok && s.save() && Settings::load() == s; s.english_skip = std::vector<std::wstring>{}; ok = ok && s.save() && Settings::load() == s && !Settings::load().skips(L"Code.exe");
+        s.english_skip.reset(); ok = ok && s.save() && Settings::load() == s && Settings::load().skips(L"Code.exe");
+        RegOverridePredefKey(HKEY_CURRENT_USER, nullptr); RegCloseKey(mine); RegDeleteTreeW(HKEY_CURRENT_USER, name.c_str()); std::printf("%s settings kept and read again\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
     }
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring state = std::wstring(tmp) + L"aq-composer-test-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(state.c_str(), nullptr); DeleteFileW((state + L"\\personal_memory.v2.tsv").c_str());
@@ -440,6 +477,8 @@ int main(int argc, char** argv) {
         h.committed = offered("quu") + L" " + offered("qui"); }, L"Quuxify Quibbo");
     check("補完: nothing in a password field", [&](Composer& c, RecordingHost& h) { for (int i = 0; i < 2; i++) say("Hunterpass", true); say("Hunterpass"); if (own_words().find("Hunterpass") != std::string::npos || !offered("hunterp", false).empty()) throw 1;   // elsewhere once: still its first time
         h.secure = true; today(c); type_english(c, "iph"); if (!suggestion(c, false).empty()) throw 2; press(c, VK_ESCAPE); }, L"");
+    check("補完: a private window: shown, not learned", [&](Composer& c, RecordingHost& h) { h.unlearned = true; for (int i = 0; i < 2; i++) { c.set_ascii(false); today(c); type_english(c, "Privaxle"); press(c, VK_RETURN); Sleep(80); }
+        if (own_words().find("Privaxle") != std::string::npos || !offered("privax", false).empty()) throw 1; c.set_ascii(false); today(c); type_english(c, "iph"); if (suggestion(c) != L"iPhone") throw 2; press(c, VK_TAB); press(c, VK_RETURN); }, L"今天Privaxle今天Privaxle今天iPhone");
     check("補完: a shortcut's commit is not learned", [&](Composer& c, RecordingHost&) { for (int i = 0; i < 2; i++) { c.set_ascii(false); today(c); type_english(c, "Vexqillar"); c.key(ctrl_key('A')); Sleep(80); }
         say("Vexqillar"); if (own_words().find("Vexqillar") != std::string::npos || !offered("vexq", false).empty()) throw 1; }, L"今天Vexqillar今天Vexqillar");
     check("補完: only the last word", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "my iph"); if (suggestion(c) != L"iPhone") throw 1; int o = 0, n = 0; if (!c.target_span(&o, &n) || o != 5 || n != 3) throw 2;
@@ -470,6 +509,58 @@ int main(int argc, char** argv) {
         const double busy = rounds(e, 40, 2); press(c, VK_RETURN);
         const bool ok = idle >= 0 && idle < 5 && busy >= 0 && busy < 20 && host.committed.size() >= 14; failed += !ok;
         std::printf("%s %-34s committed \"%s\"\n", ok ? "ok  " : "FAIL", "補完: beside a decode", u8(host.committed).c_str());
+    }
+    // 英文模式也補 (spec §9.2): English typed straight into an app.  The document is a TextBox; the engine is the real one.
+    now = "typing";
+    auto box = [&](const char* name, int accept, const std::function<void(TextBox&)>& body, const std::wstring& want, bool can_replace = true) {
+        if (skipped()) return;
+        PipeEngine engine(pipe, EngineLaunch{}); engine.send("{\"schema\":\"aquatype-ui-shared-state/v1\",\"op\":\"get\",\"client_id\":\"t\"}\n");   // connected: these keys come faster than any person's
+        TextBox b(engine, accept, can_replace); int threw = 0;
+        try { body(b); } catch (int e) { threw = e; }
+        const bool ok = !threw && b.text == want; failed += !ok;
+        std::printf("%s %-46s \"%s\"%s\n", ok ? "ok  " : "FAIL", name, u8(b.text).c_str(), ok ? "" : (" threw " + std::to_string(threw) + ", want \"" + u8(want) + "\"").c_str()); };
+    box("英文模式: four letters, then Tab", 0, [](TextBox& b) { b.type("goo"); if (!b.offer(false).empty()) throw 1; b.type("g"); if (b.offer() != L"google" && b.offer() != L"Google") throw 2; b.key(VK_TAB); if (b.app_got(VK_TAB) || !b.t.word().empty()) throw 3; b.key(VK_TAB); if (!b.app_got(VK_TAB)) throw 4; }, L"Google");
+    box("英文模式: an ordinary word", 0, [](TextBox& b) { b.type("I need infor"); if (b.offer() != L"information") throw 1; const PanelView v = b.t.panel(); if (!v.suggestion || std::wstring(v.key) != L"Tab" || v.rows.size() != 1 || v.highlighted >= 0) throw 2; b.key(VK_TAB); b.type("."); }, L"I need information.");
+    box("英文模式: → takes it too", 0, [](TextBox& b) { b.type("infor"); if (b.offer().empty()) throw 1; b.key(VK_RIGHT); if (b.app_got(VK_RIGHT)) throw 2; b.key(VK_RIGHT); if (!b.app_got(VK_RIGHT)) throw 3; }, L"information");
+    box("英文模式: nothing for a word as it is", 0, [](TextBox& b) { for (const char* w : {"port", "even", "Peng", "Kang", "Chen", "univ", "struct", "multi", "corp", "Kuan"}) { b.type(w); if (!b.offer(false).empty()) { b.text += L"→" + b.t.word(); return; } b.key(VK_TAB); if (!b.app_got(VK_TAB)) throw 1; b.type(" "); } b.text = L"none"; }, L"none");
+    box("英文模式: Space takes it, with a space", 1, [](TextBox& b) { b.type("infor"); if (b.offer().empty()) throw 1; if (std::wstring(b.t.panel().key) != L"空白鍵") throw 2; Sleep(320); b.key(VK_SPACE, L' '); if (b.app_got(VK_SPACE)) throw 3; b.type("ab"); }, L"information ab");
+    box("英文模式: Space right after is a space", 1, [](TextBox& b) { b.type("situat"); if (b.offer().empty()) throw 1; Sleep(100); b.key(VK_SPACE, L' '); if (!b.app_got(VK_SPACE)) throw 2; }, L"situat ");
+    box("英文模式: shown over several letters, from the first", 1, [](TextBox& b) { b.type("info"); if (!b.offer(false).empty()) throw 1; b.type("r"); if (b.offer() != L"information") throw 2; Sleep(320); b.type("m"); if (!b.offer(false).empty() && b.t.word() != L"information") throw 3; b.type("a"); if (b.offer() != L"information") throw 4; }, L"informa");
+    box("英文模式: Shift+Space, a held Space", 1, [](TextBox& b) { b.type("populat"); if (b.offer().empty()) throw 1; Sleep(320); b.key(VK_SPACE, L' ', true); if (!b.app_got(VK_SPACE)) throw 2; b.type("strateg"); if (b.offer().empty()) throw 3; Sleep(320); b.key(VK_SPACE, L' ', false, false, true); if (!b.app_got(VK_SPACE)) throw 4; }, L"populat strateg ");
+    box("英文模式: with Space chosen, Tab is the app's", 1, [](TextBox& b) { b.type("docume"); if (b.offer().empty()) throw 1; b.key(VK_TAB); if (!b.app_got(VK_TAB)) throw 2; }, L"docume");
+    box("英文模式: with Tab chosen, Space is the app's", 0, [](TextBox& b) { b.type("equipm"); if (b.offer().empty()) throw 1; Sleep(320); b.key(VK_SPACE, L' '); if (!b.app_got(VK_SPACE)) throw 2; }, L"equipm ");
+    box("英文模式: only →", 2, [](TextBox& b) { b.type("improv"); b.type("em"); if (b.offer().empty() || std::wstring(b.t.panel().key) != L"→") throw 1; b.key(VK_TAB); if (!b.app_got(VK_TAB)) throw 2; b.type("en"); if (b.offer().empty()) throw 3; Sleep(320); b.key(VK_RIGHT); if (b.app_got(VK_RIGHT)) throw 4; }, L"improvements");
+    box("英文模式: Shift+Tab, Ctrl+→ are the app's", 0, [](TextBox& b) { b.type("infor"); if (b.offer().empty()) throw 1; b.key(VK_TAB, 0, true); if (!b.app_got(VK_TAB)) throw 2; b.type("ma"); if (b.offer().empty()) throw 3; b.key(VK_RIGHT, 0, false, true); if (!b.app_got(VK_RIGHT)) throw 4; }, L"informa");
+    box("英文模式: Esc closes it, and only it", 0, [](TextBox& b) { b.type("infor"); if (b.offer().empty()) throw 1; b.key(VK_ESCAPE); if (b.app_got(VK_ESCAPE) || !b.t.word().empty()) throw 2; b.type("ma"); if (!b.offer(false).empty()) throw 3;
+        b.key(VK_ESCAPE); if (!b.app_got(VK_ESCAPE)) throw 4; b.type(" infor"); if (b.offer().empty()) throw 5; }, L"informa infor");
+    box("英文模式: a key before the text is read", 0, [](TextBox& b) { b.type("mathem"); if (b.offer().empty()) throw 1; b.late = true; b.type("a"); if (b.t.word().empty()) throw 2; b.key(VK_TAB); if (!b.app_got(VK_TAB)) throw 3; }, L"mathema");   // (what shows stays up, but no key takes it)
+    box("英文模式: something after the caret", 0, [](TextBox& b) { b.text = L" more"; b.type("infor"); if (!b.offer(false).empty()) throw 1; b.text = L"\nnext line"; b.at = 0; b.t.leave(); b.type("infor"); if (b.offer().empty()) throw 2; b.key(VK_RIGHT); }, L"information\nnext line");
+    box("英文模式: capitals", 0, [](TextBox& b) { for (const char* w : {"ipho", "IPHO", "Infor", "INFOR", "taiw"}) { b.type(w); if (b.offer().empty()) throw 1; b.key(VK_TAB); b.type(" "); } }, L"iPhone iPhone Information INFORMATION Taiwan ");
+    box("英文模式: letters that cannot be replaced", 0, [](TextBox& b) { b.type("ipho"); if (!b.offer(false).empty()) throw 1; b.type(" iPho"); if (b.offer() != L"iPhone") throw 2; b.key(VK_TAB); }, L"ipho iPhone", false);
+    box("英文模式: not in a path or an address", 0, [](TextBox& b) { for (const char* w : {"/infor", "\\infor", "a:infor", "--infor", ".infor"}) { b.type(w); if (!b.offer(false).empty()) throw 1; b.type(" "); } b.type("(infor"); if (b.offer().empty()) throw 2; b.text = L"用"; b.at = 1; b.t.leave(); b.type("infor"); if (b.offer().empty()) throw 3; b.key(VK_TAB); }, L"用information");
+    box("英文模式: Backspace, then on", 0, [](TextBox& b) { b.type("infox"); if (!b.offer(false).empty()) throw 1; b.key(VK_BACK); if (!b.offer(false).empty()) throw 2; b.type("r"); if (b.offer() != L"information") throw 3; b.key(VK_BACK); if (!b.t.word().empty()) throw 4; }, L"info");
+    box("英文模式: a click elsewhere", 0, [](TextBox& b) { b.type("ab infor"); if (b.offer().empty()) throw 1; b.at = 2; b.changed(); if (!b.t.word().empty()) throw 2; b.key(VK_TAB); if (!b.app_got(VK_TAB)) throw 3; b.at = b.text.size(); b.changed(); if (!b.offer(false).empty()) throw 4; b.type("m"); b.type("a"); if (b.offer().empty()) throw 5; }, L"ab informa");
+    box("英文模式: something selected", 0, [](TextBox& b) { b.type("infor"); if (b.offer().empty()) throw 1; b.at = 0; b.selected = 5; b.changed(); if (!b.t.word().empty()) throw 2; b.type("x"); if (!b.offer(false).empty()) throw 3; }, L"x");
+    box("英文模式: the text changed meanwhile", 0, [](TextBox& b) { b.type("infor"); if (b.offer().empty()) throw 1; b.text = L"other"; b.key(VK_TAB); if (!b.app_got(VK_TAB)) throw 2; }, L"other");   // an app that has not said so: Tab stays the app's
+    box("英文模式: a password field", 0, [](TextBox& b) { b.secret = true; for (int i = 0; i < 3; i++) b.type("Secretpass "); if (!b.offer(false).empty()) throw 1; }, L"Secretpass Secretpass Secretpass ");
+    // what is learned: words the lists do not have, letters alone, typed to their end, from their first letter; the second time
+    auto twice = [&](TextBox& b, const std::string& w) { for (int i = 0; i < 2; i++) b.type(w); b.offer(false); Sleep(60); };
+    box("英文模式: one's own word", 0, [&](TextBox& b) { b.type("Vorblatt "); Sleep(60); if (own_words().find("Vorblatt") != std::string::npos) throw 1; b.type("Vo"); if (!b.offer(false).empty()) throw 2; b.type("rblatt,"); Sleep(60); if (own_words().find("Vorblatt\t2\t") == std::string::npos) throw 3;
+        b.type(" Vo"); if (b.offer() != L"Vorblatt") throw 4; b.key(VK_TAB); if (!b.offer(false).empty()) throw 5; }, L"Vorblatt Vorblatt, Vorblatt");
+    if (!skipped()) check("補完: a word learned in 英 mode", [&](Composer&, RecordingHost& h) { h.committed = offered("vor"); }, L"Vorblatt");
+    box("英文模式: what is not learned", 0, [&](TextBox& b) { twice(b, "information "); twice(b, "Pa55word "); twice(b, "my-secret_x "); twice(b, "Wuzzlex1 "); b.type("Wuzzl"); b.offer(false); b.t.leave(); b.type("Wuzzl"); b.t.leave();
+        b.text = L"Pastedd"; b.at = 7; b.changed(); for (int i = 0; i < 2; i++) { b.type("x "); b.text = L"Pastedd"; b.at = 7; b.t.leave(); } Sleep(60);
+        for (const char* w : {"information", "Pa55", "secret", "Wuzz", "Pasted", "Secretpass"}) if (own_words().find(w) != std::string::npos) throw 1; b.text.clear(); }, L"");
+    box("英文模式: a private window: shown, not learned", 1, [&](TextBox& b) { b.keep = false; for (int i = 0; i < 2; i++) { b.type("Privaxle, "); b.type("Privaxlo"); b.key(VK_RETURN); } Sleep(60); if (own_words().find("Privax") != std::string::npos) throw 1;
+        b.text.clear(); b.at = 0; b.type("infor"); if (b.offer().empty()) throw 2; Sleep(320); b.key(VK_SPACE, L' '); }, L"information ");
+    box("英文模式: an address, a word before Enter", 0, [&](TextBox& b) { for (int i = 0; i < 2; i++) { b.type("lo.w@example.tw "); b.type("Brindlex"); b.key(VK_RETURN); } Sleep(60); if (own_words().find("lo.w@example.tw\t2\t") == std::string::npos) throw 1; if (own_words().find("Brindlex\t2\t") == std::string::npos) throw 2;
+        b.text.clear(); b.at = 0; b.type("lo"); if (!b.offer(false).empty()) throw 3; b.type("."); if (b.offer() != L"lo.w@example.tw") throw 4; b.key(VK_TAB); }, L"lo.w@example.tw");
+    box("英文模式: a word taken counts as typed", 1, [&](TextBox& b) { b.type("Vo"); if (b.offer() != L"Vorblatt") throw 1; Sleep(320); b.key(VK_SPACE, L' '); Sleep(60); if (own_words().find("Vorblatt\t2\t") == std::string::npos) throw 2;   // (not written for that alone ...)
+        b.type("Quendrix Quendrix "); Sleep(60); if (own_words().find("Vorblatt\t3\t") == std::string::npos) throw 3; }, L"Vorblatt Quendrix Quendrix ");   // ... but with the next new word
+    if (!skipped()) {   // keys that must not wait: no engine there (and none started), one that does not answer, a game's keys
+        const std::wstring none = L"\\\\.\\pipe\\AquaTypeEngine-nobody-" + std::to_wstring(GetCurrentProcessId()); PipeEngine e(none, EngineLaunch{L"C:\\Windows\\System32\\cmd.exe", L"/c exit"}); TextBox b(e); b.type("information about it "); const bool quick = b.slowest < 2 && b.t.word().empty();
+        SilentEngine s; TextBox m(s); m.type("informatio"); const int asked = s.lines; SilentEngine g; TextBox w(g); w.tells = false; for (int i = 0; i < 50; i++) w.type("wasd"); const bool ok = quick && asked == 1 && g.lines == 0; failed += !ok;
+        std::printf("%s %-46s slowest key %.2f ms with no engine; %d question to one that does not answer; %d from keys that change no text\n", ok ? "ok  " : "FAIL", "英文模式: a key never waits", b.slowest, asked, g.lines);
     }
     TerminateProcess(pi.hProcess, 0); WaitForSingleObject(pi.hProcess, 5000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
     std::printf("%s\n", failed ? "FAILED" : "all passed");

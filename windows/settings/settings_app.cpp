@@ -16,6 +16,7 @@
 #include <tlhelp32.h>
 #include <algorithm>
 #include <cwchar>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -24,12 +25,12 @@ namespace {
 using aqtip::Settings;
 
 enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme,
-          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect, kEnglish, kClearEnglish,
-          kComputeDesc = 300, kComputeStatus, kMeasureHint, kEnglishNote };
+          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect, kEnglish, kClearEnglish, kAccept, kApps,
+          kComputeDesc = 300, kComputeStatus, kMeasureHint, kEnglishNote, kAppsText, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
 // The controls 整句直出 does not use (spec §6: it keeps its own punctuation and Space, and its list is always picked
-// from with the digits; English never joins its composition): greyed out while it is ticked, their labels with them (label_greyed).
-const int kNotInSentence[] = {kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kNumpadSelect, kEnglish};
+// from with the digits): greyed out while it is ticked, their labels with them (label_greyed).
+const int kNotInSentence[] = {kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kNumpadSelect};
 
 struct Item { int id; const wchar_t* text; bool Settings::*field; };
 // A drop-down list and its label; the list's index is the setting.
@@ -54,9 +55,11 @@ const std::vector<Section> kSections = {
                    {kNumpadSelect, L"用數字小鍵盤選字（按 1～9 選候選；不勾：數字接在組字裡）", &Settings::numpad_select}}},
     {L"注音", {}, {{kInitial, L"聲母加空白鍵直接打出注音符號（ㄅ 空白 → ㄅ）", &Settings::initial_symbol},
                    {kBopomofo, L"候選字最後附上注音本身（「注」）", &Settings::bopomofo_candidate}}},
-    // 英文補完 (spec §9.1); the stored number can also be 2, all English, for a later version
-    {L"英文", {{kEnglish, 207, L"英文補完", {L"關（預設）", L"只在中文組字裡"},
-               [](const Settings& s) { return s.english_completion ? 1 : 0; }, [](Settings& s, int i) { if (i != (s.english_completion ? 1 : 0)) s.english_completion = i; }}}, {}, 0, false, kEnglishNote, L"打幾個字母就顯示猜的單字，按 Tab 或 → 接受；會記住常打的字"},
+    // 英文補完 (spec §9); under it what is only for 英文模式也補 (english_note, refresh_english), with 「不補的程式…」
+    {L"英文", {{kEnglish, 207, L"英文補完", {L"關（預設）", L"只在中文組字裡", L"英文模式也補"},
+               [](const Settings& s) { return s.english_completion; }, [](Settings& s, int i) { s.english_completion = i; }},
+              {kAccept, 209, L"英文模式的接受鍵", {L"Tab（預設）", L"空白鍵", L"只用 →"},
+               [](const Settings& s) { return s.english_accept; }, [](Settings& s, int i) { s.english_accept = i; }}}, {}, 0, false, kEnglishNote, L""},
     {L"發音容錯與選字", {}, {{kEnEng, L"ㄣ／ㄥ 不分（因該 → 應該）", &Settings::fuzzy_en_eng},
                             {kAnAng, L"ㄢ／ㄤ 不分", &Settings::fuzzy_an_ang},
                             {kRetroflex, L"捲舌不分（ㄓㄗ、ㄔㄘ、ㄕㄙ）", &Settings::fuzzy_retroflex},
@@ -126,8 +129,15 @@ std::wstring measure_hint() {
     return L"上次量測：" + m.date + L"（CPU 每鍵 " + ms_text(m.cpu_ms) + L"，" + (m.gpu_ms > 0 ? L"顯示卡 " + ms_text(m.gpu_ms) : std::wstring(L"顯示卡不能用")) + L"）";
 }
 
+const wchar_t* english_note(const Settings& s) {
+    if (s.english_completion == 2) return L"英文模式中，游標後面沒有字時才顯示；→ 一定可以接受";
+    if (s.english_completion == 1 && s.sentence_preedit) return L"整句直出的組字裡沒有英文，只有「英文模式也補」有作用";
+    return L"打幾個字母就顯示猜的單字，按 Tab 或 → 接受；會記住常打的字";
+}
+
 HWND g_wnd = nullptr; HFONT g_font = nullptr, g_head = nullptr; UINT g_dpi = 96;
 Settings g_saved;
+std::optional<std::vector<std::wstring>> g_skip; // 不補的程式, as the window has it now (none: the default list)
 std::vector<HWND> g_heads;
 bool g_measuring = false;                        // 「重新量測」 is running: the window stays open until it is done
 
@@ -194,6 +204,7 @@ Settings read_controls() {
         for (auto& it : sec.items) s.*it.field = IsDlgButtonChecked(g_wnd, it.id) == BST_CHECKED;
         for (auto& c : sec.choices) { const LRESULT i = SendDlgItemMessageW(g_wnd, c.id, CB_GETCURSEL, 0, 0); if (i >= 0 && i < (LRESULT)c.options.size()) c.set(s, (int)i); }
     }
+    s.english_skip = g_skip;
     return s;
 }
 void write_controls(const Settings& s) {
@@ -274,6 +285,8 @@ void update_apply() { const Settings s = read_controls();
     const bool changed = !(s == g_saved);
     EnableWindow(GetDlgItem(g_wnd, kApply), changed);
     for (int id : kNotInSentence) enable_control(id, !s.sentence_preedit);
+    for (int id : {(int)kAccept, (int)kApps}) enable_control(id, s.english_completion == 2);
+    wchar_t note[128] = L""; GetDlgItemTextW(g_wnd, kEnglishNote, note, 128); if (wcscmp(note, english_note(s)) != 0) SetDlgItemTextW(g_wnd, kEnglishNote, english_note(s));
     refresh_compute(); }
 
 // ---- the engine: stopped (only the one installed next to this program) and started again with its logon command
@@ -369,7 +382,7 @@ void make_fonts() {
     g_head = CreateFontW(-MulDiv(10, g_dpi, 72), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Microsoft JhengHei UI");
 }
 // Two columns of kColW: 輸入方式, 標點符號, 按鍵, 注音 and 英文 on the left; 發音容錯與選字, 外觀, 效能 and 個人記憶 on the right.
-constexpr int kColW = 440, kW = 2 * kColW, kMargin = 20, kRow = 26, kHeadGap = 14, kButtonW = 88, kButtonH = 28;
+constexpr int kColW = 440, kW = 2 * kColW, kMargin = 20, kRow = 26, kHeadGap = 10, kButtonW = 88, kButtonH = 28;
 // The description's height: the tallest of the three (broken into lines as set_wrapped does), so the window does not
 // change size with the choice.
 int compute_desc_height(int w) {
@@ -387,6 +400,7 @@ int layout() {
             MoveWindow(GetDlgItem(g_wnd, c.label_id), S(x + kMargin + 8), S(y + 3), S(120), S(22), FALSE);
             MoveWindow(GetDlgItem(g_wnd, c.id), S(x + kMargin + 132), S(y), S(160), S(200), FALSE); y += 30;
         }
+        if (sec.note_id == kEnglishNote) MoveWindow(GetDlgItem(g_wnd, kApps), S(x + kMargin + 300), S(y - 32), S(kColW - 2 * kMargin - 300), S(kButtonH), FALSE);   // beside the last list
         if (sec.note) { MoveWindow(GetDlgItem(g_wnd, sec.note_id), S(x + kMargin + 8), S(y), S(kColW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
         for (auto& it : sec.items) { MoveWindow(GetDlgItem(g_wnd, it.id), S(x + kMargin + 8), S(y), S(kColW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
         if (sec.compute) {
@@ -431,6 +445,7 @@ void create_controls(HWND w) {
             HWND cb = make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, c.id);
             for (const wchar_t* t : c.options) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t);
         }
+        if (sec.note_id == kEnglishNote) make(L"BUTTON", L"不補的程式…", BS_PUSHBUTTON | WS_TABSTOP, kApps);
         if (sec.note) make(L"STATIC", sec.note, SS_LEFT | SS_NOPREFIX, sec.note_id);
         for (auto& it : sec.items) make(L"BUTTON", it.text, BS_AUTOCHECKBOX | WS_TABSTOP, it.id);
         if (sec.compute) {
@@ -448,6 +463,87 @@ void create_controls(HWND w) {
     make(L"BUTTON", L"確定", BS_DEFPUSHBUTTON | WS_TABSTOP, kOk);
     make(L"BUTTON", L"取消", BS_PUSHBUTTON | WS_TABSTOP, kCancel);
     make(L"BUTTON", L"套用", BS_PUSHBUTTON | WS_TABSTOP, kApply);
+}
+
+// ---- 「不補的程式」: the list, one file name on a line, with the programs that are open to add from
+HWND g_apps = nullptr;
+std::vector<std::wstring> app_lines(const std::wstring& t) {
+    std::vector<std::wstring> out;
+    for (size_t at = 0; at <= t.size();) {
+        size_t e = t.find(L'\n', at); if (e == std::wstring::npos) e = t.size(); std::wstring l = t.substr(at, e - at); at = e + 1;
+        while (!l.empty() && wcschr(L" \t\r\"", l.back())) l.pop_back(); l.erase(0, l.find_first_not_of(L" \t\""));
+        if (const size_t p = l.find_last_of(L"\\/"); p != std::wstring::npos) l.erase(0, p + 1);      // a whole path: its file
+        if (l.empty()) continue; if (l.find(L'.') == std::wstring::npos) l += L".exe";
+        if (std::none_of(out.begin(), out.end(), [&](const std::wstring& o) { return _wcsicmp(o.c_str(), l.c_str()) == 0; })) out.push_back(l);
+    }
+    return out;
+}
+std::wstring app_text(const std::vector<std::wstring>& list) { std::wstring t; for (auto& l : list) t += l + L"\r\n"; return t; }
+std::vector<std::wstring> apps_shown() { HWND e = GetDlgItem(g_apps, kAppsText); std::wstring t(GetWindowTextLengthW(e) + 1, L'\0'); t.resize(GetWindowTextW(e, &t[0], (int)t.size())); return app_lines(t); }
+bool same_apps(std::vector<std::wstring> a, std::vector<std::wstring> b) {
+    auto less = [](const std::wstring& x, const std::wstring& y) { return _wcsicmp(x.c_str(), y.c_str()) < 0; };
+    std::sort(a.begin(), a.end(), less); std::sort(b.begin(), b.end(), less);
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const std::wstring& x, const std::wstring& y) { return _wcsicmp(x.c_str(), y.c_str()) == 0; });
+}
+// the programs with a window, by file name, and that window's title
+std::vector<std::pair<std::wstring, std::wstring>> open_programs() {
+    std::vector<std::pair<std::wstring, std::wstring>> out;
+    EnumWindows([](HWND h, LPARAM l) -> BOOL {
+        auto& v = *(std::vector<std::pair<std::wstring, std::wstring>>*)l; wchar_t title[80] = L"", path[MAX_PATH]; DWORD pid = 0, n = MAX_PATH; BOOL cloaked = FALSE;
+        if (!IsWindowVisible(h) || GetWindow(h, GW_OWNER) || (GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) || !GetWindowTextW(h, title, 80)) return TRUE;
+        if (SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) && cloaked) return TRUE;
+        GetWindowThreadProcessId(h, &pid); HANDLE p = pid == GetCurrentProcessId() ? nullptr : OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid); if (!p) return TRUE;
+        if (QueryFullProcessImageNameW(p, 0, path, &n)) { const std::wstring f = wcsrchr(path, L'\\') + 1;
+            if (_wcsicmp(f.c_str(), L"ApplicationFrameHost.exe") != 0 && std::none_of(v.begin(), v.end(), [&](auto& o) { return _wcsicmp(o.first.c_str(), f.c_str()) == 0; })) { std::wstring t = title; if (t.size() > 30) t = t.substr(0, 29) + L"…"; v.push_back({f, t}); } }
+        CloseHandle(p); return TRUE; }, (LPARAM)&out);
+    return out;
+}
+void add_program() {
+    const auto open = open_programs(); std::vector<std::wstring> list = apps_shown(); HMENU menu = CreatePopupMenu(); int n = 0;
+    for (size_t i = 0; i < open.size(); i++) if (std::none_of(list.begin(), list.end(), [&](auto& o) { return _wcsicmp(o.c_str(), open[i].first.c_str()) == 0; })) {
+        std::wstring t = open[i].first + L"（" + open[i].second + L"）"; for (size_t p = 0; (p = t.find(L'&', p)) != std::wstring::npos; p += 2) t.insert(p, 1, L'&');
+        AppendMenuW(menu, MF_STRING, i + 1, t.c_str()); n++; }
+    if (!n) AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, L"開著的程式都已經在清單裡");
+    RECT r; GetWindowRect(GetDlgItem(g_apps, kAppsAdd), &r);
+    const int i = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, g_apps, nullptr); DestroyMenu(menu);
+    if (i > 0) { list.push_back(open[i - 1].first); SetDlgItemTextW(g_apps, kAppsText, app_text(list).c_str()); HWND e = GetDlgItem(g_apps, kAppsText); SendMessageW(e, EM_SETSEL, GetWindowTextLengthW(e), -1); SendMessageW(e, EM_SCROLLCARET, 0, 0); }
+}
+LRESULT CALLBACK apps_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+    switch (m) {
+        case WM_CTLCOLORSTATIC: case WM_CTLCOLORBTN: SetBkMode((HDC)wp, TRANSPARENT); SetTextColor((HDC)wp, text_color()); return (LRESULT)g_back;
+        case WM_CTLCOLOREDIT: if (g_dark) { static HBRUSH list = CreateSolidBrush(kDarkList); SetTextColor((HDC)wp, kDarkText); SetBkColor((HDC)wp, kDarkList); return (LRESULT)list; } break;
+        case WM_COMMAND:
+            switch (LOWORD(wp)) {
+                case kAppsAdd: add_program(); return 0;
+                case kAppsDefault: SetDlgItemTextW(w, kAppsText, app_text(Settings::skip_apps_default()).c_str()); return 0;
+                case kAppsOk: { const auto list = apps_shown(); if (same_apps(list, Settings::skip_apps_default())) g_skip.reset(); else g_skip = list; DestroyWindow(w); return 0; }
+                case kAppsCancel: case IDCANCEL: DestroyWindow(w); return 0;
+            }
+            break;
+        case WM_CLOSE: DestroyWindow(w); return 0;
+        case WM_DESTROY: EnableWindow(g_wnd, TRUE); SetActiveWindow(g_wnd); g_apps = nullptr; return 0;
+    }
+    return DefWindowProcW(w, m, wp, lp);
+}
+void open_apps(bool off_screen = false) {
+    if (g_apps) return;
+    static const ATOM cls = [] { WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = apps_proc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = L"AquaTypeSkipApps"; wc.hCursor = LoadCursor(nullptr, IDC_ARROW); return RegisterClassExW(&wc); }(); (void)cls;
+    const int w = 400, h = 420, m = 16; RECT r{0, 0, S(w), S(h)}, o; const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU, more = WS_EX_CONTROLPARENT | WS_EX_DLGMODALFRAME;
+    AdjustWindowRectExForDpi(&r, style, FALSE, more, g_dpi); GetWindowRect(g_wnd, &o); const int W = r.right - r.left, H = r.bottom - r.top;
+    g_apps = CreateWindowExW(more, L"AquaTypeSkipApps", L"不補的程式", style, off_screen ? -32000 : o.left + (o.right - o.left - W) / 2, off_screen ? -32000 : o.top + (o.bottom - o.top - H) / 2, W, H, g_wnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!g_apps) return;
+    SetClassLongPtrW(g_apps, GCLP_HBRBACKGROUND, (LONG_PTR)g_back); const BOOL dark = g_dark; DwmSetWindowAttribute(g_apps, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
+    auto make = [&](const wchar_t* c, const wchar_t* text, DWORD st, int id, int x, int y, int cw, int ch) { HWND k = CreateWindowExW(0, c, text, WS_CHILD | WS_VISIBLE | st, S(x), S(y), S(cw), S(ch), g_apps, (HMENU)(INT_PTR)id, nullptr, nullptr);
+        SendMessageW(k, WM_SETFONT, (WPARAM)g_font, FALSE); if (g_dark && id > 0) SetWindowTheme(k, L"DarkMode_Explorer", nullptr); return k; };
+    make(L"STATIC", L"在這些程式裡，英文模式不補也不學。\n一行一個程式的檔名，例如 notepad.exe。", SS_LEFT, -1, m, m, w - 2 * m, 40);
+    HWND e = make(L"EDIT", app_text(g_skip ? *g_skip : Settings::skip_apps_default()).c_str(), ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_BORDER | WS_TABSTOP, kAppsText, m, m + 46, w - 2 * m, h - 46 - 2 * m - 2 * (kButtonH + 10));
+    const int y1 = h - m - 2 * kButtonH - 10, y2 = h - m - kButtonH;
+    make(L"BUTTON", L"加入開著的程式…", BS_PUSHBUTTON | WS_TABSTOP, kAppsAdd, m, y1, 140, kButtonH); make(L"BUTTON", L"還原預設清單", BS_PUSHBUTTON | WS_TABSTOP, kAppsDefault, m + 148, y1, 120, kButtonH);
+    make(L"BUTTON", L"確定", BS_DEFPUSHBUTTON | WS_TABSTOP, kAppsOk, w - m - 2 * kButtonW - 8, y2, kButtonW, kButtonH); make(L"BUTTON", L"取消", BS_PUSHBUTTON | WS_TABSTOP, kAppsCancel, w - m - kButtonW, y2, kButtonW, kButtonH);
+    if (off_screen) { ShowWindow(g_apps, SW_SHOWNOACTIVATE); return; }
+    EnableWindow(g_wnd, FALSE); ShowWindow(g_apps, SW_SHOW); SetFocus(e); SendMessageW(e, EM_SETSEL, 0, 0);
+    MSG msg; while (g_apps && GetMessageW(&msg, nullptr, 0, 0)) if (!IsDialogMessageW(g_apps, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+    update_apply();
 }
 
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
@@ -474,6 +570,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
                 case kClear: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_memory(); return 0;
                 case kClearEnglish: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_english(); return 0;
                 case kMeasure: if (!g_measuring) measure(); return 0;
+                case kApps: open_apps(); return 0;
                 default: if (HIWORD(wp) == BN_CLICKED || HIWORD(wp) == CBN_SELCHANGE) update_apply(); return 0;   // a box ticked or a list changed
             }
         case WM_CLOSE: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } DestroyWindow(w); return 0;
@@ -484,9 +581,9 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
-    // --bmp FILE [light|dark [sentence]]: draw the window into a bitmap, shown off screen without taking focus (checking
+    // --bmp FILE [light|dark [sentence|typing|apps]]: draw the window into a bitmap, shown off screen without taking focus (checking
     // the layout without a window on anyone's desktop), as Windows is set or in the mode given; sentence: with 整句直出
-    // ticked (nothing is saved), which greys what it does not use
+    // ticked (nothing is saved), which greys what it does not use; typing: with 英文模式也補 chosen; apps: 不補的程式
     int argc = 0; LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     const wchar_t* bmp_path = argc >= 3 && lstrcmpW(argv[1], L"--bmp") == 0 ? argv[2] : nullptr;
     if (bmp_path && argc >= 4) g_force_theme = lstrcmpW(argv[3], L"dark") == 0 ? 1 : lstrcmpW(argv[3], L"light") == 0 ? 0 : -1;
@@ -494,7 +591,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     HANDLE once = bmp_path ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\AquaTypeSettings");
     if (once && GetLastError() == ERROR_ALREADY_EXISTS) { if (HWND h = FindWindowW(L"AquaTypeSettings", nullptr)) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); } return 0; }
     INITCOMMONCONTROLSEX icc{sizeof icc, ICC_STANDARD_CLASSES}; InitCommonControlsEx(&icc);
-    g_saved = Settings::load();
+    g_saved = Settings::load(); g_skip = g_saved.english_skip;
     WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"AquaTypeSettings";
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW); wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); wc.hIconSm = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
@@ -504,7 +601,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     if (!w) return 1;
     if (bmp_path) {
         if (argc >= 5 && lstrcmpW(argv[4], L"sentence") == 0) { CheckDlgButton(w, kSentence, BST_CHECKED); update_apply(); }
-        ShowWindow(w, SW_SHOWNOACTIVATE); UpdateWindow(w);
+        if (argc >= 5 && lstrcmpW(argv[4], L"typing") == 0) { SendDlgItemMessageW(w, kEnglish, CB_SETCURSEL, 2, 0); update_apply(); }
+        ShowWindow(w, SW_SHOWNOACTIVATE); UpdateWindow(w); HWND main = w;
+        if (argc >= 5 && lstrcmpW(argv[4], L"apps") == 0) { open_apps(true); w = g_apps; }
         MSG m; for (int i = 0; i < 20; i++) { while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(10); }
         RECT r; GetWindowRect(w, &r); const int W = r.right - r.left, H = r.bottom - r.top;
         HDC sdc = GetDC(nullptr), dc = CreateCompatibleDC(sdc); HBITMAP bmp = CreateCompatibleBitmap(sdc, W, H); HGDIOBJ old = SelectObject(dc, bmp);
@@ -513,7 +612,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         GetDIBits(dc, bmp, 0, H, px.data(), (BITMAPINFO*)&bi, DIB_RGB_COLORS);
         BITMAPFILEHEADER fh{0x4D42, (DWORD)(sizeof fh + sizeof bi + px.size()), 0, 0, sizeof fh + sizeof bi};
         if (FILE* f = _wfopen(bmp_path, L"wb")) { fwrite(&fh, sizeof fh, 1, f); fwrite(&bi, sizeof bi, 1, f); fwrite(px.data(), 1, px.size(), f); fclose(f); }
-        SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); ReleaseDC(nullptr, sdc); DestroyWindow(w); return 0;
+        SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); ReleaseDC(nullptr, sdc); DestroyWindow(main); return 0;
     }
     ShowWindow(w, show); SetForegroundWindow(w);
     MSG msg;

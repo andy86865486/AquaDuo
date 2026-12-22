@@ -1,8 +1,10 @@
 #include "tip.h"
+#include "field.h"
 #include "modemenu.h"
+#include "session.h"
+#include "typing.h"
 #include <cstdarg>
 #include <cstdio>
-#include <inputscope.h>
 #include <olectl.h>
 #include <map>
 #include <mutex>
@@ -11,8 +13,6 @@
 namespace aqtsf {
 namespace {
 constexpr UINT WM_ENGINE = WM_APP + 1;
-// GUID_PROP_INPUTSCOPE (msctf.h declares it; no import library defines it)
-constexpr GUID kPropInputScope = {0x1713dd5a, 0x68e7, 0x4a5b, {0x9a, 0xf6, 0x59, 0x2a, 0x59, 0x5c, 0x77, 0x8d}};
 const wchar_t kMsgClass[] = L"AquaTypeMessageWindow";
 
 std::string narrow(const std::wstring& w) {
@@ -51,25 +51,6 @@ std::atomic<int> g_shared_ascii{kUnheard};
 std::mutex g_punct_lock;
 std::map<std::string, std::wstring> g_punct;
 bool g_punct_heard = false;
-
-// The composer runs inside other people's apps: an exception (a malformed reply, an allocation failure) must end
-// at the TSF boundary, never unwind into the app.
-template <class F> void guard(F&& f) { try { f(); } catch (...) {} }
-
-// an edit session that runs a function with the cookie it is given
-class EditSession : public ITfEditSession {
-public:
-    explicit EditSession(std::function<void(TfEditCookie)> f) : f_(std::move(f)) {}
-    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
-        if (riid == IID_IUnknown || riid == IID_ITfEditSession) { *ppv = static_cast<ITfEditSession*>(this); AddRef(); return S_OK; }
-        *ppv = nullptr; return E_NOINTERFACE;
-    }
-    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&refs_); }
-    STDMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&refs_); if (!r) delete this; return r; }
-    STDMETHODIMP DoEditSession(TfEditCookie ec) override { guard([&] { f_(ec); }); return S_OK; }
-private:
-    std::function<void(TfEditCookie)> f_; LONG refs_ = 1;
-};
 
 // the composition's look: a thin solid underline in the app's own colours (design-spec.md §4)
 class DisplayAttrInfo : public ITfDisplayAttributeInfo {
@@ -118,7 +99,7 @@ private:
 // reply that arrives outside any edit session, and they do not change while the composition stays where it is.
 struct TextService::HostImpl : aqtip::Host {
     TextService* ts; TfEditCookie ec = TF_INVALID_EDIT_COOKIE; ITfContext* ctx = nullptr;
-    std::string context; bool secure = false;
+    std::string context; bool secure = false, secret = false;
     void set_preedit(const std::wstring& t, int caret, int mark_from, int mark_len) override { if (ctx && ec != TF_INVALID_EDIT_COOKIE) ts->set_preedit(ec, ctx, t, caret, mark_from, mark_len); }
     // (what is committed is in the document now: the text before a composition that goes on after it, as a sentence's end
     // in its middle leaves it; the composer keeps the last 256 units)
@@ -126,6 +107,7 @@ struct TextService::HostImpl : aqtip::Host {
     void beep() override { MessageBeep(MB_OK); }
     std::string context_before_caret() override { return context; }
     bool secure_input() override { return secure; }
+    bool secret_input() override { return secret; }
     bool drawable(const std::wstring& t) override { return CandidateWindow::drawable(t); }
     std::wstring punctuation_memory(const std::string& key) override {
         { std::lock_guard<std::mutex> g(g_punct_lock); auto it = g_punct.find(key); if (it != g_punct.end()) return it->second; if (g_punct_heard) return {}; }
@@ -186,7 +168,9 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = msg_proc; wc.hInstance = g_module; wc.lpszClassName = kMsgClass; RegisterClassExW(&wc);
     // a hidden top-level window rather than a message-only one: the theme change is broadcast only to top-level windows
     msg_hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW, kMsgClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_module, this);
-    engine_ = std::make_unique<aqtip::PipeEngine>(aqtip::PipeEngine::default_pipe_name(), aqtip::default_launch(g_module));
+    // AQ_PIPE=<name>: another engine than the person's, never started from here (typing_test.cpp)
+    wchar_t pipe[256]; const DWORD other = GetEnvironmentVariableW(L"AQ_PIPE", pipe, 256);
+    engine_ = other && other < 256 ? std::make_unique<aqtip::PipeEngine>(pipe, aqtip::EngineLaunch{}) : std::make_unique<aqtip::PipeEngine>(aqtip::PipeEngine::default_pipe_name(), aqtip::default_launch(g_module));
     engine_->set_notify(msg_hwnd_, WM_ENGINE);
     // The engine takes seconds to start; the moment between choosing the input method and typing is where that wait
     // belongs (the Mac input method's warmUp in activateServer), not the first key.  Usually it is already running,
@@ -194,7 +178,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     // first key still starts one, as before, but merely passing through them does not.
     sharing_allowed_ = !(flags & TF_TMAE_SECUREMODE) && !in_app_container();
     if (sharing_allowed_) engine_->prestart();
-    host_ = std::make_unique<HostImpl>(); host_->ts = this; host_->secure = (flags & TF_TMAE_SECUREMODE) != 0;
+    host_ = std::make_unique<HostImpl>(); host_->ts = this; host_->secure = host_->secret = (flags & TF_TMAE_SECUREMODE) != 0;
     composer_ = std::make_unique<aqtip::Composer>(*host_, *engine_);
     settings_msg_ = RegisterWindowMessageW(aqtip::kSettingsChangedMessage);
     if (settings_msg_) ChangeWindowMessageFilterEx(msg_hwnd_, settings_msg_, MSGFLT_ALLOW, nullptr);   // the settings app may run at a higher integrity than this app
@@ -210,7 +194,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     last_kept_ascii_ = composer_->ascii_global() ? 1 : 0;           // the mode it starts in is no choice made here
     panel_.on_select = [this](int i) { on_select(i); };
     panel_.on_page = [this](bool d) { on_page(d); };
-    panel_.on_hover = [this](int i) { if (composer_) guard([&] { if (composer_->hover(i)) panel_.update(composer_->panel()); }); };
+    panel_.on_hover = [this](int i) { if (composer_ && !typing_shows()) guard([&] { if (composer_->hover(i)) panel_.update(composer_->panel()); }); };
     // AQ_TRACE=<file>: each paint of the candidate window appends "painted <QueryPerformanceCounter> <keys>", for measuring
     // stop-typing-to-candidates in a real app (the host notes its keystrokes on the same clock)
     if (wchar_t p[MAX_PATH]; GetEnvironmentVariableW(L"AQ_TRACE", p, MAX_PATH)) {
@@ -241,6 +225,19 @@ void TextService::reload_settings() {
     // the engine is asked only for what the settings use (an app that never types otherwise costs it nothing)
     if (composer_) { composer_->set_settings(s); composer_->set_sharing(sharing_allowed_ && (s.mode_memory == 1 || s.remember_punctuation)); }
     panel_.set_text_size(s.candidate_text_size()); panel_.set_theme(s.candidate_theme);
+    // 英文模式也補 (typing.h): there while the setting asks for it, in this program; not on the secure desktop
+    const bool typing = sharing_allowed_ && engine_ && TypingHost::wanted(s);
+    if (typing && !typing_) { typing_ = new TypingHost(id_, msg_hwnd_, *engine_, panel_); ITfDocumentMgr* d = nullptr; if (tm_ && tm_->GetFocus(&d) == S_OK && d) { typing_->focus(d); d->Release(); } }
+    if (!typing) drop_typing();
+    if (typing_) typing_->set_accept(s.english_accept);
+}
+bool TextService::typing_shows() const { return typing_ && typing_->showing(); }
+void TextService::drop_typing() { if (typing_) { typing_->stop(); typing_->Release(); typing_ = nullptr; } }
+// A key the composer leaves to the app: in 英 mode, with nothing being composed, it may take or close the word suggested.
+bool TextService::typing_key(ITfContext* ctx, const aqtip::Key& k, LPARAM l, bool test) {
+    if (!typing_) return false;
+    if (!composer_->ascii_mode() || composer_->composing()) { typing_->leave(); return false; }
+    return typing_->key(ctx, k, (l & (1 << 30)) != 0, test);
 }
 
 // as a Shift tap: going to English commits what is being composed first
@@ -312,6 +309,7 @@ void TextService::sync_input_mode() {
     VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = composer_->ascii_mode() ? TF_CONVERSIONMODE_ALPHANUMERIC : TF_CONVERSIONMODE_NATIVE;
     setting_mode_ = true; c->SetValue(id_, &v); setting_mode_ = false; c->Release();
     if (mode_button_) mode_button_->update();
+    if (typing_ && !composer_->ascii_mode()) typing_->leave();
     keep_mode();
 }
 void TextService::keep_mode() {
@@ -363,7 +361,7 @@ STDMETHODIMP TextService::OnChange(REFGUID g) {
 STDMETHODIMP TextService::Deactivate() {
     if (comp_ && comp_ctx_) { ITfContext* c = comp_ctx_; c->AddRef(); run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->focus_lost(); if (comp_) end_composition(ec); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }); c->Release(); }
     keep_mode();                                                     // 中/英 as the app leaves it, for when it switches back
-    panel_.hide();
+    drop_typing(); panel_.hide();
     if (mode_button_) { ITfLangBarItemMgr* lbm = nullptr; if (tm_ && SUCCEEDED(tm_->QueryInterface(IID_ITfLangBarItemMgr, (void**)&lbm))) { lbm->RemoveItem(mode_button_); lbm->Release(); }
         mode_button_->Release(); mode_button_ = nullptr; }
     for (auto [g, cookie] : {std::pair<const GUID*, DWORD*>{&GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION, &mode_sink_}, {&GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, &openclose_sink_}})
@@ -420,7 +418,7 @@ STDMETHODIMP TextService::OnTestKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOO
     if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(shift_side_of(w, l)); return S_OK; }
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;          // Shift+something: not a Shift tap
     if (!composer_ || (!keyboard_open() && !composer_->composing())) return S_OK;   // off: the composition still takes its keys
-    guard([&] { composer_->pump(); *eaten = composer_->wants(make_key(w)) ? TRUE : FALSE; });
+    guard([&] { composer_->pump(); const aqtip::Key k = make_key(w); *eaten = composer_->wants(k) || typing_key(ctx, k, l, true) ? TRUE : FALSE; });
     return S_OK;
 }
 STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* eaten) {
@@ -430,11 +428,11 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* e
     if (!composer_ || (!keyboard_open() && !composer_->composing())) return S_OK;
     const aqtip::Key k = make_key(w);
     bool wants = false; guard([&] { wants = composer_->wants(k); });
-    if (!wants) return S_OK;
+    if (!wants) { guard([&] { *eaten = typing_key(ctx, k, l, false) ? TRUE : FALSE; }); return S_OK; }
     aqtip::Result r = aqtip::Result::Pass;
     run(ctx, [&](TfEditCookie ec) {
         host_->ec = ec; host_->ctx = ctx;
-        if (!composer_->composing()) { host_->context = context_before_caret(ec, ctx); host_->secure = (flags_ & TF_TMAE_SECUREMODE) || secure_input(ec, ctx); }
+        if (!composer_->composing()) { host_->context = context_before_caret(ec, ctx); const bool desk = (flags_ & TF_TMAE_SECUREMODE) != 0; const Field f = field_at_caret(ec, ctx); host_->secure = desk || f.unlearned; host_->secret = desk || f.secret; }
         r = composer_->key(k);
         after_edit(ec, ctx); sync_input_mode();
         host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr;
@@ -561,23 +559,6 @@ std::string TextService::context_before_caret(TfEditCookie ec, ITfContext* ctx) 
     sel.range->Release();
     return out;
 }
-bool TextService::secure_input(TfEditCookie ec, ITfContext* ctx) {
-    bool secure = false; ITfReadOnlyProperty* prop = nullptr;
-    if (FAILED(ctx->GetAppProperty(kPropInputScope, &prop)) && FAILED(ctx->GetProperty(kPropInputScope, (ITfProperty**)&prop))) return false;
-    TF_SELECTION sel{}; ULONG n = 0;
-    if (SUCCEEDED(ctx->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &n)) && n && sel.range) {
-        VARIANT v; VariantInit(&v);
-        if (SUCCEEDED(prop->GetValue(ec, sel.range, &v)) && v.vt == VT_UNKNOWN && v.punkVal) {
-            ITfInputScope* is = nullptr;
-            if (SUCCEEDED(v.punkVal->QueryInterface(IID_ITfInputScope, (void**)&is))) { InputScope* scopes = nullptr; UINT count = 0;
-                if (SUCCEEDED(is->GetInputScopes(&scopes, &count))) { for (UINT i = 0; i < count; i++) if (scopes[i] == IS_PASSWORD || scopes[i] == IS_PRIVATE) secure = true; CoTaskMemFree(scopes); }
-                is->Release(); }
-        }
-        VariantClear(&v); sel.range->Release();
-    }
-    prop->Release(); return secure;
-}
-
 // ---------------------------------------------------------------- the panel
 void TextService::after_edit(TfEditCookie ec, ITfContext* ctx) {
     if (!composer_ || !composer_->panel_place_wanted()) { panel_.hide(); return; }
@@ -604,23 +585,26 @@ void TextService::on_engine() {
     if (!composer_) return;
     bool changed = false; guard([&] { changed = composer_->pump(); });
     if (const auto a = composer_->take_shared_ascii()) guard([&] { on_shared_ascii(*a); });
+    if (const auto a = composer_->take_typed(); a && typing_) guard([&] { typing_->answer(a->first, a->second); });
     if (changed && composer_->sentence_mode() && composer_->composing() && comp_ctx_) {   // the sentence itself changed: rewrite the composition
         ITfContext* c = comp_ctx_; c->AddRef();
         run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->refresh_preedit(); after_edit(ec, c); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
         c->Release(); return;
     }
-    guard([&] { if (composer_->panel_visible()) panel_.show(composer_->panel(), anchor_); else panel_.hide(); });
+    guard([&] { if (composer_->panel_visible()) panel_.show(composer_->panel(), anchor_); else if (!typing_shows()) panel_.hide(); });
 }
 void TextService::on_select(int index) {
+    if (typing_shows()) { guard([&] { typing_->click(); }); return; }
     if (!comp_ctx_ || !composer_) return;
     ITfContext* c = comp_ctx_; c->AddRef();
     run(c, [this, c, index](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->select(index); after_edit(ec, c); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
     c->Release();
 }
-void TextService::on_page(bool down) { if (composer_) guard([&] { composer_->page(down); panel_.update(composer_->panel()); }); }
+void TextService::on_page(bool down) { if (composer_ && !typing_shows()) guard([&] { composer_->page(down); panel_.update(composer_->panel()); }); }
 
 LRESULT CALLBACK TextService::msg_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_NCCREATE) SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)((CREATESTRUCTW*)l)->lpCreateParams);
+    if (m == WM_TIMER) { if (auto* self = (TextService*)GetWindowLongPtrW(h, GWLP_USERDATA); self && self->typing_) { bool mine = false; guard([&] { mine = self->typing_->timer(w); }); if (mine) return 0; } }
     if (m == WM_ENGINE) { if (auto* self = (TextService*)GetWindowLongPtrW(h, GWLP_USERDATA)) self->on_engine(); return 0; }
     if (auto* self = (TextService*)GetWindowLongPtrW(h, GWLP_USERDATA); self && self->settings_msg_ && m == self->settings_msg_) { self->reload_settings(); return 0; }
     if (m == WM_SETTINGCHANGE && l && lstrcmpW((LPCWSTR)l, L"ImmersiveColorSet") == 0) {   // light/dark changed: the taskbar icon follows
@@ -629,7 +613,7 @@ LRESULT CALLBACK TextService::msg_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 
 // ---------------------------------------------------------------- focus
-STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr*, ITfDocumentMgr*) {
+STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* focus, ITfDocumentMgr*) {
     // Another field: what was being composed in the last one is committed there.
     if (comp_ && comp_ctx_ && composer_ && composer_->composing()) {
         ITfContext* c = comp_ctx_; c->AddRef();
@@ -637,12 +621,13 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr*, ITfDocumentMgr*) {
         c->Release();
     }
     if (composer_) { composer_->reset_session_mode(); sync_input_mode(); composer_->ask_shared_state(); }   // another app may have changed 中/英 meanwhile
+    if (typing_) guard([&] { typing_->focus(focus); });
     panel_.hide(); have_anchor_ = false;
     return S_OK;
 }
 // Back to this app (its window activated): the shared state may have changed in another app meanwhile.
 STDMETHODIMP TextService::OnSetThreadFocus() { if (composer_) composer_->ask_shared_state(); return S_OK; }
-STDMETHODIMP TextService::OnKillThreadFocus() { panel_.hide(); return S_OK; }
+STDMETHODIMP TextService::OnKillThreadFocus() { if (typing_) guard([&] { typing_->leave(); }); panel_.hide(); return S_OK; }
 
 // ---------------------------------------------------------------- display attributes
 STDMETHODIMP TextService::EnumDisplayAttributeInfo(IEnumTfDisplayAttributeInfo** e) { if (!e) return E_INVALIDARG; *e = new EnumDisplayAttrInfo(); return S_OK; }

@@ -8,6 +8,7 @@
 //   AquaTypeEngine --command measure --decoder-dir D     (this machine's speed for 運算方式「自動」: HKCU\Software\AquaType\ComputeMeasure)
 //   AquaTypeEngine --command measure-status              (what that measurement says, and whether the hardware changed since)
 //   AquaTypeEngine --command english-check --sentences S --english-words E   (英文補完: how often it is right, keystrokes saved, lookup time)
+//   AquaTypeEngine --command english-check --text T --english-words E        (英文模式也補, over English text)
 //   AquaTypeEngine --check-char-coverage C
 //   AquaTypeEngine --selftest [--raw K] --decoder-dir D ...
 //   AquaTypeEngine --version
@@ -828,6 +829,7 @@ static void make_engine(Engine& e, const Args& a) {
     std::wstring words = a.get("--english-words") ? widen(a.get("--english-words")) : std::wstring();
     if (words.empty() && a.get("--char-to-keys")) { const std::wstring c = widen(a.get("--char-to-keys")); const size_t slash = c.find_last_of(L"\\/"); words = (slash == std::wstring::npos ? L"" : c.substr(0, slash + 1)) + L"english_words.txt"; }
     e.english = std::make_unique<EnglishWords>(words, widen(state));     // read at the first question
+    e.english->follow_screen = e.installed;
     log("[engine] personal memory rows=" + std::to_string(e.memory->rows().size()));
 }
 
@@ -932,10 +934,31 @@ static int run_measure_status() {
 // is not counted, nor reading the suggestion).  Twice: with the common words only (nothing learned yet), and with every
 // word of the sentences typed twice before.  shown: how many of the suggestions that came up were the word meant, counted
 // once per suggestion and word - a suggestion that stays up over several letters is one.  One JSON line for each, and the
-// time a lookup takes.  left_up: the words after whose last letter a suggestion shows, all of them wrong by then (what a
+// time a lookup takes.  --text T instead of --sentences S: 英文模式也補 over English text (README.en.md), the words
+// followed by a space taken with Space, the rest with → (keys count the letters and the key after a word).  left_up: the words after whose last letter a suggestion shows, all of them wrong by then (what a
 // key that both takes one and does something else would get wrong).  Nothing is read from or written to the person's own words.
+static int run_typing_check(const Args& a, const std::string& t) {
+    auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+    wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring dir = std::wstring(tmp) + L"aq-english-check-" + std::to_wstring(GetCurrentProcessId()); CreateDirectoryW(dir.c_str(), nullptr);
+    {   EnglishWords english(widen(a.required("--english-words")), dir); size_t words = 0, keys = 0, tab = 0, space = 0, shown = 0, right = 0, left_up = 0; ojson wrong = ojson::array();
+        for (size_t at = 0; at < t.size();) {
+            if (!letter(t[at])) { at++; continue; }
+            size_t e = at; while (e < t.size() && letter(t[e])) e++;
+            const std::string w = t.substr(at, e - at); const bool spaced = e >= t.size() || t[e] == ' ' || t[e] == '\n' || t[e] == '\r'; at = e;
+            size_t with_tab = w.size() + 1, with_space = w.size() + 1; std::string last; words++; keys += w.size() + 1;
+            for (size_t n = 1; n < w.size(); n++) { const std::string s = english.complete(w.substr(0, n), true); if (!s.empty() && s != last) { shown++; right += s == w; } last = s;
+                if (s == w) { with_tab = std::min(with_tab, n + 2); with_space = std::min(with_space, spaced ? n + 1 : n + 2); break; } }
+            tab += with_tab; space += with_space;
+            if (const std::string s = english.complete(w, true); !s.empty() && spaced) { left_up++; if (wrong.size() < 20) wrong.push_back(w + " " + s); }
+            english.learn({w}, 1, true);
+        }
+        ojson out; out["words"] = words; out["keys"] = keys; out["saved_tab_percent"] = std::lround(1000.0 * (keys - tab) / std::max<size_t>(1, keys)) / 10.0; out["saved_space_percent"] = std::lround(1000.0 * (keys - space) / std::max<size_t>(1, keys)) / 10.0;
+        out["shown"] = shown; out["shown_right"] = right; out["left_up"] = left_up; out["left_up_words"] = wrong; std::printf("%s\n", out.dump().c_str()); }
+    DeleteFileW((dir + L"\\english_words.tsv").c_str()); RemoveDirectoryW(dir.c_str()); std::fflush(stdout); return 0;
+}
 static int run_english_check(const Args& a) {
     std::vector<std::string> sentences;
+    if (const char* text = a.get("--text")) return run_typing_check(a, read_file(widen(text)));
     { const std::string t = read_file(widen(a.required("--sentences"))); for (size_t at = 0; at < t.size();) { size_t e = t.find('\n', at); if (e == std::string::npos) e = t.size(); std::string l = t.substr(at, e - at); at = e + 1; if (!l.empty() && l[0] != '#') sentences.push_back(l); } }
     auto part = [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '.' || c == '\'' || c == '@' || c == '_'; };
     std::vector<std::string> words;

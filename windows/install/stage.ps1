@@ -1,5 +1,5 @@
 ﻿# Assembles the install folder (dist\AquaType-win) from the build and the restored payload:
-#   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _avx / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\char_readings_tw.tsv  data\terra_pinyin.dict.yaml  data\english_words.txt
+#   AquaTypeTSF.dll  AquaTypeEngine.exe  AquaTypeSettings.exe  aquadecoder.dll (+ _avx2 / _avx / _sse, the one it loads)  vcomp140.dll (their OpenMP runtime)  data\decoder\*  data\dict_store\*  data\char_to_keys.json  data\char_readings_tw.tsv  data\terra_pinyin.dict.yaml  data\english_words.txt  data\english_whole.txt
 #   webgpu\* (onnxruntime_providers_webgpu.dll, dxcompiler.dll: the GPU for 運算方式, in AQ_WITH_ORT builds)
 #   install.ps1  uninstall.ps1  user.ps1 (development installs; Setup.exe, built from this folder by build_setup.ps1, takes only user.ps1)
 #   licenses\* (windows\install\legal's NOTICE.txt and THIRD-PARTY-LICENSES.txt, the licence texts that apply to Windows,
@@ -69,7 +69,7 @@ Copy-Item "$ds\dictionary_fallback.v1.aqds", "$ds\dictionary_fallback.v1.aqds.ma
 Copy-Item "$repo\data\char_to_keys.json" "$out\data"
 Copy-Item "$repo\data\char_readings_tw.tsv" "$out\data"   # Taiwan's readings, which replace Terra Pinyin's for the characters it has (packaging\build_char_readings.py)
 Copy-Item "$repo\packaging\payload\rime\terra_pinyin.dict.yaml" "$out\data"   # a character's other readings: the engine reads it beside char_to_keys.json
-Copy-Item "$repo\data\english_words.txt" "$out\data"   # the common words of 英文補完 (packaging\build_english_words.py), beside it too
+Copy-Item "$repo\data\english_words.txt", "$repo\data\english_whole.txt" "$out\data"   # the common words of 英文補完 (packaging\build_english_words.py), beside it too
 Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\user.ps1" $out
 # The Mac's notices (packaging\legal) name its own parts and paths - MLX, librime, AquaType.app - so Windows has its own
 # NOTICE.txt and THIRD-PARTY-LICENSES.txt (windows/docs/installer-spec.md §6.7), with the licence texts that apply here.

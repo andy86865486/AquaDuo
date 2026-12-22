@@ -302,7 +302,7 @@ ICU cjdict (Chinese/Japanese word break dictionary data)  https://github.com/uni
  #  ---------------COPYING.ipadic-----END----------------------------------
 
 ====================================================================================================
-The common English words (data\english_words.txt)
+The common English words (data\english_words.txt, data\english_whole.txt)
 ====================================================================================================
 
 SCOWL, the English Speller Database  https://github.com/en-wl/wordlist

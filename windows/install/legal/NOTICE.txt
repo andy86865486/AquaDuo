@@ -83,8 +83,8 @@ non-commercial licence.  It adds no restriction to any other part.
      https://github.com/donma/TaiwanAddressCityAreaRoadChineseEnglishJSON
      (MIT License)
 
-5. The common English words 英文補完 offers (data\english_words.txt) are AquaType's own
-   compilation of:
+5. The common English words 英文補完 offers (data\english_words.txt), and the words it
+   suggests nothing for (data\english_whole.txt), are AquaType's own compilation of:
    - SCOWL, now the English Speller Database (https://github.com/en-wl/wordlist),
      Copyright 2000-2026 by Kevin Atkinson, under its own MIT-like licence
      (THIRD-PARTY-LICENSES.txt): which words there are and how they are written.
@@ -96,7 +96,9 @@ non-commercial licence.  It adds no restriction to any other part.
      (https://github.com/orgtre/google-books-ngram-frequency) and gwordlist by
      hackerb9 (https://github.com/hackerb9/gwordlist).
    Changed by AquaType: only the 40,000 most used words are kept, without their counts;
-   words that should not be suggested are left out, and modern names are added.
+   words that should not be suggested are left out, and modern names are added; the
+   second file has only the beginnings of those words that are words or names themselves,
+   with the syllables of Chinese names and abbreviations added.
 
 The training data of the model is listed in the model card published with the
 source code.

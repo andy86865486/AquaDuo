@@ -38,6 +38,7 @@ struct PanelView {                   // what the candidate window shows
     const std::vector<Candidate>* cands = nullptr;
     bool interim = false;            // an answer for fewer keys than typed
     bool suggestion = false;         // 英文補完: one word, taken with Tab or → (no number, nothing highlighted)
+    const wchar_t* key = L"Tab";     // ... the key named beside it
 };
 
 // What the text service does for the composer.  Called synchronously, inside the key's edit session.
@@ -51,7 +52,8 @@ public:
     virtual void commit(const std::wstring& text) = 0;           // insert text in place of the composition, ending it
     virtual void beep() = 0;
     virtual std::string context_before_caret() = 0;             // up to 256 UTF-16 units before the insertion point, UTF-8; "" when unknown
-    virtual bool secure_input() = 0;                             // a password field: nothing is remembered
+    virtual bool secure_input() = 0;                             // a password field, or one whose app wants nothing kept of it: nothing is remembered
+    virtual bool secret_input() { return secure_input(); }       // a password field: nothing is suggested either
     // Whether every character of a candidate has a font to draw it (else it shows as a box): AquaType leaves out the
     // ones that would not show.
     virtual bool drawable(const std::wstring&) { return true; }
@@ -87,6 +89,8 @@ class EngineLink {
 public:
     virtual ~EngineLink() = default;
     virtual bool send(const std::string& line) = 0;             // false when there is no engine
+    // For what a key must not wait for (英文模式也補): goes now or not at all, and an engine that is not running is not started
+    virtual bool send_now(const std::string& line) { return send(line); }
     virtual bool next_line(std::string* line, uint32_t wait_ms) = 0;   // the next reply line, waiting at most wait_ms
     virtual bool came_up() { return false; }                    // once, after an engine that was not there has appeared
 };
@@ -134,6 +138,8 @@ public:
     // The engine's 中/英 from its latest answer, once: 1 英, 0 中, -1 it has none yet (started since).  Not when the mode
     // was chosen here after the question went out: the answer is older than that choice.
     std::optional<int> take_shared_ascii() { auto a = shared_ascii_; shared_ascii_.reset(); return a; }
+    // The engine's latest answer for the English typed straight into the app (EnglishTyping), once: (its seq, the word)
+    std::optional<std::pair<uint64_t, std::wstring>> take_typed() { auto a = std::move(typed_answer_); typed_answer_.reset(); return a; }
     PanelView panel() const;
     const std::string& panel_raw() const { return panel_raw_; }   // the keys the shown candidates answer
     bool panel_visible() const {
@@ -281,6 +287,7 @@ private:
     std::vector<std::pair<std::string, std::string>> pieces_;          // (text, keys) committed in parts
     bool ascii_global_ = false, ascii_session_ = false;
     bool sharing_ = false, asking_ascii_ = false; std::optional<int> shared_ascii_;
+    std::optional<std::pair<uint64_t, std::wstring>> typed_answer_;
     void share_punctuation(const std::string& key, const std::wstring& sym);
     bool single_quote_open_ = false, double_quote_open_ = false;
     // 整句直出: the caret (in characters, -1 = at the end), the characters picked by hand (by position), the list open

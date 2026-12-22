@@ -31,6 +31,7 @@ public:
     ~PipeEngine() override;
     void set_notify(HWND hwnd, UINT msg) { std::lock_guard<std::mutex> g(m_); notify_hwnd_ = hwnd; notify_msg_ = msg; }
     bool send(const std::string& line) override;
+    bool send_now(const std::string& line) override;
     bool next_line(std::string* line, uint32_t wait_ms) override;
     bool came_up() override { return came_up_.exchange(false); }
     // Starts the engine if it is not running, without waiting for it (and without connecting: an app that never types
@@ -38,7 +39,8 @@ public:
     void prestart();
     static std::wstring default_pipe_name();
 private:
-    bool connect();
+    bool connect(bool patient = true);   // not patient: no wait for a busy pipe, and nothing is started
+    bool write(HANDLE p, const std::string& line, DWORD wait_ms);
     void launch();                   // at most once every ten seconds
     void watch();                    // the watcher thread, unless it is already looking
     void reader(HANDLE pipe);
@@ -49,7 +51,7 @@ private:
     HANDLE quit_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);   // set: the watcher ends
     std::thread watcher_; std::atomic<bool> watching_{false}, came_up_{false};
     HWND notify_hwnd_ = nullptr; UINT notify_msg_ = 0;
-    ULONGLONG last_launch_ = 0; bool closing_ = false;
+    ULONGLONG last_launch_ = 0, not_before_ = 0; bool closing_ = false;
 };
 
 }  // namespace aqtip

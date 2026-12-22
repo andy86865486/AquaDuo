@@ -1,4 +1,4 @@
-// 英文補完 (windows/docs/punctuation-composition-spec.md §9.1): the word an English word being typed is completed to,
+// 英文補完 (windows/docs/punctuation-composition-spec.md §9): the word an English word being typed is completed to,
 // by lookup.  The person's own words first - learned from what every app's text service commits, offered from two
 // letters on once they were typed twice - then the common words (data/english_words.txt, the most used first), from
 // three letters on.  No model, no words around it.
@@ -8,10 +8,18 @@
 // A word typed once is only in memory, forgotten when the engine ends; the second time writes it to the file.
 // Nothing is read before the first question, which comes only when the setting is on; no thread, no timer.
 //
+// typing (英文模式也補, §9.2): the letters go straight into the app, and the key that takes the word has work of its own there
+// (Tab the next field, Space a space).  So nothing is suggested for what is already a word - the common ones, the person's
+// own, and data/english_whole.txt's names and abbreviations - nor while a full-screen program is in front; a common word
+// comes from four letters on; and only what the list does not have is learned, letters alone or an address.  The file is
+// written when there is a new word in it, not each time an old one is typed again (their counts go with it, or 20 together).
+//
 // The messages (aquatype-ui-english/v1) are answered on the connection's own thread, never behind a decode and without
 // stopping one:
 //   {"op":"complete","client_id":C,"seq":N,"typed":"iph"} -> {"op":"word","client_id":C,"seq":N,"word":"iPhone"}   ("": none)
 //   {"op":"learn","client_id":C,"words":["iPhone","a@b.tw"]}   (no answer)
+//   both with "typing":true for 英文模式也補; "exact":true: only a word that goes on from the letters exactly as typed (an app
+//   where they cannot be replaced)
 #pragma once
 #include <cstdint>
 #include <mutex>
@@ -26,14 +34,16 @@ namespace aqw {
 class EnglishWords {
 public:
     static constexpr const char* schema = "aquatype-ui-english/v1";
-    static constexpr size_t own_letters = 2, common_letters = 3, min_word = 3, max_word = 64, max_own = 5000, max_once = 1000;
+    static constexpr size_t own_letters = 2, common_letters = 3, typing_letters = 4, min_word = 3, max_word = 64, max_own = 5000, max_once = 1000, unsaved_most = 20;
     static constexpr int own_times = 2;                               // typed this often, a word is offered, and written to the file
 
-    EnglishWords(std::wstring list, const std::wstring& state_dir) : list_(std::move(list)), own_path_(state_dir + L"\\english_words.tsv") {}
+    // whole: english_whole.txt, beside the list
+    EnglishWords(std::wstring list, const std::wstring& state_dir) : list_(std::move(list)), whole_path_(list_.substr(0, list_.find_last_of(L"\\/") + 1) + L"english_whole.txt"), own_path_(state_dir + L"\\english_words.tsv") {}
+    bool follow_screen = false;                                       // the installed engine: a full-screen program stops the suggestions of typing
     std::optional<nlohmann::ordered_json> handle(const nlohmann::json& j);
     // What `typed` is completed to, written as it will stand ("" for none).
-    std::string complete(const std::string& typed);
-    void learn(const std::vector<std::string>& words, int64_t now);
+    std::string complete(const std::string& typed, bool typing = false, bool exact = false);
+    void learn(const std::vector<std::string>& words, int64_t now, bool typing = false);
     size_t listed() { std::lock_guard<std::mutex> g(m_); load(); return at_.size(); }
 private:
     struct Own { int count = 0; int64_t last = 0; };
@@ -41,14 +51,19 @@ private:
     void load();                                                      // both, once
     void save() const;
     static bool valid(const std::string& w);
-    std::string find(const std::string& typed) const;
+    std::string find(const std::string& typed, bool typing, bool exact) const;
+    bool is_listed(std::string_view w) const;
+    bool is_whole(std::string_view w) const;                          // typing: a word, a name or an abbreviation as it is
+    bool full_screen();
     std::string_view listed_word(uint32_t rank) const { return {text_.data() + at_[rank].from, at_[rank].size}; }
-    std::wstring list_, own_path_; std::mutex m_; bool loaded_ = false;
+    std::wstring list_, whole_path_, own_path_; std::mutex m_; bool loaded_ = false, whole_loaded_ = false;
+    std::string whole_text_; std::vector<std::string_view> whole_;     // in order
+    bool full_screen_ = false; uint64_t screen_at_ = 0;
     std::string text_; std::vector<Span> at_;                         // the common words, by how much they are used
     std::vector<uint32_t> order_;                                     // their places in at_, in alphabetical order (small letters)
     std::unordered_map<std::string, Own> own_;                        // as the person wrote them, typed own_times or more: what the file has
     struct Once { int count = 0; uint64_t order = 0; };
-    std::unordered_map<std::string, Once> once_; uint64_t learned_ = 0;   // typed less often than that; the longest ago goes first
+    std::unordered_map<std::string, Once> once_; uint64_t learned_ = 0; size_t unsaved_ = 0;   // typed less often than that; the longest ago goes first
 };
 
 }  // namespace aqw

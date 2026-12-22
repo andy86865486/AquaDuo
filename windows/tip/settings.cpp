@@ -10,8 +10,32 @@ bool get(const wchar_t* name, DWORD* out) {
     if (RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, name, RRF_RT_REG_DWORD, nullptr, &v, &n) != ERROR_SUCCESS) return false;
     *out = v; return true;
 }
+// the lines of a REG_MULTI_SZ value; none when it is not there
+std::optional<std::vector<std::wstring>> get_lines(const wchar_t* name) {
+    DWORD n = 0; if (RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, name, RRF_RT_REG_MULTI_SZ, nullptr, nullptr, &n) != ERROR_SUCCESS || n > (1 << 20)) return std::nullopt;
+    std::wstring b(n / sizeof(wchar_t) + 2, L'\0'); n = (DWORD)(b.size() * sizeof(wchar_t));
+    if (RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, name, RRF_RT_REG_MULTI_SZ, nullptr, &b[0], &n) != ERROR_SUCCESS) return std::nullopt;
+    std::vector<std::wstring> out; for (const wchar_t* p = b.c_str(); *p; p += wcslen(p) + 1) out.push_back(p);
+    return out;
+}
 void get_bool(const wchar_t* name, bool* b) { DWORD v; if (get(name, &v)) *b = v != 0; }
 }  // namespace
+
+// Editors and terminals, where Tab indents or completes something else; Excel, where a word taken by mistake would change
+// a cell unnoticed; and TeXworks.  By their programs' file names.
+const std::vector<std::wstring>& Settings::skip_apps_default() {
+    static const std::vector<std::wstring> list = {
+        L"Code.exe", L"Code - Insiders.exe", L"VSCodium.exe", L"Cursor.exe", L"Windsurf.exe", L"Antigravity.exe", L"Antigravity IDE.exe", L"devenv.exe",
+        L"idea64.exe", L"pycharm64.exe", L"webstorm64.exe", L"phpstorm64.exe", L"clion64.exe", L"rider64.exe", L"goland64.exe", L"rubymine64.exe", L"datagrip64.exe", L"dataspell64.exe", L"rustrover64.exe",
+        L"studio64.exe", L"eclipse.exe", L"notepad++.exe", L"sublime_text.exe", L"texworks.exe",
+        L"WindowsTerminal.exe", L"OpenConsole.exe", L"conhost.exe", L"cmd.exe", L"powershell.exe", L"pwsh.exe", L"powershell_ise.exe", L"mintty.exe", L"putty.exe", L"wezterm-gui.exe", L"alacritty.exe",
+        L"EXCEL.EXE"};
+    return list;
+}
+bool Settings::skips(const std::wstring& program) const {
+    for (auto& s : skip_apps()) if (_wcsicmp(s.c_str(), program.c_str()) == 0) return true;
+    return false;
+}
 
 Settings Settings::load() {
     Settings s;
@@ -29,6 +53,8 @@ Settings Settings::load() {
     get_bool(L"PunctuationCommit", &s.punctuation_commit); get_bool(L"SpacePaging", &s.space_paging); get_bool(L"RememberPunctuation", &s.remember_punctuation);
     get_bool(L"NumpadSelect", &s.numpad_select);
     if (get(L"EnglishCompletion", &v) && v <= 2) s.english_completion = (int)v;
+    if (get(L"EnglishAcceptKey", &v) && v <= 2) s.english_accept = (int)v;
+    s.english_skip = get_lines(L"EnglishSkipApps");
     if (get(L"ComputeDevice", &v) && v <= 2) s.compute_device = (int)v;
     return s;
 }
@@ -46,7 +72,11 @@ bool Settings::save() const {
     put(L"LexiconPriority", lexicon_priority); put(L"CandidateSize", (DWORD)candidate_size); put(L"CandidateTheme", (DWORD)candidate_theme);
     put(L"PunctuationStyle", (DWORD)punctuation_style); put(L"PunctuationCommit", punctuation_commit); put(L"SpacePaging", space_paging);
     put(L"RememberPunctuation", remember_punctuation); put(L"ComputeDevice", (DWORD)compute_device); put(L"NumpadSelect", numpad_select);
-    put(L"EnglishCompletion", (DWORD)english_completion);
+    put(L"EnglishCompletion", (DWORD)english_completion); put(L"EnglishAcceptKey", (DWORD)english_accept);
+    if (english_skip) {
+        std::wstring b; for (auto& s : *english_skip) if (!s.empty()) { b += s; b += L'\0'; } if (b.empty()) b += L'\0'; b += L'\0';
+        ok = RegSetValueExW(k, L"EnglishSkipApps", 0, REG_MULTI_SZ, (const BYTE*)b.data(), (DWORD)(b.size() * sizeof(wchar_t))) == ERROR_SUCCESS && ok;
+    } else { const LSTATUS e = RegDeleteValueW(k, L"EnglishSkipApps"); ok = (e == ERROR_SUCCESS || e == ERROR_FILE_NOT_FOUND) && ok; }
     RegCloseKey(k); return ok;
 }
 

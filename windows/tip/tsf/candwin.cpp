@@ -130,7 +130,8 @@ void CandidateWindow::measure() {
         if (r.text) { DWRITE_TEXT_METRICS m{}; r.text->GetMetrics(&m); text_w_ = std::max(text_w_, std::min(text_max_w_, m.widthIncludingTrailingWhitespace)); r.height = std::max(row_min_h(), m.height + 2 * kRowPadV); }
         else r.height = row_min_h();
         if (C[idx].memory) note_w_ = 24;                     // 「記憶」 at 12
-        if (view_.suggestion) note_w_ = kTabW;
+        if (view_.suggestion) { note_w_ = kTabW; IDWriteTextLayout* t = nullptr;   // the key's name: Tab, 空白鍵, →
+            if (wcscmp(view_.key, L"Tab") != 0 && SUCCEEDED(dw_->CreateTextLayout(view_.key, (UINT32)wcslen(view_.key), note_fmt_, 200, 100, &t))) { DWRITE_TEXT_METRICS m{}; t->GetMetrics(&m); note_w_ = std::ceil(m.widthIncludingTrailingWhitespace); t->Release(); } }
         rows_.push_back(r);
     }
     for (auto& r : rows_) if (r.text) r.text->SetMaxWidth(std::max(text_w_, 1.f));
@@ -198,7 +199,7 @@ void CandidateWindow::draw(ID2D1RenderTarget* rt_) {
         const D2D1_COLOR_F tc = view_.interim ? sc.interim : cur ? hi_text : text, nc = view_.interim ? sc.interim : cur ? hi_text : label;
         const float line_top = r.top + kRowPadV, num_l = left + kRowPadL, text_l = view_.suggestion ? num_l : num_l + kNumW + kNumGap;
         const std::wstring num = std::to_wstring(r.index + 1);
-        if (view_.suggestion) rt_->DrawText(L"Tab", 3, note_fmt_, D2D1::RectF(right - kWordPadR - note_w_, line_top, right - kWordPadR, line_top + line_h()), color(nc));
+        if (view_.suggestion) rt_->DrawText(view_.key, (UINT32)wcslen(view_.key), note_fmt_, D2D1::RectF(right - kWordPadR - note_w_, line_top, right - kWordPadR, line_top + line_h()), color(nc));
         else rt_->DrawText(num.c_str(), (UINT32)num.size(), num_fmt_, D2D1::RectF(num_l, line_top, num_l + kNumW, line_top + line_h()), color(nc));
         if (r.text) rt_->DrawTextLayout(D2D1::Point2F(text_l, line_top), r.text, color(tc));
         if (c.memory) rt_->DrawText(L"記憶", 2, note_fmt_, D2D1::RectF(right - kRowPadR - note_w_, line_top, right - kRowPadR, line_top + line_h()), color(nc));

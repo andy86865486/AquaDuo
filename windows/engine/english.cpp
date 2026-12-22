@@ -6,6 +6,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 
 namespace aqw {
 using ojson = nlohmann::ordered_json;
@@ -69,13 +70,30 @@ void EnglishWords::load() {
         + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count()) + " ms");
 }
 
-std::string EnglishWords::find(const std::string& typed) const {
-    if (typed.size() < own_letters) return {};
+bool EnglishWords::is_listed(std::string_view w) const {
+    auto it = std::lower_bound(order_.begin(), order_.end(), w, [&](uint32_t r, std::string_view t) { return compare(listed_word(r), t) < 0; });
+    return it != order_.end() && compare(listed_word(*it), w) == 0;
+}
+bool EnglishWords::is_whole(std::string_view w) const {
+    auto it = std::lower_bound(whole_.begin(), whole_.end(), w, [](std::string_view a, std::string_view b) { return compare(a, b) < 0; });
+    return (it != whole_.end() && compare(*it, w) == 0) || is_listed(w) || std::any_of(own_.begin(), own_.end(), [&](const auto& o) { return compare(o.first, w) == 0; });
+}
+// As 「降低負載」 decides it (engine.cpp check_low_impact), looked at once a second at most, when a question comes.
+bool EnglishWords::full_screen() {
+    if (!follow_screen) return false;
+    const uint64_t now = GetTickCount64(); if (screen_at_ && now - screen_at_ < 1000) return full_screen_; screen_at_ = now;
+    QUERY_USER_NOTIFICATION_STATE st{};
+    return full_screen_ = SUCCEEDED(SHQueryUserNotificationState(&st)) && (st == QUNS_RUNNING_D3D_FULL_SCREEN || st == QUNS_BUSY);
+}
+
+std::string EnglishWords::find(const std::string& typed, bool typing, bool exact) const {
+    if (typed.size() < own_letters || (typing && is_whole(typed))) return {};
+    auto worth = [&](std::string_view w, std::string_view t) { return aqw::worth(w, t) && (!exact || std::string_view(written(w, t)).substr(0, t.size()) == t); };
     const std::string* best = nullptr; Own most;
     for (const auto& [w, o] : own_)
         if (begins(w, typed) && worth(w, typed) && (!best || o.count > most.count || (o.count == most.count && (o.last > most.last || (o.last == most.last && w < *best))))) { best = &w; most = o; }
     if (best) return written(*best, typed);
-    if (typed.size() < common_letters) return {};
+    if (typed.size() < (typing ? typing_letters : common_letters)) return {};
     uint32_t rank = UINT32_MAX;
     auto it = std::lower_bound(order_.begin(), order_.end(), typed, [&](uint32_t r, const std::string& t) { return compare(listed_word(r), t) < 0; });
     for (; it != order_.end() && begins(listed_word(*it), typed); ++it) if (*it < rank && worth(listed_word(*it), typed)) rank = *it;
@@ -84,23 +102,32 @@ std::string EnglishWords::find(const std::string& typed) const {
 
 // Digits right before a word (3iPh: the numeric keypad's, 「3 iPhones」 without the space) are part of it only if a word
 // begins so (4WD, an address); otherwise the word after them is looked for.
-std::string EnglishWords::complete(const std::string& typed) {
+std::string EnglishWords::complete(const std::string& typed, bool typing, bool exact) {
     if (typed.size() > max_word || std::none_of(typed.begin(), typed.end(), letter)) return {};
     std::lock_guard<std::mutex> g(m_); load();
-    std::string w = find(typed); if (!w.empty() || !digit(typed[0])) return w;
+    if (typing && !whole_loaded_) {
+        whole_loaded_ = true; try { whole_text_ = read_file(whole_path_); } catch (...) { log("[engine] English words: no table of whole words (" + narrow(whole_path_) + ")"); }
+        const std::string_view t = whole_text_;
+        for (size_t at = 0; at < t.size();) { size_t end = t.find('\n', at); if (end == t.npos) end = t.size(); size_t n = end - at; if (n && t[at + n - 1] == '\r') n--; if (n && t[at] != '#') whole_.push_back(t.substr(at, n)); at = end + 1; }
+        whole_.shrink_to_fit(); std::sort(whole_.begin(), whole_.end(), [](std::string_view a, std::string_view b) { return compare(a, b) < 0; });
+    }
+    if (typing && full_screen()) return {};
+    std::string w = find(typed, typing, exact); if (!w.empty() || !digit(typed[0])) return w;
     size_t n = 0; while (n < typed.size() && digit(typed[n])) n++;
-    w = find(typed.substr(n)); return w.empty() ? w : typed.substr(0, n) + w;
+    w = find(typed.substr(n), typing, exact); return w.empty() ? w : typed.substr(0, n) + w;
 }
 
-void EnglishWords::learn(const std::vector<std::string>& words, int64_t now) {
-    std::lock_guard<std::mutex> g(m_); load(); bool changed = false;
+void EnglishWords::learn(const std::vector<std::string>& words, int64_t now, bool typing) {
+    std::lock_guard<std::mutex> g(m_); load(); bool changed = false, added = false;
     for (const auto& w : words) if (valid(w)) {
+        if (typing && (is_listed(w) || (w.find('@') == std::string::npos && !std::all_of(w.begin(), w.end(), letter)))) continue;
         if (auto it = own_.find(w); it != own_.end()) { it->second.count = std::min(it->second.count + 1, 1000000); it->second.last = now; changed = true; continue; }
         Once& o = once_[w]; o.order = ++learned_;
-        if (++o.count >= own_times) { own_[w] = {o.count, now}; once_.erase(w); changed = true; }
+        if (++o.count >= own_times) { own_[w] = {o.count, now}; once_.erase(w); changed = added = true; }
         else if (once_.size() > max_once) once_.erase(std::min_element(once_.begin(), once_.end(), [](const auto& a, const auto& b) { return a.second.order < b.second.order; }));
     }
-    if (!changed) return;                                             // typed once so far: nothing is written
+    if (!changed || (typing && !added && ++unsaved_ < unsaved_most)) return;   // typed once so far: nothing is written
+    unsaved_ = 0;
     while (own_.size() > max_own)                                     // full: the least typed goes, the longest ago first
         own_.erase(std::min_element(own_.begin(), own_.end(), [](const auto& a, const auto& b) { return a.second.count != b.second.count ? a.second.count < b.second.count : a.second.last < b.second.last; }));
     save();
@@ -118,12 +145,12 @@ std::optional<ojson> EnglishWords::handle(const nlohmann::json& j) {
     const std::string op = j.value("op", std::string());
     if (op == "complete") {
         ojson out; out["schema"] = schema; out["op"] = "word"; out["client_id"] = j.value("client_id", std::string());
-        out["seq"] = j.value("seq", (uint64_t)0); out["word"] = complete(j.value("typed", std::string()));
+        out["seq"] = j.value("seq", (uint64_t)0); out["word"] = complete(j.value("typed", std::string()), j.value("typing", false), j.value("exact", false));
         return out;
     }
     if (op == "learn" && j.contains("words") && j["words"].is_array()) {
         std::vector<std::string> words; for (const auto& w : j["words"]) if (w.is_string() && words.size() < 200) words.push_back(w.get<std::string>());
-        learn(words, unix_now()); return std::nullopt;
+        learn(words, unix_now(), j.value("typing", false)); return std::nullopt;
     }
     log("[engine] English words: unknown op"); return std::nullopt;
 }
