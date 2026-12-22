@@ -292,7 +292,7 @@
 - 游標後面同一行還有字（空白不算）、有選取文字。
 - 字前面緊接著 `/`、`\`、`:`、`-`、`.` 這類符號：網址、路徑、指令。
 - 密碼欄、網址列、電話和數字欄：完全不讀。怎麼分辨見下面。
-- 全螢幕程式在前景：引擎判斷，跟「降低負載」同一個 Windows 函式，一秒最多查一次。
+- 全螢幕程式在前景：引擎判斷（`windows/engine/screen.*`，跟「降低負載」同一套），一秒最多查一次。這裡只看前景那個：在一個螢幕玩遊戲、在另一個螢幕打字，照樣補。
 
 **哪些欄位補、哪些學**（`windows/tip/tsf/field.*`；2026-12-22 讀 Chromium 和 brave-core 的原始碼）
 - Chromium 把密碼欄和「不要學習」的欄位都只標成 `IS_PRIVATE`。分辨的方法：密碼欄的 context 另外設了 `GUID_COMPARTMENT_KEYBOARD_DISABLED` 和 `GUID_COMPARTMENT_EMPTYCONTEXT`（`tsf_bridge.cc`）。只有 `IS_PRIVATE` 就是「不要留下記錄」：可以補，但不學。讀不到那兩個標記時當成密碼欄。

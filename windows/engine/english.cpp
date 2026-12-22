@@ -2,11 +2,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include "screen.h"
 #include "util.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
-#include <shellapi.h>
 
 namespace aqw {
 using ojson = nlohmann::ordered_json;
@@ -82,8 +82,7 @@ bool EnglishWords::is_whole(std::string_view w) const {
 bool EnglishWords::full_screen() {
     if (!follow_screen) return false;
     const uint64_t now = GetTickCount64(); if (screen_at_ && now - screen_at_ < 1000) return full_screen_; screen_at_ = now;
-    QUERY_USER_NOTIFICATION_STATE st{};
-    return full_screen_ = SUCCEEDED(SHQueryUserNotificationState(&st)) && (st == QUNS_RUNNING_D3D_FULL_SCREEN || st == QUNS_BUSY);
+    return full_screen_ = aqw::full_screen().front;
 }
 
 std::string EnglishWords::find(const std::string& typed, bool typing, bool exact) const {

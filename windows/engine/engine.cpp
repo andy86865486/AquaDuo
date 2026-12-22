@@ -39,13 +39,13 @@
 #include "compute.h"
 #include "english.h"
 #include "memory.h"
+#include "screen.h"
 #include "settings.h"
 #include "util.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
 #include <sddl.h>
-#include <shellapi.h>
 
 using namespace aqw;
 using json = nlohmann::json;
@@ -487,19 +487,18 @@ struct Engine {
     }
     ~Engine() { if (device_thread.joinable()) device_thread.join(); }
 
-    // Low impact (windows/docs/compute-device-spec.md §5.4): while a full-screen program is in front - a game in exclusive
-    // full screen (QUNS_RUNNING_D3D_FULL_SCREEN), or a full-screen app or presentation mode (QUNS_BUSY) - the decoder
-    // uses two threads and the fast tier; it gets them back once that program is gone.  Asked before a decode, at most
-    // once a second; the dispatcher's worker, the thread that decodes, is the only caller.
+    // Low impact (windows/docs/compute-device-spec.md §5.4): while a full-screen program runs (screen.h), on whichever
+    // screen - a game on one, a chat typed on another - the decoder uses two threads and the fast tier; it gets them back
+    // once that program is gone.  Asked before a decode, at most once a second; the dispatcher's worker, the thread that
+    // decodes, is the only caller.
     bool low_impact = false; ULONGLONG low_checked = 0;
     void check_low_impact() {
         if (!installed || !decoder) return;
         const ULONGLONG now = GetTickCount64(); if (low_checked && now - low_checked < 1000) return; low_checked = now;
-        QUERY_USER_NOTIFICATION_STATE st{};
-        const bool full = SUCCEEDED(SHQueryUserNotificationState(&st)) && (st == QUNS_RUNNING_D3D_FULL_SCREEN || st == QUNS_BUSY);
+        const bool full = full_screen().any;
         if (full == low_impact) return;
         low_impact = full; aq_set_low_impact(decoder->handle, full ? 1 : 0);
-        log(full ? "[engine] a full-screen program is in front: two threads and the fast tier" : "[engine] no full-screen program in front: threads and tier as before");
+        log(full ? "[engine] a full-screen program is running: two threads and the fast tier" : "[engine] no full-screen program: threads and tier as before");
     }
 
     ojson respond(const contract::Request& req) {

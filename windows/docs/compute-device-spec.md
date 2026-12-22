@@ -181,8 +181,13 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
    - OpenMP 的區段和 ONNX Runtime 的注音模型都用這個數。
    - 模擬 i5-3570（這台 Xeon 加 `AQ_ISA=sse`）：乾淨 20 句每鍵 p50／p95 從 2 個執行緒的 219／283 ms 降到 3 個的
      162／207 ms，第一名和前三名不變（17、20）。
-4. **全螢幕遊戲時讓一步**：前景是全螢幕程式時（`SHQueryUserNotificationState` 回 `QUNS_RUNNING_D3D_FULL_SCREEN`
-   或 `QUNS_BUSY`），改用 2 個執行緒加快速檔，離開後恢復。
+4. **全螢幕遊戲時讓一步**：有全螢幕程式在執行時，改用 2 個執行緒加快速檔，結束後恢復。不管它在哪個螢幕、是不是在前景：
+   在一個螢幕玩遊戲、在另一個螢幕打字，一樣讓。
+   - 怎麼判斷（`windows/engine/screen.*`，2026-12-22 改）：`SHQueryUserNotificationState` 回 `QUNS_RUNNING_D3D_FULL_SCREEN` 就算。
+     回 `QUNS_BUSY` 時還要真的有一個視窗占滿它的螢幕才算。只看 `QUNS_BUSY` 會誤判：有透明視窗蓋住整個螢幕時
+     （錄影、遊戲疊加工具，或操作畫面的程式），Windows 也這樣回報，但使用者其實在用底下一般大小的視窗。
+   - 不算占滿螢幕的：桌面、隱藏或在別的虛擬桌面的視窗、點得穿或不接受焦點的視窗（疊加視窗）、有標題列的最大化視窗（工作列
+     自動隱藏時，它的邊緣會超出螢幕）。
    - 引擎每次解碼前問一次，最多每秒一次（`Engine::check_low_impact()`），有變化才呼叫 `aq_set_low_impact()`。只有安裝好的
      引擎這樣做。
    - 執行緒：OpenMP 馬上改。ONNX Runtime 的執行緒數在開工作階段時就固定了，所以在背景另開一個 2 個執行緒的工作階段，開好就
@@ -335,9 +340,8 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 - WebGPU 元件的授權：已經選第 1 條（MIT 和 LLVM／NCSA，不附 `dxil.dll`），授權檔跟著安裝。2026-12-21 查了 D3D12 Agility
   SDK：0.6.0 附的預覽版不能散布，`ThirdPartyNotices.txt` 也沒涵蓋，所以改用不帶 Agility 的 0.5.0（§6），開發人員模式開、關都測過。
 - **顯示卡和遊戲**：顯示卡這邊沒辦法設優先權，每鍵會在 GPU 上插進幾毫秒的工作，遊戲裡會不會頓要實測。
-- 全螢幕偵測認 `QUNS_BUSY`，所以全螢幕看影片、簡報模式也會讓一步（2 個執行緒、快速檔）。這是規格的寫法，實機上覺得太敏感
-  再改成只認 `QUNS_RUNNING_D3D_FULL_SCREEN`。實機測試時，computer use 的全螢幕控制也讓 Windows 回報 `QUNS_BUSY`，
-  前景明明是一般大小的記事本（§9）。
+- ~~全螢幕偵測認 `QUNS_BUSY` 太敏感~~：2026-12-22 改成還要有視窗真的占滿螢幕（§5 第 4 點）。用透明、點得穿的全螢幕視窗重現過：
+  Windows 回報 `QUNS_BUSY`，現在不算全螢幕；換成一般的全螢幕視窗就算。全螢幕看影片照舊會讓一步。
 - 量測期間如果有人打字，文字服務會自己把引擎叫起來，跟量測搶電腦。量測前的提醒已經請使用者不要操作電腦。
 
 ## 9. 驗證
