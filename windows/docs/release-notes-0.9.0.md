@@ -26,7 +26,7 @@ AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7
 
 安裝程式**沒有數位簽章**，執行時 Windows 會顯示「Windows 已保護您的電腦」，請按「其他資訊」→「仍要執行」。
 移除請到 Windows 的「設定」>「應用程式」。安裝、設定與移除的步驟請參閱
-[使用說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md)。
+[使用說明](https://github.com/andy86865486/AquaDuo/blob/windows-v0.9.0/windows/README.md)。
 
 ### 系統需求
 
@@ -50,9 +50,9 @@ AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7
 
 ### 測試版須知
 
-- 這是測試版，可能仍有問題。如果遇到問題，請到 [Issues](https://github.com/andy86865486/AquaType/issues) 回報，
+- 這是測試版，可能仍有問題。如果遇到問題，請到 [Issues](https://github.com/andy86865486/AquaDuo/issues) 回報，
   並附上 Windows 版本、CPU 和顯示卡型號。
-- 已知限制請參閱 [使用說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md#已知限制)。
+- 已知限制請參閱 [使用說明](https://github.com/andy86865486/AquaDuo/blob/windows-v0.9.0/windows/README.md#已知限制)。
 - 安裝檔很大，因為模型、詞庫和顯示卡元件都包含在內，安裝時不需要連上網路。
 - 移除時預設保留個人記憶；選擇刪除的話，個人記憶無法復原。
 
@@ -216,7 +216,7 @@ Microsoft 程度不低於原授權的條款」。安裝精靈原本的「說明�
 6. 裝一次重編的 Setup.exe 試打字（這台），算 SHA256，寫 `SHA256SUMS.txt`。
 7. ~~**標籤名稱**~~：`windows-v0.9.0`（2026-12-22 定）。`v0.9.0` 已經是 Mac 版（d5f1536，上游的 release），fork 上也有這個標籤，
    不能重用。標籤要指向第 5 步編 Setup.exe 的那個 commit，GPL 要求的完整原始碼就是這個標籤。
-8. **push**（要同意）：`windows` 分支和標籤只 push 到使用者的 fork（andy86865486/AquaType），不碰上游。
+8. **push**（要同意）：`windows` 分支和標籤只 push 到使用者的 fork（andy86865486/AquaDuo），不碰上游。
 9. **在 fork 建 Release**（要同意）：先建成**草稿（draft）**檢查，再改成 **pre-release**（跟 Mac 版的「公開測試版」一樣，
    不設成 latest）。標題、內文用第 1 節。
 10. **附檔**（要同意）：`AquaDuo-0.9.0-Setup.exe`、`SHA256SUMS.txt`，檔名只有 ASCII（GitHub 會把有空白或其他字元的

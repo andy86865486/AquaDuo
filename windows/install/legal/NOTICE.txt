@@ -8,7 +8,7 @@ first written by irisgameparadise, the author of 會意注音 Huiyi
 (https://github.com/irisgameparadise/huiyi), and became part of AquaType in October 2026
 (https://github.com/dio7153/AquaType/pull/3).  AquaDuo has changed it since December 2026,
 and has taken over later fixes from Huiyi.  What was changed, and when, is in the history
-of the source code (https://github.com/andy86865486/AquaType).
+of the source code (https://github.com/andy86865486/AquaDuo).
 
 AquaDuo is not an official version of AquaType or of Huiyi, and is not endorsed by their
 authors.

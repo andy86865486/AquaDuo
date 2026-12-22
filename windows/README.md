@@ -18,7 +18,7 @@ AquaType 官方版本（來源見「[授權與來源](#授權與來源)」）。
 
 ## 安裝
 
-1. 從 [Releases](https://github.com/andy86865486/AquaType/releases) 下載「AquaDuo-0.9.0-Setup.exe」（約 221 MB）。
+1. 從 [Releases](https://github.com/andy86865486/AquaDuo/releases) 下載「AquaDuo-0.9.0-Setup.exe」（約 221 MB）。
 2. 打開下載的檔案。安裝程式沒有數位簽章，Windows 會顯示「Windows 已保護您的電腦」：按一下「其他資訊」，確認應用程式
    名稱是「AquaDuo-0.9.0-Setup.exe」，然後按一下「仍要執行」。
 3. 「使用者帳戶控制」詢問是否允許變更時，按一下「是」。安裝需要系統管理員權限，因為 AquaDuo 會安裝給這台電腦的所有使用者。
@@ -116,7 +116,7 @@ AquaType 官方版本（來源見「[授權與來源](#授權與來源)」）。
 下載新版的 Setup.exe，直接執行即可，不必先移除舊版。設定和個人記憶都會保留；如果已經量測過、而且 CPU 和顯示卡沒換，
 安裝程式不會再量一次。已經開著的程式會繼續用舊版，關掉再打開（或登出再重新登入）就會換成新版。
 
-AquaDuo 不會連上網路，所以不會自己檢查更新。新版本會發布在 [Releases](https://github.com/andy86865486/AquaType/releases)。
+AquaDuo 不會連上網路，所以不會自己檢查更新。新版本會發布在 [Releases](https://github.com/andy86865486/AquaDuo/releases)。
 
 ## 移除
 
@@ -193,5 +193,5 @@ AquaDuo 不會連上網路，所以不會自己檢查更新。新版本會發布
 
 ## 回報問題
 
-請到 [Issues](https://github.com/andy86865486/AquaType/issues) 回報問題，並附上 Windows 版本、CPU 和顯示卡型號，以及發生問題的
+請到 [Issues](https://github.com/andy86865486/AquaDuo/issues) 回報問題，並附上 Windows 版本、CPU 和顯示卡型號，以及發生問題的
 App。如果方便，也請附上 `%LOCALAPPDATA%\AquaDuo\engine.log`。

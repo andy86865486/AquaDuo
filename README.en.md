@@ -17,7 +17,7 @@ AquaDuo is based on [AquaType](https://github.com/dio7153/AquaType), the Zhuyin 
 
 ## Download and use
 
-- **Download:** [Releases](https://github.com/andy86865486/AquaType/releases). AquaDuo is still being tested; the first public version will be there.
+- **Download:** [Releases](https://github.com/andy86865486/AquaDuo/releases). AquaDuo is still being tested; the first public version will be there.
 - **Installing, settings, uninstalling and known limitations:** [windows/README.md](windows/README.md) (in Traditional Chinese).
 - **System requirements:** 64-bit (x64) Windows 10 or 11. A CPU with AVX2 works best; an older PC can use a discrete graphics card instead.
 
@@ -39,7 +39,7 @@ AquaDuo is based on [AquaType](https://github.com/dio7153/AquaType), the Zhuyin 
 - For the sources of the dictionaries, readings, English word list and libraries, see [windows/install/legal/NOTICE.txt](windows/install/legal/NOTICE.txt).
 - [Claude Code](https://github.com/anthropics/claude-code) (Anthropic), for help writing code and documentation.
 
-None of these authors endorses AquaDuo. Please report AquaDuo's problems in [its own Issues](https://github.com/andy86865486/AquaType/issues), not to them.
+None of these authors endorses AquaDuo. Please report AquaDuo's problems in [its own Issues](https://github.com/andy86865486/AquaDuo/issues), not to them.
 
 ## License
 

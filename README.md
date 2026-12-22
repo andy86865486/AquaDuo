@@ -19,7 +19,7 @@ AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7
 
 ## 下載與使用
 
-- **下載：** [Releases](https://github.com/andy86865486/AquaType/releases)。目前還在測試，第一個公開版本發布後會放在那裡。
+- **下載：** [Releases](https://github.com/andy86865486/AquaDuo/releases)。目前還在測試，第一個公開版本發布後會放在那裡。
 - **安裝、設定、移除與已知限制：** [windows/README.md](windows/README.md)。
 - **系統需求：** 64 位元（x64）的 Windows 10 或 11。有 AVX2 的 CPU 最順；比較舊的電腦可以改用獨立顯示卡。
 
@@ -41,7 +41,7 @@ AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7
 - 詞庫、讀音、英文字表和執行元件的來源，請參閱 [windows/install/legal/NOTICE.txt](windows/install/legal/NOTICE.txt)。
 - [Claude Code](https://github.com/anthropics/claude-code)（Anthropic）協助撰寫程式碼與文件。
 
-AquaDuo 沒有經過上面各位作者背書。使用 AquaDuo 遇到的問題，請回報到[這裡的 Issues](https://github.com/andy86865486/AquaType/issues)，不要回報給他們。
+AquaDuo 沒有經過上面各位作者背書。使用 AquaDuo 遇到的問題，請回報到[這裡的 Issues](https://github.com/andy86865486/AquaDuo/issues)，不要回報給他們。
 
 ## 授權
 
