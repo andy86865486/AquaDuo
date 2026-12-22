@@ -45,7 +45,11 @@ AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7
 - **不打擾遊戲：** AquaDuo 以較低的優先權執行，沒在打字時不佔資源；全螢幕遊戲在前景時，會自動降低負載。
 - **可選的微軟注音習慣：** 標點符號可以改用微軟注音的按法（例如 Ctrl＋' 打出頓號）、左右 Shift 分開設定、
   每個程式各自記住中英模式、空白鍵翻頁、用數字小鍵盤選字。
+- **會記住你的選字，也能忘記：** 常選的字會排到前面。標著「記憶」的候選按右鍵就忘記，再按一次復原；也可以在設定裡看全部
+  記住的字，刪掉不要的。
+- **設定分成八頁：** 改了馬上生效，候選字的大小和配色看得到預覽，也會跟著 Windows 的深色模式。
 - **英文補完（預設關）：** 打英文時提示單字，可以只在中文句子裡用，也可以在英文模式用。
+- **中英混打（實驗性，預設關）：** 不用切換，在中文模式直接打英文，拼對的字會變成英文。還在試驗，可能認錯，按 ↓ 可以改回中文。
 - **一個安裝程式：** 64 位元和 32 位元的程式都能用；更新時直接執行新版的安裝程式；移除時可以選擇保留或刪除個人記憶。
 
 ### 測試版須知
@@ -79,6 +83,9 @@ protected your PC", click "More info", then "Run anyway". Uninstall it from Sett
 
 **Requirements:** 64-bit (x64) Windows 10 or 11. A CPU with AVX2 works best; on older CPUs a discrete graphics card
 keeps typing smooth (Windows 10 1909 or later).
+
+**Also:** right-click a remembered candidate (「記憶」) to make AquaDuo forget it, or manage everything it remembers in the settings; optional
+English word completion; and, as an experiment that is off by default, English typed without leaving Chinese mode.
 
 This is a beta and may still have issues. The model is licensed under CC BY-NC 4.0, for non-commercial use only.
 
