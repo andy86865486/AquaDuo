@@ -74,7 +74,7 @@ private:
     void keep_mode();                                                // ... and to this app's memory of it (tip.cpp g_app_mode), and every app's (g_shared_ascii)
     bool mode_shared() const { return composer_ && composer_->settings().mode_memory == 1; }   // 中英模式記憶: 全部程式共用
     void on_shared_ascii(int ascii);                                 // the engine's answer: every app's 中/英 (-1: it has none yet)
-    void reload_settings();                                          // HKCU\Software\AquaType -> the composer and the panel
+    void reload_settings();                                          // HKCU\Software\AquaDuo -> the composer and the panel
     void toggle_mode();                                              // the indicator's click, as a Shift tap
     void show_menu(POINT at);                                        // the indicator's right click
     ITfCompartment* compartment(REFGUID g);
@@ -106,7 +106,7 @@ private:
     bool typing_key(ITfContext* ctx, const aqtip::Key& k, LPARAM l, bool test);
 };
 
-// AquaTypeSettings.exe, next to the 64-bit text service
+// AquaDuoSettings.exe, next to the 64-bit text service
 void open_settings_app();
 
 }  // namespace aqtsf

@@ -10,13 +10,15 @@
 
 ## 回報安全性問題
 
-如果你發現 AquaType 的安全性問題，請不要在 Issues 中公開回報。
+如果你發現 AquaDuo 的安全性問題，請不要在 Issues 中公開回報。
 
 請前往這個 repository 的「Security」分頁，按一下「Report a vulnerability」，透過 GitHub 私下回報。回報時請附上：
 
 - 問題的內容與可能的影響
 - 重現步驟
-- 受影響的 AquaType 與 macOS 版本
+- 受影響的 AquaDuo 與 Windows 版本
+
+Mac 版 AquaType 的問題，請回報到 [dio7153/AquaType](https://github.com/dio7153/AquaType/security)。
 
 ## 處理方式
 
@@ -37,13 +39,15 @@ Only the latest release receives security fixes.
 
 ## Reporting a vulnerability
 
-If you find a security issue in AquaType, please don't report it publicly in Issues.
+If you find a security issue in AquaDuo, please don't report it publicly in Issues.
 
 Go to the Security tab of this repository, click "Report a vulnerability", and report it privately through GitHub. Include:
 
 - What the issue is and its possible impact
 - Steps to reproduce it
-- The affected AquaType and macOS versions
+- The affected AquaDuo and Windows versions
+
+For AquaType on the Mac, report to [dio7153/AquaType](https://github.com/dio7153/AquaType/security).
 
 ## What to expect
 

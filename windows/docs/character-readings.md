@@ -1,4 +1,4 @@
-# AquaType Windows：單字的讀音
+# AquaDuo：單字的讀音
 
 只打一個字時，候選字有三個來源：解碼模型（`G_DECODER_MODEL`）、詞庫（`G_NATIVE_AQDS`）和字表（`G_CHAR_TABLE`）。
 這份文件講字表：一個字可以用哪些讀音打出來、排在哪裡。程式在 `windows/engine/engine.cpp` 的 `CharKeyIndex`

@@ -1,28 +1,32 @@
-# AquaType for Windows 0.9.0 測試版：release 草稿
+# AquaDuo 0.9.0 測試版：release 草稿
 
-狀態：定稿，2026-12-22。**還沒發布**：i5-3570＋RX 6500 XT 實測已通過，等使用者親口同意後才建標籤 `windows-v0.9.0`、
-Release 和上傳檔案。第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節以後是發布的人自己看的，不貼。
+狀態：2026-12-22 改名後重寫，**還沒發布**。先前用 AquaType 這個名稱準備的 0.9.0（241389e）已作廢，不能發布。要從改名後的
+commit 重新打包、實測，等使用者親口同意後才建標籤、Release 和上傳檔案。第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節
+以後是發布的人自己看的，不貼。§3～§5 記錄的主要是改名前做的事，測試是當時做的。
 
 ---
 
 ## 1. Release 內文（草稿）
 
-標題：`AquaType for Windows 0.9.0 測試版`
+標題：`AquaDuo 0.9.0 測試版`
 
-AquaType Windows 版的第一個公開測試版。AquaType 是注音輸入法，即使按錯鍵，也能判斷你想輸入的內容，列出正確的字詞。
-Windows 版跟 Mac 版（[0.9.0](https://github.com/dio7153/AquaType/releases/tag/v0.9.0)）用同一個模型和詞庫，
+AquaDuo 的第一個公開測試版。AquaDuo 是 Windows 的注音輸入法，即使按錯鍵，也能判斷你想輸入的內容，列出正確的字詞。
 所有處理都在你的電腦上進行，不會連上網路。
+
+AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7153/AquaType) 為基礎，用同一個模型和詞庫；Windows 版
+最初由 [irisgameparadise](https://github.com/irisgameparadise)（[會意注音](https://github.com/irisgameparadise/huiyi)的作者）
+撰寫。AquaDuo 不是他們的官方版本，問題請回報到這裡。
 
 ### 下載
 
 | 檔案 | 說明 |
 |---|---|
-| **AquaType-0.9.0-Setup.exe** | 安裝程式（約 221 MB） |
+| **AquaDuo-0.9.0-Setup.exe** | 安裝程式（約 221 MB） |
 | SHA256SUMS.txt | 檔案的 SHA-256 校驗碼 |
 
 安裝程式**沒有數位簽章**，執行時 Windows 會顯示「Windows 已保護您的電腦」，請按「其他資訊」→「仍要執行」。
 移除請到 Windows 的「設定」>「應用程式」。安裝、設定與移除的步驟請參閱
-[Windows 版說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md)。
+[使用說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md)。
 
 ### 系統需求
 
@@ -30,22 +34,25 @@ Windows 版跟 Mac 版（[0.9.0](https://github.com/dio7153/AquaType/releases/ta
 - 有 AVX2 的 CPU 最順。比較舊的 CPU 也能裝，但只用 CPU 時候選會明顯延遲；有獨立顯示卡的話可以改用顯示卡
   （需要 Windows 10 1909 或以上版本）。
 
-### Windows 版的特色
+### 特色
 
+- **打對的字排在前面：** 候選先列模型認為最可能的兩個，接著是跟你打的音完全相同的常用字詞；「對欸」「好耶」這類口語
+  也打得出來。
 - **運算方式：** 「自動」「CPU」「顯示卡」三選一。安裝的最後會量測這台電腦用哪個比較快，「自動」照結果選；
   CPU 較舊、但有獨立顯示卡的電腦，改用顯示卡也能打得順。例如 i5-3570（沒有 AVX2）加 RX 6500 XT 實測：只用 CPU
   每打一鍵約 0.5 秒，「自動」選了顯示卡，每鍵約 0.1 秒。
 - **支援比較舊的 CPU：** 自動挑合適的版本（AVX2、AVX、SSE4.1）。
-- **不打擾遊戲：** AquaType 以較低的優先權執行，沒在打字時不佔資源；全螢幕遊戲在前景時，會自動降低負載。
+- **不打擾遊戲：** AquaDuo 以較低的優先權執行，沒在打字時不佔資源；全螢幕遊戲在前景時，會自動降低負載。
 - **可選的微軟注音習慣：** 標點符號可以改用微軟注音的按法（例如 Ctrl＋' 打出頓號）、左右 Shift 分開設定、
   每個程式各自記住中英模式、空白鍵翻頁、用數字小鍵盤選字。
+- **英文補完（預設關）：** 打英文時提示單字，可以只在中文句子裡用，也可以在英文模式用。
 - **一個安裝程式：** 64 位元和 32 位元的程式都能用；更新時直接執行新版的安裝程式；移除時可以選擇保留或刪除個人記憶。
 
 ### 測試版須知
 
 - 這是測試版，可能仍有問題。如果遇到問題，請到 [Issues](https://github.com/andy86865486/AquaType/issues) 回報，
   並附上 Windows 版本、CPU 和顯示卡型號。
-- 已知限制請參閱 [Windows 版說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md#已知限制)。
+- 已知限制請參閱 [使用說明](https://github.com/andy86865486/AquaType/blob/windows-v0.9.0/windows/README.md#已知限制)。
 - 安裝檔很大，因為模型、詞庫和顯示卡元件都包含在內，安裝時不需要連上網路。
 - 移除時預設保留個人記憶；選擇刪除的話，個人記憶無法復原。
 
@@ -55,17 +62,19 @@ Windows 版跟 Mac 版（[0.9.0](https://github.com/dio7153/AquaType/releases/ta
 - 引擎與解碼器以 Apache-2.0 發布。
 - 模型以 CC BY-NC 4.0 發布，**僅限非商業用途**。
 - ONNX Runtime 與它的 WebGPU 元件（Microsoft，MIT）、DirectXShaderCompiler（Microsoft，LLVM Release License 和 MIT）。
-- 字典資料來自多個開放來源，各依其授權使用。完整的授權條文在安裝後的「C:\Program Files\AquaType\licenses」。
+- 字典資料來自多個開放來源，各依其授權使用。完整的授權條文在安裝後的「C:\Program Files\AquaDuo\licenses」。
 - 安裝時要同意「授權合約」：裡面有 Microsoft 元件（`vcomp140.dll`）的條款，並重申模型只限非商業用途；它不會對其他元件
   增加限制。
 
 ---
 
-The first public beta of AquaType for Windows, a Zhuyin input method. Even if you press the wrong keys, AquaType
-determines what you meant to type and suggests the right words. It uses the same model and dictionaries as the Mac
-version and runs entirely on your PC, offline.
+The first public beta of AquaDuo, a Zhuyin input method for Windows. Even if you press the wrong keys, AquaDuo determines
+what you meant to type and suggests the right words. It runs entirely on your PC, offline. AquaDuo is based on
+[AquaType](https://github.com/dio7153/AquaType) for Mac by Dio Hsieh and uses its model and dictionaries; the Windows version
+was first written by [irisgameparadise](https://github.com/irisgameparadise). It is not an official version of either
+author's work.
 
-**Download:** AquaType-0.9.0-Setup.exe (about 221 MB). The installer is not code-signed: when Windows shows "Windows
+**Download:** AquaDuo-0.9.0-Setup.exe (about 221 MB). The installer is not code-signed: when Windows shows "Windows
 protected your PC", click "More info", then "Run anyway". Uninstall it from Settings > Apps.
 
 **Requirements:** 64-bit (x64) Windows 10 or 11. A CPU with AVX2 works best; on older CPUs a discrete graphics card
@@ -77,23 +86,13 @@ This is a beta and may still have issues. The model is licensed under CC BY-NC 4
 
 ## 2. SHA256（草稿）
 
-目前 `dist\AquaType-0.9.0-Setup.exe`（231,763,247 bytes，2026-12-21 20:51 編的：WebGPU 元件是 0.5.0、沒有 `D3D12\`，
-有「授權合約」頁）的 SHA256：
+每次重編都會變，等最後的 Setup.exe 編好才算。`SHA256SUMS.txt` 照 Mac 版的格式：每行「64 個十六進位字元、兩個空白、檔名」，
+結尾換行：
 
+```powershell
+$h = (Get-FileHash dist\AquaDuo-0.9.0-Setup.exe -Algorithm SHA256).Hash.ToLower()
+[IO.File]::WriteAllText("dist\SHA256SUMS.txt", "$h  AquaDuo-0.9.0-Setup.exe`n")
 ```
-00954657e85bd6df4ed77d9834e085be18aaca10f1e77152626ae29861e1a613  AquaType-0.9.0-Setup.exe
-```
-
-- **每次重編都會變**，所以這一行只是格式範例，不能拿來發布。
-- 這個 Setup.exe 是用還沒 commit 的工作目錄（授權合約頁）和 d4893bb 時的建置編的，可以拿去 i5-3570 實測，但發布用的
-  要照 §5 第 5 步從乾淨的樹重編。
-- 之前的 Setup.exe 都已被取代，不要再用：含 Agility SDK 預覽版的（d8f7fe79…，224 MB）、還沒有授權合約頁的（861b5786…）。
-- `SHA256SUMS.txt` 照 Mac 版的格式：每行「64 個十六進位字元、兩個空白、檔名」，結尾換行。最後的 Setup.exe 編好後用：
-
-  ```powershell
-  $h = (Get-FileHash dist\AquaType-0.9.0-Setup.exe -Algorithm SHA256).Hash.ToLower()
-  [IO.File]::WriteAllText("dist\SHA256SUMS.txt", "$h  AquaType-0.9.0-Setup.exe`n")
-  ```
 
 ## 3. D3D12 Agility SDK：發布前要決定（授權檢查的結論）
 
@@ -220,7 +219,7 @@ Microsoft 程度不低於原授權的條款」。安裝精靈原本的「說明�
 8. **push**（要同意）：`windows` 分支和標籤只 push 到使用者的 fork（andy86865486/AquaType），不碰上游。
 9. **在 fork 建 Release**（要同意）：先建成**草稿（draft）**檢查，再改成 **pre-release**（跟 Mac 版的「公開測試版」一樣，
    不設成 latest）。標題、內文用第 1 節。
-10. **附檔**（要同意）：`AquaType-0.9.0-Setup.exe`、`SHA256SUMS.txt`，檔名只有 ASCII（GitHub 會把有空白或其他字元的
+10. **附檔**（要同意）：`AquaDuo-0.9.0-Setup.exe`、`SHA256SUMS.txt`，檔名只有 ASCII（GitHub 會把有空白或其他字元的
     檔名改掉，Mac 的 `build_pkg.sh` 也是這樣規定）。GitHub 自動附的原始碼壓縮檔就是 GPL 的原始碼。
 11. ~~**Issues**~~：fork 的 Issues 已經開了（2026-12-22 前，另一個工作階段）。
 12. ~~**主 README 連到 Windows 版說明**~~：def5104，README 最上面有 Windows 版的說明和 Releases 連結。

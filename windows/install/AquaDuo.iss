@@ -1,7 +1,7 @@
-; AquaType for Windows: the installer, one Setup.exe (windows/docs/installer-spec.md).  Pages: 歡迎, 授權合約 (我同意 /
+; AquaDuo for Windows: the installer, one Setup.exe (windows/docs/installer-spec.md).  Pages: 歡迎, 授權合約 (我同意 /
 ; 我不同意: no install without 我同意), the install - what install.ps1 does - then 量測這台電腦 for 運算方式「自動」 and 完成.
 ; Built by build_setup.ps1, which stages the install folder (stage.ps1) and runs
-;   ISCC /DStaged=<dist\AquaType-win> /DAppVersion=<version> /DOutputDir=<dist> windows\install\AquaType.iss
+;   ISCC /DStaged=<dist\AquaDuo-win> /DAppVersion=<version> /DOutputDir=<dist> windows\install\AquaDuo.iss
 ; Inno Setup 6.7.3.  Saved as UTF-8 without a BOM, as Inno Setup reads it.
 ; /DPreview=<folder>: a dry run that needs no administrator, for looking at the pages and trying the script, never for
 ; people - installed into that folder, the text service not registered, no Start-menu entry, user.ps1 not run (it would
@@ -27,18 +27,18 @@
 
 [Setup]
 ; The same AppId in every version, or an update is not recognised as one.
-AppId={{9E00CCBC-591A-4976-8923-9B1427D759AE}
-AppName=AquaType
+AppId={{C2BF792F-84A5-4362-B95C-1EA9C3A280A0}
+AppName=AquaDuo
 AppVersion={#AppVersion}
-AppVerName=AquaType {#AppVersion}
-AppPublisher=AquaType
-AppCopyright=Copyright (c) 2026 Dio Hsieh
+AppVerName=AquaDuo {#AppVersion}
+AppPublisher=AquaDuo
+AppCopyright=Copyright (c) 2026 Dio Hsieh and contributors
 VersionInfoVersion={#AppVersion}
-VersionInfoDescription=AquaType 安裝程式
-UninstallDisplayName=AquaType
-UninstallDisplayIcon={app}\AquaTypeSettings.exe
-SetupIconFile=..\tip\tsf\aquatype.ico
-; Always Program Files\AquaType, as install.ps1 (installer-spec §6.3): no folder page, no Start-menu folder page, and
+VersionInfoDescription=AquaDuo 安裝程式
+UninstallDisplayName=AquaDuo
+UninstallDisplayIcon={app}\AquaDuoSettings.exe
+SetupIconFile=..\tip\tsf\aquaduo.ico
+; Always Program Files\AquaDuo, as install.ps1 (installer-spec §6.3): no folder page, no Start-menu folder page, and
 ; no Ready page - 說明與授權's button is 安裝 (CurPageChanged; Inno leaves it 下一步).  The welcome page is shown: Inno 6
 ; skips it unless told not to.
 DisableWelcomePage=no
@@ -46,12 +46,12 @@ DisableWelcomePage=no
 DefaultDirName={#Preview}
 PrivilegesRequired=lowest
 CreateUninstallRegKey=no
-OutputBaseFilename=AquaType-{#AppVersion}-Setup-preview
+OutputBaseFilename=AquaDuo-{#AppVersion}-Setup-preview
 Compression=none
 #else
-DefaultDirName={autopf}\AquaType
+DefaultDirName={autopf}\AquaDuo
 PrivilegesRequired=admin
-OutputBaseFilename=AquaType-{#AppVersion}-Setup
+OutputBaseFilename=AquaDuo-{#AppVersion}-Setup
 Compression=lzma2/max
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
@@ -69,7 +69,7 @@ MinVersion=10.0
 CloseApplications=no
 RestartApplications=no
 ; The agreement people accept before installing (installer-spec §3): the terms Microsoft asks every user of vcomp140.dll
-; to agree to (Visual Studio 2022's Distributable Code), the model's non-commercial licence, and where AquaType goes and
+; to agree to (Visual Studio 2022's Distributable Code), the model's non-commercial licence, and where AquaDuo goes and
 ; how it is removed.  stage.ps1 installs the same text as licenses\LICENSE-AGREEMENT.txt.  A silent install accepts it.
 LicenseFile=setup-license.txt
 WizardStyle=modern dynamic
@@ -83,10 +83,10 @@ Name: "zh_TW"; MessagesFile: "inno\ChineseTraditional.isl"
 
 [Messages]
 ; Inno's messages know [name] and [name/ver] but not [ver]: the version is put in by the preprocessor.
-WelcomeLabel2=AquaType 是 Windows 的注音輸入法，使用標準注音鍵盤（大千式）。輸入一整句注音後，AquaType 會用在這台電腦上執行的語言模型轉換成中文；按錯鍵時，候選中也會列出修正後的句子。%n%n系統需求：64 位元的 Windows 10 或 Windows 11。CPU 有 AVX2 的話最順；比較舊的 CPU 可以改用顯示卡，安裝的最後會量測這台電腦該用哪個。%n%n隱私權：AquaType 完全離線，只在這台電腦上執行，不會連線到網際網路，也不會傳送任何資料。你送出的字詞會連同當時按下的按鍵、次數和時間記錄在這台電腦上，稱為「個人記憶」，用來調整候選的順序。%n%n這是 AquaType {#AppVersion} 測試版。
+WelcomeLabel2=AquaDuo 是 Windows 的注音輸入法，使用標準注音鍵盤（大千式）。輸入一整句注音後，AquaDuo 會用在這台電腦上執行的語言模型轉換成中文；按錯鍵時，候選中也會列出修正後的句子。%n%n系統需求：64 位元的 Windows 10 或 Windows 11。CPU 有 AVX2 的話最順；比較舊的 CPU 可以改用顯示卡，安裝的最後會量測這台電腦該用哪個。%n%n隱私權：AquaDuo 完全離線，只在這台電腦上執行，不會連線到網際網路，也不會傳送任何資料。你送出的字詞會連同當時按下的按鍵、次數和時間記錄在這台電腦上，稱為「個人記憶」，用來調整候選的順序。%n%n這是 AquaDuo {#AppVersion} 測試版，以 AquaType 為基礎修改而成，不是 AquaType 官方版本。
 LicenseLabel=安裝前請閱讀以下授權合約。
 LicenseLabel3=請閱讀以下授權合約。選「我同意」後，才能按一下 [安裝]。
-FinishedHeadingLabel=AquaType 安裝完成
+FinishedHeadingLabel=AquaDuo 安裝完成
 
 [InstallDelete]
 ; Left by an install made with install.ps1: Setup's installs are removed in Settings > Apps, not with these scripts, and
@@ -106,32 +106,32 @@ Type: filesandordirs; Name: "{app}\webgpu\D3D12"
 ; its own name keeps Setup from installing again before that restart.  CurUninstallStepChanged unregisters it and
 ; deletes it or renames it aside, and only the renamed copy waits for the restart (installer-spec §6.6).  No file has
 ; uninsrestartdelete, for the same reason: the other programs are stopped, and set aside like it if still held.
-Source: "{#Staged}\AquaTypeTSF.dll"; DestDir: "{app}"; Flags: ignoreversion {#RegFlags} uninsneveruninstall
-Source: "{#Staged}\x86\AquaTypeTSF.dll"; DestDir: "{app}\x86"; Flags: ignoreversion {#RegFlags32} uninsneveruninstall
-Source: "{#Staged}\*"; Excludes: "\AquaTypeTSF.dll,\x86\AquaTypeTSF.dll,\AquaTypeEngine.exe,\install.ps1,\uninstall.ps1"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Staged}\AquaDuoTSF.dll"; DestDir: "{app}"; Flags: ignoreversion {#RegFlags} uninsneveruninstall
+Source: "{#Staged}\x86\AquaDuoTSF.dll"; DestDir: "{app}\x86"; Flags: ignoreversion {#RegFlags32} uninsneveruninstall
+Source: "{#Staged}\*"; Excludes: "\AquaDuoTSF.dll,\x86\AquaDuoTSF.dll,\AquaDuoEngine.exe,\install.ps1,\uninstall.ps1"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The engine's program last of all: once it is there, an open app that has the text service loaded starts it, and it holds
 ; the dictionary and the model.  Until then there is nothing to start (CloseEngine; installer-spec §6.2).
-Source: "{#Staged}\AquaTypeEngine.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Staged}\AquaDuoEngine.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 #ifndef Preview
 [Icons]
 ; In the Start menu's Programs itself, as install.ps1 puts it: an update over a script install has one, not two.
-Name: "{commonprograms}\AquaType 設定"; Filename: "{app}\AquaTypeSettings.exe"; WorkingDir: "{app}"
+Name: "{commonprograms}\AquaDuo 設定"; Filename: "{app}\AquaDuoSettings.exe"; WorkingDir: "{app}"
 #endif
 
 [Run]
 ; postinstall: as the user who started Setup, not elevated.
-Filename: "{app}\AquaTypeSettings.exe"; Description: "開啟 AquaType 設定"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "{app}\AquaDuoSettings.exe"; Description: "開啟 AquaDuo 設定"; Flags: postinstall nowait skipifsilent unchecked
 
 [Code]
 const
-  MeasureOut = 'AquaType-setup-measure.json';
-  MeasureDone = 'AquaType-setup-measure.done';
-  StatusOut = 'AquaType-setup-status.json';
-  UserLog = 'AquaType-setup-user.log';
+  MeasureOut = 'AquaDuo-setup-measure.json';
+  MeasureDone = 'AquaDuo-setup-measure.done';
+  StatusOut = 'AquaDuo-setup-status.json';
+  UserLog = 'AquaDuo-setup-user.log';
 
 var
-  Upgrade: Boolean;              { an AquaType was already in the install folder (Setup's or install.ps1's) }
+  Upgrade: Boolean;              { an AquaDuo was already in the install folder (Setup's or install.ps1's) }
   UserStepsCode: Integer;        { user.ps1 -Install's exit code; -1: it could not be run }
   StatusRead, Measured, HardwareChanged: Boolean;   { measure-status: this user's stored measurement }
   LastCpu, LastGpu, Setting: Integer;
@@ -214,9 +214,9 @@ function SettingReminder: String;
 begin
   Result := '';
   if Setting = 1 then
-    Result := #13#10 + '運算方式目前選的是「CPU」；要照量測結果，請在 AquaType 設定改選「自動（建議）」。'
+    Result := #13#10 + '運算方式目前選的是「CPU」；要照量測結果，請在 AquaDuo 設定改選「自動（建議）」。'
   else if Setting = 2 then
-    Result := #13#10 + '運算方式目前選的是「顯示卡（GPU）」；要照量測結果，請在 AquaType 設定改選「自動（建議）」。';
+    Result := #13#10 + '運算方式目前選的是「顯示卡（GPU）」；要照量測結果，請在 AquaDuo 設定改選「自動（建議）」。';
 end;
 
 { ---- running things as the user who started Setup }
@@ -287,7 +287,7 @@ function Measuring: Boolean;
 begin
   Result := False;
   try
-    Result := WmiProcesses('Name = ''AquaTypeEngine.exe'' AND CommandLine LIKE ''%--command measure --decoder-dir%''').Count > 0;
+    Result := WmiProcesses('Name = ''AquaDuoEngine.exe'' AND CommandLine LIKE ''%--command measure --decoder-dir%''').Count > 0;
   except
     Log('could not look for the measurement: ' + GetExceptionMessage);
   end;
@@ -295,7 +295,7 @@ end;
 
 { ---- loaded files: renamed aside (install.ps1's list), and the old ones removed once nothing holds them }
 
-{ x86\AquaTypeTSF.dll -> x86_AquaTypeTSF.dll: a file's name in the install folder itself }
+{ x86\AquaDuoTSF.dll -> x86_AquaDuoTSF.dll: a file's name in the install folder itself }
 function Flat(const Rel: String): String;
 begin
   Result := Rel;
@@ -336,9 +336,9 @@ procedure CloseEngine(ToRoot: Boolean);
 var
   I: Integer;
 begin
-  SetAside('AquaTypeEngine.exe', NowStamp, ToRoot);
+  SetAside('AquaDuoEngine.exe', NowStamp, ToRoot);
   for I := 1 to 5 do
-    if not StopInstalled('AquaTypeEngine.exe') then
+    if not StopInstalled('AquaDuoEngine.exe') then
       Break;
 end;
 
@@ -348,16 +348,16 @@ var
   S: String;
 begin
   S := NowStamp;
-  SetAside('AquaTypeTSF.dll', S, ToRoot);
-  SetAside('x86\AquaTypeTSF.dll', S, ToRoot);
-  SetAside('AquaTypeEngine.exe', S, ToRoot);
+  SetAside('AquaDuoTSF.dll', S, ToRoot);
+  SetAside('x86\AquaDuoTSF.dll', S, ToRoot);
+  SetAside('AquaDuoEngine.exe', S, ToRoot);
   SetAside('aquadecoder.dll', S, ToRoot);
   SetAside('aquadecoder_avx2.dll', S, ToRoot);
   SetAside('aquadecoder_avx.dll', S, ToRoot);
   SetAside('aquadecoder_sse.dll', S, ToRoot);
   SetAside('vcomp140.dll', S, ToRoot);
   SetAside('onnxruntime.dll', S, ToRoot);
-  SetAside('AquaTypeSettings.exe', S, ToRoot);
+  SetAside('AquaDuoSettings.exe', S, ToRoot);
   SetAside('webgpu\onnxruntime_providers_webgpu.dll', S, ToRoot);
   SetAside('webgpu\dxcompiler.dll', S, ToRoot);
   { left by test builds before the 0.9.0 release, which shipped the D3D12 Agility SDK ([InstallDelete]) }
@@ -444,8 +444,8 @@ begin
   App := ExpandConstant('{app}');
   if not DirExists(App) then
     Exit;                        { the uninstaller removed it: nothing was left }
-  if CompareText(ExtractFileName(App), 'AquaType') <> 0 then begin
-    Log('not clearing ' + App + ': not an AquaType folder');
+  if CompareText(ExtractFileName(App), 'AquaDuo') <> 0 then begin
+    Log('not clearing ' + App + ': not an AquaDuo folder');
     Exit;
   end;
   S := NowStamp;
@@ -512,7 +512,7 @@ begin
   MeasureIntro.Width := MeasurePage.SurfaceWidth;
   MeasureIntro.WordWrap := True;
   MeasureIntro.AutoSize := True;
-  MeasureIntro.Caption := 'AquaType 的運算方式設為「自動」（預設）時，會照這台電腦的速度決定用 CPU 還是顯示卡。' + #13#10#13#10 +
+  MeasureIntro.Caption := 'AquaDuo 的運算方式設為「自動」（預設）時，會照這台電腦的速度決定用 CPU 還是顯示卡。' + #13#10#13#10 +
     '量測約需一分鐘。' + #13#10 +
     '請先關掉遊戲、影片和其他正在跑的程式，量的時候不要操作電腦，不然結果會不準。';
 
@@ -541,7 +541,7 @@ var
   S: String;
 begin
   DeleteFile(UserTemp(StatusOut));
-  RunAsUser('"' + AppPath('AquaTypeEngine.exe') + '" --command measure-status > "%TEMP%\' + StatusOut + '" 2>nul', True);
+  RunAsUser('"' + AppPath('AquaDuoEngine.exe') + '" --command measure-status > "%TEMP%\' + StatusOut + '" 2>nul', True);
   S := ReadText(UserTemp(StatusOut));
   DeleteFile(UserTemp(StatusOut));
   Log('measure-status: ' + S);
@@ -565,15 +565,15 @@ var
 begin
   DeleteFile(UserTemp(MeasureOut));
   DeleteFile(UserTemp(MeasureDone));
-  StopInstalled('AquaTypeEngine.exe');     { the text service may have started it again since the install }
+  StopInstalled('AquaDuoEngine.exe');     { the text service may have started it again since the install }
   { as the settings app's 重新量測 runs it, its log in that user's engine.log; "ok" or "fail" when it ends }
-  Cmd := '"' + AppPath('AquaTypeEngine.exe') + '" --command measure --decoder-dir "' + AppPath('data\decoder') + '" --log "%LOCALAPPDATA%\AquaType\engine.log"' +
+  Cmd := '"' + AppPath('AquaDuoEngine.exe') + '" --command measure --decoder-dir "' + AppPath('data\decoder') + '" --log "%LOCALAPPDATA%\AquaDuo\engine.log"' +
          ' > "%TEMP%\' + MeasureOut + '" 2>nul && (echo ok> "%TEMP%\' + MeasureDone + '") || (echo fail> "%TEMP%\' + MeasureDone + '")';
   MeasuringPage.SetText('量測中，約需一分鐘…', '量的時候請不要操作電腦。量完會自動進到下一頁。');
   MeasuringPage.Show;
   try
     if RunAsUser(Cmd, False) <> 0 then begin
-      Conclusion := '量測沒有開始。之後可以在 AquaType 設定的「效能」按「重新量測」。';
+      Conclusion := '量測沒有開始。之後可以在 AquaDuo 設定的「效能」按「重新量測」。';
       Exit;
     end;
     { until it says it is done - or, when its files cannot be seen from here (another account approved UAC), until its
@@ -603,16 +603,16 @@ begin
   if (Done = 'ok') and (JsonValue(S, 'ok') = 'true') then
     Conclusion := Recommendation(JsonValue(S, 'choice'), JsonInt(S, 'cpu_ms'), JsonInt(S, 'gpu_ms')) + '。' + SettingReminder
   else if Done = 'fail' then
-    Conclusion := '量測沒有完成。之後可以在 AquaType 設定的「效能」按「重新量測」；詳細的記錄在 %LOCALAPPDATA%\AquaType\engine.log。'
+    Conclusion := '量測沒有完成。之後可以在 AquaDuo 設定的「效能」按「重新量測」；詳細的記錄在 %LOCALAPPDATA%\AquaDuo\engine.log。'
   else
-    Conclusion := '量測結束了，結果請到 AquaType 設定的「效能」查看。';
+    Conclusion := '量測結束了，結果請到 AquaDuo 設定的「效能」查看。';
 end;
 
 { ---- the install }
 
 function InitializeSetup: Boolean;
 begin
-  Upgrade := FileExists(ExpandConstant('{autopf}\AquaType\AquaTypeTSF.dll'));
+  Upgrade := FileExists(ExpandConstant('{autopf}\AquaDuo\AquaDuoTSF.dll'));
   UserStepsCode := -1;
   Result := True;
 end;
@@ -629,7 +629,7 @@ begin
     DeleteOld(ExpandConstant('{app}'));
   end else if CurStep = ssPostInstall then begin
     { this user's part: the keyboard, the engine at logon, the old variables (user.ps1, as install.ps1 runs it) }
-    WizardForm.StatusLabel.Caption := '正在把 AquaType 注音加到鍵盤清單…';
+    WizardForm.StatusLabel.Caption := '正在把 AquaDuo 注音加到鍵盤清單…';
 #ifdef Preview
     Log('preview: user.ps1 -Install not run');
     UserStepsCode := 0;
@@ -668,7 +668,7 @@ begin
       MeasureNote.Caption := MeasureNote.Caption + '這台電腦的硬體沒有變，不必重新量測。' + #13#10#13#10;
     end else if StatusRead and Measured then
       MeasureNote.Caption := '上次量測（' + LastDate + '）之後，這台電腦的 CPU 或顯示卡換了，建議重新量測。' + #13#10#13#10;
-    MeasureNote.Caption := MeasureNote.Caption + '不量的話，之後可以在 AquaType 設定的「效能」按「重新量測」。';
+    MeasureNote.Caption := MeasureNote.Caption + '不量的話，之後可以在 AquaDuo 設定的「效能」按「重新量測」。';
     UpdateMeasureButton;
   end else if CurPageID = wpFinished then begin
     { Inno shows 上一步 here because the measure page comes after the install; going back would only measure again }
@@ -677,19 +677,19 @@ begin
       if StatusRead and Measured then
         Conclusion := Recommendation(LastChoice, LastCpu, LastGpu) + '（上次量測，' + LastDate + '）。' + SettingReminder
       else
-        Conclusion := '沒有量測。之後可以在 AquaType 設定的「效能」按「重新量測」；在那之前，運算方式「自動」先照預設的規則選。';
+        Conclusion := '沒有量測。之後可以在 AquaDuo 設定的「效能」按「重新量測」；在那之前，運算方式「自動」先照預設的規則選。';
     end;
     Text := Conclusion + #13#10#13#10 +
-      '開始使用：按 Win＋空白鍵切換輸入法，選「AquaType 注音」。';
+      '開始使用：按 Win＋空白鍵切換輸入法，選「AquaDuo 注音」。';
     if Upgrade then
       Text := Text + #13#10 + '已經開著的程式還在用舊版，要關掉再打開才會換成新版；也可以登出再重新登入。'
     else
-      Text := Text + #13#10 + '已經開著的程式可能要關掉再打開，才會出現 AquaType；清單裡還沒有的話，請登出再重新登入。';
+      Text := Text + #13#10 + '已經開著的程式可能要關掉再打開，才會出現 AquaDuo；清單裡還沒有的話，請登出再重新登入。';
     if UserStepsCode = 3 then
-      Text := Text + #13#10#13#10 + '沒能把 AquaType 注音加到鍵盤清單：請在 Windows 設定的「時間與語言」，從中文（台灣）的語言選項加入鍵盤。'
+      Text := Text + #13#10#13#10 + '沒能把 AquaDuo 注音加到鍵盤清單：請在 Windows 設定的「時間與語言」，從中文（台灣）的語言選項加入鍵盤。'
     else if UserStepsCode <> 0 then
-      Text := Text + #13#10#13#10 + '這個帳號的設定沒有完成（代碼 ' + IntToStr(UserStepsCode) + '）：鍵盤清單裡沒有 AquaType 的話，請在 Windows 設定的「時間與語言」，從中文（台灣）的語言選項加入鍵盤。';
-    Text := Text + #13#10#13#10 + '設定：開始功能表的「AquaType 設定」，或在工作列的「中／英」上按右鍵。';
+      Text := Text + #13#10#13#10 + '這個帳號的設定沒有完成（代碼 ' + IntToStr(UserStepsCode) + '）：鍵盤清單裡沒有 AquaDuo 的話，請在 Windows 設定的「時間與語言」，從中文（台灣）的語言選項加入鍵盤。';
+    Text := Text + #13#10#13#10 + '設定：開始功能表的「AquaDuo 設定」，或在工作列的「中／英」上按右鍵。';
     WizardForm.FinishedLabel.Caption := Text;
     Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
     WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
@@ -716,9 +716,9 @@ begin
     Forget := False;
     if not UninstallSilent then
       Forget := MsgBox('要一併刪除你的個人記憶、設定和記錄檔嗎？' + #13#10#13#10 +
-        '個人記憶是 AquaType 記住的選字（使用者資料夾中的 .aquatype），設定包括運算方式的量測（登錄檔的 HKEY_CURRENT_USER\Software\AquaType），記錄檔是 %LOCALAPPDATA%\AquaType 裡的 engine.log。' + #13#10#13#10 +
-        '保留的話，之後重新安裝 AquaType 會沿用。刪除後無法復原。', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
-    StopInstalled('AquaTypeSettings.exe');
+        '個人記憶是 AquaDuo 記住的選字（使用者資料夾中的 .aquaduo），設定包括運算方式的量測（登錄檔的 HKEY_CURRENT_USER\Software\AquaDuo），記錄檔是 %LOCALAPPDATA%\AquaDuo 裡的 engine.log。' + #13#10#13#10 +
+        '保留的話，之後重新安裝 AquaDuo 會沿用。刪除後無法復原。', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+    StopInstalled('AquaDuoSettings.exe');
     CloseEngine(True);           { for good: nothing starts it again, to hold files or write back a deleted memory }
     { This user's part.  The uninstaller cannot run things as the user who started it (ExecAsOriginalUser is Setup's
       only), so this runs as the account that approved UAC - the same one, unless another account's password was typed. }
@@ -737,8 +737,8 @@ begin
       aside when an app still has it loaded.  So is anything else still held.  The uninstaller then finds those
       files gone and removes the rest. }
 #ifndef Preview
-    Unregister('{sys}\regsvr32.exe', 'AquaTypeTSF.dll');
-    Unregister('{syswow64}\regsvr32.exe', 'x86\AquaTypeTSF.dll');
+    Unregister('{sys}\regsvr32.exe', 'AquaDuoTSF.dll');
+    Unregister('{syswow64}\regsvr32.exe', 'x86\AquaDuoTSF.dll');
 #endif
     SetAsideLoaded(True);
   end else if CurUninstallStep = usPostUninstall then

@@ -1,4 +1,4 @@
-# AquaType Windows：候選字的順序
+# AquaDuo：候選字的順序
 
 程式在 `windows/engine/engine.cpp` 的 `Engine::respond`（最後那一段）、`common_rank` 和 `with_particle`；語助詞表是
 `data/particles_tw.tsv`。單字有哪些讀音，見 [character-readings.md](character-readings.md)。

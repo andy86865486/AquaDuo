@@ -8,7 +8,7 @@
 
 namespace aqtsf {
 namespace {
-const wchar_t kClass[] = L"AquaTypeCandidateWindow";
+const wchar_t kClass[] = L"AquaDuoCandidateWindow";
 // AquaType's panel (packaging/payload/rime/squirrel.custom.yaml on the Mac, measured on its README's recording), in DIPs:
 // 11 around, a candidate every 25 (15 text), the capsule 32 tall reaching 3.5 past its row, numbers and notes at 12
 // right against the text.  Direct2D scales them to the monitor.

@@ -1,8 +1,8 @@
-# AquaType Windows：運算方式（CPU／顯示卡）規格
+# AquaDuo：運算方式（CPU／顯示卡）規格
 
 狀態：設計談定於 2026-12-20，同一天實作了 §3、§4.2–4.3、§5、§6（branch `windows`，2026-12-21 以前叫 `windows-onnx`）。§4.1 的「安裝時量測」在
 2026-12-21 隨安裝精靈（Setup.exe，`installer-spec.md`）做好，實機測試另外進行；§6 用 MIT 版，不需要使用者同意任何條款。
-量測放在安裝時做、WebGPU 元件跟著 AquaType 一起提供，這兩點是同一天依使用者意見改的。
+量測放在安裝時做、WebGPU 元件跟著 AquaDuo 一起提供，這兩點是同一天依使用者意見改的。
 WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShaderCompiler 正式版）。
 2026-12-21 另外做了 §7 的 AVX 版解碼器（`aquadecoder_avx.dll`），這台 Xeon 上的驗證在 §9，i5-3570 還沒測。
 
@@ -20,7 +20,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 ## 1. 為什麼要改
 
 - 使用者的 i5-3570（Ivy Bridge，4 核、沒有超執行緒，有 AVX、沒有 AVX2／FMA）只用 CPU 時慢到沒辦法正常打字：
-  延遲肉眼可見，感覺約 1 秒，不論長短。用 Gemini 打包的版本（`..\gemini\AquaType-win`，附 WebGPU 元件）切到純 GPU 模式
+  延遲肉眼可見，感覺約 1 秒，不論長短。用 Gemini 打包的版本（`..\gemini\AquaDuo-win`，附 WebGPU 元件）切到純 GPU 模式
   （`AQ_SYL_GPU=always`，把注音模型交給 RX 6500 XT）後，就沒有可見延遲了。混合模式沒有測過。
 - 在這台 Xeon 上模擬（`AQ_ISA=sse AQ_THREADS=2`）的結果是：每鍵中位數 220 ms（乾淨 20 句）、303 ms（長句）。其中注音模型
   佔一半以上，只打 1 個鍵也要 55 ms。實機還會更慢，因為 ONNX Runtime 只能用 AVX、L3 只有 6 MB、記憶體是 DDR3。
@@ -40,7 +40,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 
 ## 3. 設定「運算方式」
 
-設定 App 新增一個區段「效能」，裡面放下拉選單「運算方式」，值存在 `HKCU\Software\AquaType\ComputeDevice`（DWORD）。
+設定 App 新增一個區段「效能」，裡面放下拉選單「運算方式」，值存在 `HKCU\Software\AquaDuo\ComputeDevice`（DWORD）。
 引擎啟動時讀這個值，所以改了之後設定 App 會重新啟動引擎（跟其他「引擎啟動時讀」的設定一樣）。
 
 | 值 | 選項 | 做法 |
@@ -60,7 +60,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
   - 「CPU」：「目前：CPU」。「顯示卡」：「目前：顯示卡（NVIDIA GeForce RTX 3080）」。
   - 選了顯示卡卻不能用時：「找不到可用的顯示卡，目前用 CPU。」
   - 選單改了還沒按「套用」：「按「套用」後生效。」
-  - 來源：引擎啟動時和每次改變時，把它做了什麼寫到 `HKCU\Software\AquaType\ComputeState`（`Setting`、`Gpu`、`Reason`、
+  - 來源：引擎啟動時和每次改變時，把它做了什麼寫到 `HKCU\Software\AquaDuo\ComputeState`（`Setting`、`Gpu`、`Reason`、
     `GpuName`、`GpuError`；`Reason` 是 `compute.h` 的 `ComputeReason`）。設定 App 每 2 秒讀一次，所以按「套用」或量完、
     引擎重新啟動後，幾秒內就會更新。引擎還沒寫（剛啟動、沒在跑）時，設定 App 用同一套規則自己推算。
 - 旁邊放一個「重新量測…」按鈕（§4.2），按鈕右邊顯示上次量測的日期和結果，或「還沒量測過這台電腦。」「硬體變了，建議重新量測。」
@@ -99,7 +99,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
   - 勾選框「現在量測（建議）」預設勾選，可以跳過；更新安裝時已經量過、硬體也沒變，就預設不勾，顯示上次的結果
     （引擎的 `--command measure-status` 說的）。
   - 以執行 Setup 的使用者身分呼叫跟「重新量測」同一個量測指令（下面），結果寫進那個使用者的 HKCU。
-- 量測已經做好，是引擎的一個指令：`AquaTypeEngine --command measure --decoder-dir <data\decoder> [--log <檔案>]`。
+- 量測已經做好，是引擎的一個指令：`AquaDuoEngine --command measure --decoder-dir <data\decoder> [--log <檔案>]`。
   - 先量 CPU，顯示卡能用的話再量顯示卡（注音模型每鍵走顯示卡，語言模型仍在 CPU）。
   - 用 §5 的客氣設定：低於標準的優先權、平常的執行緒數。
   - 照**打字的速度**送鍵：每鍵之前停 100～250 ms，句首和每 12 鍵停 2 秒（停的時間不算），跟 `winbench/run_gpu_typing.sh`
@@ -110,7 +110,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
     再依序打第 1、2、3、4、6 句，至少打完 2 句，打滿約 20 秒就停。每一鍵都照引擎的做法：解碼、`aq_maintain`，句子之間 `aq_reset`；
     全程固定用精確檔（`aq_set_tier(0)`），CPU 和顯示卡算的是同樣的工作量。
   - 每鍵毫秒數取中位數。
-  - 結果存在 `HKCU\Software\AquaType\ComputeMeasure`：`CpuMs`、`GpuMs`（0 代表不能用，原因在 `GpuError`）、`Date`、
+  - 結果存在 `HKCU\Software\AquaDuo\ComputeMeasure`：`CpuMs`、`GpuMs`（0 代表不能用，原因在 `GpuError`）、`Date`、
     `CpuName`（登錄檔的 `ProcessorNameString`）、`GpuName`（DXGI 列出的硬體顯示卡，多張用「 + 」接起來）、`Isa`（解碼器載入的版本：`avx2`／`avx`／`sse`）。
   - 也印一行 JSON（含 p95 和鍵數），成功存檔時結束碼是 0。
   - 在這台 Xeon 上整個量測約 52 秒，量到 CPU 89 ms、顯示卡 112 ms，結論是 CPU。
@@ -119,8 +119,8 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 ### 4.2 重新量測
 
 - 設定 App 的「重新量測…」按鈕做同一件事：
-  1. 先提醒使用者（跟 §4.1 同樣的話，加上「量測時 AquaType 會暫停，量完自動恢復」），按「確定」才開始。
-  2. 停掉引擎（它會跟量測搶電腦），在背景執行量測指令，log 寫到 `%LOCALAPPDATA%\AquaType\engine.log`。
+  1. 先提醒使用者（跟 §4.1 同樣的話，加上「量測時 AquaDuo 會暫停，量完自動恢復」），按「確定」才開始。
+  2. 停掉引擎（它會跟量測搶電腦），在背景執行量測指令，log 寫到 `%LOCALAPPDATA%\AquaDuo\engine.log`。
   3. 量完重新啟動引擎，引擎會讀新的量測結果。
   4. 顯示結論。目前選的不是「自動」時，另外提醒「要照量測結果，請改選「自動（建議）」」。量測失敗時顯示結束碼和 log 的位置。
   - 量測期間不能關視窗、按「確定」「取消」「套用」或「清除個人記憶」（那幾個也會停掉引擎，會把量測一起停掉）。
@@ -253,7 +253,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
      （DLL 版本 1.32.0，比引擎用的 ORT 1.29 新；plugin EP 可以這樣搭，已經在使用者那台用過。）
   2. 要讓使用者同意保護 Microsoft 程度不低於原授權的條款。安裝精靈可以在安裝時顯示並請使用者同意。
   3. 散布的人要為散布和使用負責、保障 Microsoft（indemnify）。發 release 的人要知道自己承擔這一條。
-  4. 不能讓它受「要求公開原始碼」的授權約束。AquaType 的引擎和解碼器是 Apache-2.0，不是 copyleft，所以這一條沒有衝突。
+  4. 不能讓它受「要求公開原始碼」的授權約束。AquaDuo 的引擎和解碼器是 Apache-2.0，不是 copyleft，所以這一條沒有衝突。
 - 因為第 1 條，發 release 前要在這幾條路裡選一條（待決定）：
   1. **ONNX Runtime 官方 MIT 授權的版本**：Microsoft 在 PyPI 發布了 `onnxruntime-ep-webgpu`（WebGPU Plugin
      Execution Provider for ONNX Runtime，MIT 授權，DLL 有 Microsoft 的數位簽章）。最新是 0.6.0（2026-11-16）。
@@ -321,7 +321,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
 
 ## 7. 這次不做（之後再說）
 
-- ~~安裝精靈本身~~：2026-12-21 做好（`installer-spec.md`），安裝時量測直接呼叫 `AquaTypeEngine --command measure`。
+- ~~安裝精靈本身~~：2026-12-21 做好（`installer-spec.md`），安裝時量測直接呼叫 `AquaDuoEngine --command measure`。
   §6 選了 MIT 版，沒有要使用者同意的條款，所以精靈的授權頁只顯示、不必按「同意」。跳過量測的電腦照樣用 §4.3 第 5 條，
   之後可以在設定 App 手動量測（§4.2）。
 - ~~沒有 AVX2 的 CPU 多做一個 AVX 版的解碼器~~：2026-12-21 做好，`aquadecoder_avx.dll`，給有 AVX 和 F16C、沒有 AVX2／FMA

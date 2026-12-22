@@ -9,8 +9,8 @@
 
 namespace aqtip {
 namespace {
-const wchar_t kMeasureKey[] = L"Software\\AquaType\\ComputeMeasure";
-const wchar_t kStateKey[] = L"Software\\AquaType\\ComputeState";
+const wchar_t kMeasureKey[] = L"Software\\AquaDuo\\ComputeMeasure";
+const wchar_t kStateKey[] = L"Software\\AquaDuo\\ComputeState";
 
 bool get_dword(HKEY k, const wchar_t* name, DWORD* out) {
     DWORD v = 0, n = sizeof v;

@@ -1,13 +1,13 @@
-AquaType for Windows - third-party notices
+AquaDuo - third-party notices
 
-The licence texts and copyright notices of the data AquaType includes whose licences ask for them to be
-reproduced.  NOTICE.txt says which part of AquaType each is in.  The libraries the engine runs on have theirs
+The licence texts and copyright notices of the data AquaDuo includes whose licences ask for them to be
+reproduced.  NOTICE.txt says which part of AquaDuo each is in.  The libraries the engine runs on have theirs
 beside this file: LICENSE-onnxruntime.txt and ThirdPartyNotices-onnxruntime.txt (ONNX Runtime), webgpu\ (its WebGPU
 plugin) and dxc\ (DirectXShaderCompiler).  Where a licence is one of the full texts in this folder
 (LICENSE-Apache-2.0.txt, LICENSE-LGPL-3.0.txt, LICENSE-GPL-3.0.txt), it is referred to rather than repeated.
 
 ====================================================================================================
-Data used in AquaType's dictionaries (data\)
+Data used in AquaDuo's dictionaries (data\)
 ====================================================================================================
 
 McBopomofo  https://github.com/openvanilla/McBopomofo

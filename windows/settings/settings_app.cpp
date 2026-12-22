@@ -1,5 +1,5 @@
-// AquaTypeSettings.exe: the settings window.  Opened from the taskbar's 中/英 indicator (right click, 「設定…」) or from
-// Windows Settings' 「選項」 for the keyboard.  Saves to HKCU\Software\AquaType (windows/tip/settings.h), tells the
+// AquaDuoSettings.exe: the settings window.  Opened from the taskbar's 中/英 indicator (right click, 「設定…」) or from
+// Windows Settings' 「選項」 for the keyboard.  Saves to HKCU\Software\AquaDuo (windows/tip/settings.h), tells the
 // running text services to reread, and restarts the engine when a setting it reads at start has changed.  「效能」 also
 // shows where the engine runs the syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
 #include "compute.h"
@@ -297,7 +297,7 @@ void stop_engine() {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); if (snap == INVALID_HANDLE_VALUE) return;
     PROCESSENTRY32W pe{sizeof pe};
     for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
-        if (_wcsicmp(pe.szExeFile, L"AquaTypeEngine.exe") != 0) continue;
+        if (_wcsicmp(pe.szExeFile, L"AquaDuoEngine.exe") != 0) continue;
         HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pe.th32ProcessID); if (!h) continue;
         wchar_t path[MAX_PATH]; DWORD n = MAX_PATH;
         if (QueryFullProcessImageNameW(h, 0, path, &n) && _wcsnicmp(path, dir.c_str(), dir.size()) == 0) { TerminateProcess(h, 0); WaitForSingleObject(h, 3000); }
@@ -310,14 +310,14 @@ void stop_engine() {
 void start_engine() {
     if (!aqtip::may_start_engine()) return;
     wchar_t cmd[4096]; DWORD n = sizeof cmd;
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"AquaTypeEngine", RRF_RT_REG_SZ, nullptr, cmd, &n) != ERROR_SUCCESS) return;   // the text service starts it on the next key
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"AquaDuoEngine", RRF_RT_REG_SZ, nullptr, cmd, &n) != ERROR_SUCCESS) return;   // the text service starts it on the next key
     STARTUPINFOW si{sizeof si}; PROCESS_INFORMATION pi{};
     if (CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
 }
 
 bool apply() {
     const Settings s = read_controls();
-    if (!s.save()) { MessageBoxW(g_wnd, L"設定沒有存成功。", L"AquaType 設定", MB_ICONWARNING); return false; }
+    if (!s.save()) { MessageBoxW(g_wnd, L"設定沒有存成功。", L"AquaDuo 設定", MB_ICONWARNING); return false; }
     const bool engine = s.fuzzy_en_eng != g_saved.fuzzy_en_eng || s.fuzzy_an_ang != g_saved.fuzzy_an_ang || s.fuzzy_retroflex != g_saved.fuzzy_retroflex || s.lexicon_priority != g_saved.lexicon_priority
                      || s.compute_device != g_saved.compute_device;
     g_saved = s;
@@ -330,32 +330,32 @@ bool apply() {
 void clear_learned(const wchar_t* name, const wchar_t* title, const wchar_t* question, const wchar_t* done) {
     if (MessageBoxW(g_wnd, question, title, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
     PWSTR home = nullptr; if (FAILED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &home))) return;
-    const std::wstring file = std::wstring(home) + L"\\.aquatype\\" + name; CoTaskMemFree(home);
+    const std::wstring file = std::wstring(home) + L"\\.aquaduo\\" + name; CoTaskMemFree(home);
     stop_engine();                                               // it keeps the memory in memory and would write it back
     const bool ok = DeleteFileW(file.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
     start_engine();
     MessageBoxW(g_wnd, ok ? done : L"清除失敗：檔案正在使用中，請稍後再試。", title, ok ? MB_ICONINFORMATION : MB_ICONWARNING);
 }
 
-void clear_memory() { clear_learned(L"personal_memory.v2.tsv", L"清除個人記憶", L"清除後，AquaType 會忘記所有記住的選字，無法復原。\n確定要清除嗎？", L"個人記憶已清除。"); }
-void clear_english() { clear_learned(L"english_words.tsv", L"清除英文單字", L"清除後，AquaType 會忘記學過的所有英文單字，\n包括名字和 email，無法復原。\n確定要清除嗎？", L"學過的英文單字已清除。"); }
+void clear_memory() { clear_learned(L"personal_memory.v2.tsv", L"清除個人記憶", L"清除後，AquaDuo 會忘記所有記住的選字，無法復原。\n確定要清除嗎？", L"個人記憶已清除。"); }
+void clear_english() { clear_learned(L"english_words.tsv", L"清除英文單字", L"清除後，AquaDuo 會忘記學過的所有英文單字，\n包括名字和 email，無法復原。\n確定要清除嗎？", L"學過的英文單字已清除。"); }
 
-// ---- 「重新量測」 (spec §4.2): asks first, then stops the engine, runs AquaTypeEngine --command measure (it writes
-// HKCU\Software\AquaType\ComputeMeasure), starts the engine again, which reads it, and shows what it found
+// ---- 「重新量測」 (spec §4.2): asks first, then stops the engine, runs AquaDuoEngine --command measure (it writes
+// HKCU\Software\AquaDuo\ComputeMeasure), starts the engine again, which reads it, and shows what it found
 std::wstring engine_log() {
     PWSTR la = nullptr; if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &la))) return {};
-    std::wstring dir = std::wstring(la) + L"\\AquaType"; CoTaskMemFree(la); CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring dir = std::wstring(la) + L"\\AquaDuo"; CoTaskMemFree(la); CreateDirectoryW(dir.c_str(), nullptr);
     return dir + L"\\engine.log";
 }
 void measure() {
     if (MessageBoxW(g_wnd, L"量測約需一分鐘。\n\n請先關掉遊戲、影片和其他正在跑的程式，量的時候不要操作電腦，不然結果會不準。\n"
-                           L"量測時 AquaType 會暫停，量完自動恢復。\n\n要開始量測嗎？", L"重新量測", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return;
+                           L"量測時 AquaDuo 會暫停，量完自動恢復。\n\n要開始量測嗎？", L"重新量測", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return;
     g_measuring = true; EnableWindow(GetDlgItem(g_wnd, kMeasure), FALSE);
     SetDlgItemTextW(g_wnd, kComputeStatus, L"量測中，請稍候…"); SetDlgItemTextW(g_wnd, kMeasureHint, L"");
     std::thread([] {
         stop_engine();                                           // it would share the machine with the measurement
         const std::wstring dir = exe_dir(), log = engine_log();
-        std::wstring cmd = L"\"" + dir + L"\\AquaTypeEngine.exe\" --command measure --decoder-dir \"" + dir + L"\\data\\decoder\"";
+        std::wstring cmd = L"\"" + dir + L"\\AquaDuoEngine.exe\" --command measure --decoder-dir \"" + dir + L"\\data\\decoder\"";
         if (!log.empty()) cmd += L" --log \"" + log + L"\"";
         STARTUPINFOW si{sizeof si}; PROCESS_INFORMATION pi{}; DWORD code = 99;
         if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
@@ -532,10 +532,10 @@ LRESULT CALLBACK apps_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 }
 void open_apps(bool off_screen = false) {
     if (g_apps) return;
-    static const ATOM cls = [] { WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = apps_proc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = L"AquaTypeSkipApps"; wc.hCursor = LoadCursor(nullptr, IDC_ARROW); return RegisterClassExW(&wc); }(); (void)cls;
+    static const ATOM cls = [] { WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = apps_proc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = L"AquaDuoSkipApps"; wc.hCursor = LoadCursor(nullptr, IDC_ARROW); return RegisterClassExW(&wc); }(); (void)cls;
     const int w = 400, h = 420, m = 16; RECT r{0, 0, S(w), S(h)}, o; const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU, more = WS_EX_CONTROLPARENT | WS_EX_DLGMODALFRAME;
     AdjustWindowRectExForDpi(&r, style, FALSE, more, g_dpi); GetWindowRect(g_wnd, &o); const int W = r.right - r.left, H = r.bottom - r.top;
-    g_apps = CreateWindowExW(more, L"AquaTypeSkipApps", L"不補的程式", style, off_screen ? -32000 : o.left + (o.right - o.left - W) / 2, off_screen ? -32000 : o.top + (o.bottom - o.top - H) / 2, W, H, g_wnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+    g_apps = CreateWindowExW(more, L"AquaDuoSkipApps", L"不補的程式", style, off_screen ? -32000 : o.left + (o.right - o.left - W) / 2, off_screen ? -32000 : o.top + (o.bottom - o.top - H) / 2, W, H, g_wnd, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!g_apps) return;
     SetClassLongPtrW(g_apps, GCLP_HBRBACKGROUND, (LONG_PTR)g_back); const BOOL dark = g_dark; DwmSetWindowAttribute(g_apps, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
     auto make = [&](const wchar_t* c, const wchar_t* text, DWORD st, int id, int x, int y, int cw, int ch) { HWND k = CreateWindowExW(0, c, text, WS_CHILD | WS_VISIBLE | st, S(x), S(y), S(cw), S(ch), g_apps, (HMENU)(INT_PTR)id, nullptr, nullptr);
@@ -593,15 +593,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     const wchar_t* bmp_path = argc >= 3 && lstrcmpW(argv[1], L"--bmp") == 0 ? argv[2] : nullptr;
     if (bmp_path && argc >= 4) g_force_theme = lstrcmpW(argv[3], L"dark") == 0 ? 1 : lstrcmpW(argv[3], L"light") == 0 ? 0 : -1;
     // one window: a second launch brings the first forward
-    HANDLE once = bmp_path ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\AquaTypeSettings");
-    if (once && GetLastError() == ERROR_ALREADY_EXISTS) { if (HWND h = FindWindowW(L"AquaTypeSettings", nullptr)) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); } return 0; }
+    HANDLE once = bmp_path ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\AquaDuoSettings");
+    if (once && GetLastError() == ERROR_ALREADY_EXISTS) { if (HWND h = FindWindowW(L"AquaDuoSettings", nullptr)) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); } return 0; }
     INITCOMMONCONTROLSEX icc{sizeof icc, ICC_STANDARD_CLASSES}; InitCommonControlsEx(&icc);
     g_saved = Settings::load(); g_skip = g_saved.english_skip;
-    WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"AquaTypeSettings";
+    WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"AquaDuoSettings";
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW); wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); wc.hIconSm = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
     RegisterClassExW(&wc);
-    HWND w = CreateWindowExW(WS_EX_CONTROLPARENT | (bmp_path ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0), wc.lpszClassName, L"AquaType 設定", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+    HWND w = CreateWindowExW(WS_EX_CONTROLPARENT | (bmp_path ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0), wc.lpszClassName, L"AquaDuo 設定", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                              bmp_path ? -32000 : CW_USEDEFAULT, bmp_path ? -32000 : CW_USEDEFAULT, 400, 400, nullptr, nullptr, inst, nullptr);
     if (!w) return 1;
     if (bmp_path) {

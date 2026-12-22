@@ -1,4 +1,4 @@
-# AquaType Windows：中英模式記憶、標點記憶
+# AquaDuo：中英模式記憶、標點記憶
 
 中／英在切換輸入法、換程式時怎麼保留，以及「記住上次選的標點」存在哪裡。程式在
 `windows/tip/tsf/tip.cpp`（`g_app_mode`、`g_shared_ascii`、`keep_mode()`、`on_shared_ascii()`、`HostImpl` 的標點快取）、
@@ -12,7 +12,7 @@ Shift+字母打的臨時英文只在這個欄位有效，不記（換欄位就�
 
 ## 2. 設定「中英模式記憶」
 
-設定 App →「輸入方式」→「中英模式記憶」（登錄檔 `HKCU\Software\AquaType\ModeMemory`，DWORD）：
+設定 App →「輸入方式」→「中英模式記憶」（登錄檔 `HKCU\Software\AquaDuo\ModeMemory`，DWORD）：
 
 | 值 | 選項 | 行為 |
 |---|---|---|
@@ -21,8 +21,8 @@ Shift+字母打的臨時英文只在這個欄位有效，不記（換欄位就�
 
 ## 3. 每個程式各自記住（預設）
 
-- 每個程式（行程）記住自己的中／英：切到別的輸入法再切回 AquaType，中／英保持原樣。
-- 「預設輸入模式」只在程式第一次啟用 AquaType 時套用；程式整個關掉重開才再套用。在設定 App 改「預設輸入模式」不會改變已經在打字的程式。
+- 每個程式（行程）記住自己的中／英：切到別的輸入法再切回 AquaDuo，中／英保持原樣。
+- 「預設輸入模式」只在程式第一次啟用 AquaDuo 時套用；程式整個關掉重開才再套用。在設定 App 改「預設輸入模式」不會改變已經在打字的程式。
 - 同一個程式開新視窗（另一個執行緒的 text service）拿到這個程式最後的中／英。
 - Windows 的 Ctrl+空白鍵（中文輸入法的開關）關掉時顯示「英」，切走切回也保持關掉；再按 Ctrl+空白鍵回到「中」。
   組字中按 Ctrl+空白鍵：組字留著，接著打的英文接進組字（`english_while_off_`），重新打開時回到中文。
@@ -33,7 +33,7 @@ Shift+字母打的臨時英文只在這個欄位有效，不記（換欄位就�
 
 - 在任何程式選的持續中／英，帶到所有程式：切到別的程式、別的欄位、新開的程式都是這個模式（Mac 版的行為，
   見 `third_party/squirrel/sources/Main.swift` 的 selftest：「The mode chosen with a key carries to the next field and application」）。
-- 「預設輸入模式」：引擎啟動（登入時，或設定 App 重新啟動它）之後第一個啟用 AquaType 的程式用它，之後就是共用的模式。
+- 「預設輸入模式」：引擎啟動（登入時，或設定 App 重新啟動它）之後第一個啟用 AquaDuo 的程式用它，之後就是共用的模式。
   Mac 版也是一樣：輸入法行程啟動時用預設，之後共用。
 - **Ctrl+空白鍵關掉不共用**：Windows 的開關是每個程式自己的（跟微軟注音一樣），關掉時顯示「英」，但不會把別的程式變成英；
   共用的是開著時的中／英。組字中關掉、英文接進組字的那段時間也不算選擇。關掉的程式重新打開時，回到它關掉前的中／英。
@@ -44,7 +44,7 @@ Shift+字母打的臨時英文只在這個欄位有效，不記（換欄位就�
 ### 4.1 為什麼存在引擎
 
 共用狀態不能存 HKCU：記事本這類 MSIX 打包程式裡，TSF 寫 HKCU 會進那個程式私有的登錄檔副本，別的程式讀不到。
-引擎（`AquaTypeEngine --command serve-pipe`）是所有程式的 text service 都連的同一個行程，所以由它保存。
+引擎（`AquaDuoEngine --command serve-pipe`）是所有程式的 text service 都連的同一個行程，所以由它保存。
 
 ### 4.2 同步方式（按鍵絕不等引擎）
 
@@ -64,9 +64,9 @@ Shift+字母打的臨時英文只在這個欄位有效，不記（換欄位就�
 ## 5. 記住上次選的標點（所有程式共用）
 
 - 設定「記住上次選的標點」打開時，從標點清單選過的符號，下次按同一個鍵直接打出。現在所有程式共用，跟中英模式記憶的設定無關。
-- 以前存在 `HKCU\Software\AquaType\PunctuationMemory`，在記事本選的只在記事本有效（MSIX 私有登錄檔）。
-  現在由引擎存在 state 資料夾（預設 `%USERPROFILE%\.aquatype`）的 `shared_state.json`，重開機也保留。
-- 移轉：引擎第一次執行、還沒有 `shared_state.json` 時，從 `HKCU\Software\AquaType\PunctuationMemory` 讀進來（引擎不是打包程式，讀到真的 HKCU）。
+- 以前存在 `HKCU\Software\AquaDuo\PunctuationMemory`，在記事本選的只在記事本有效（MSIX 私有登錄檔）。
+  現在由引擎存在 state 資料夾（預設 `%USERPROFILE%\.aquaduo`）的 `shared_state.json`，重開機也保留。
+- 移轉：引擎第一次執行、還沒有 `shared_state.json` 時，從 `HKCU\Software\AquaDuo\PunctuationMemory` 讀進來（引擎不是打包程式，讀到真的 HKCU）。
   TIP 不再寫那個登錄機碼；在引擎回答之前（例如引擎還在啟動）才讀它當作備用。
 - TIP 的標點快取（`g_punct`）：引擎的回答合併進來（引擎有的為準），在這個程式選的立刻生效，同時送 `set` 給引擎。
   引擎剛好不在時選的，只在這個程式有效，直到下次選。

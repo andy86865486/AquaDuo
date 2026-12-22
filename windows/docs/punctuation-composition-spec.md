@@ -1,4 +1,4 @@
-# AquaType Windows：標點習慣與「不送出」規格（定稿）
+# AquaDuo：標點習慣與「不送出」規格（定稿）
 
 2026-12-19。實測對象：這台電腦的微軟注音，設定為標點自動送出關、半形、右 Shift 切換中英。
 
@@ -6,9 +6,9 @@
 
 2026-12-22 補充：英文補完第一版（§9.1）和英文模式也補（§9.2），預設關。
 
-2026-12-21 補充：數字小鍵盤選字（§4.2）。整句直出的 ↓ 清單一律可以用數字小鍵盤選；AquaType 模式新增開關「用數字小鍵盤選字」，預設關。微軟注音的數字小鍵盤行為沒有實測（使用者決定不測）。
+2026-12-21 補充：數字小鍵盤選字（§4.2）。整句直出的 ↓ 清單一律可以用數字小鍵盤選；AquaDuo 模式新增開關「用數字小鍵盤選字」，預設關。微軟注音的數字小鍵盤行為沒有實測（使用者決定不測）。
 
-## 1. 設定（AquaTypeSettings 新增）
+## 1. 設定（AquaDuoSettings 新增）
 
 | 設定 | 選項 | 預設 |
 |---|---|---|
@@ -43,12 +43,12 @@
 
 - 沒有作用、組字留著：Ctrl+`` ` ``、Ctrl+/、Ctrl+Shift+`` ` `` = \ ' , . 2–8、0。
 - 交給程式：Ctrl+\（先送出組字）。
-- 交給程式但組字沒送出：Ctrl+- 和 Ctrl+=（記事本縮放了，按 Esc 組字還是整個清掉）。可能是記事本先攔走了按鍵，換別的程式結果也許不同；AquaType 不照做，照下面「其他 Ctrl 組合鍵」處理。
-- 待確認的怪結果：Ctrl+Shift+9 打出半形「｢」（U+FF62），Ctrl+Shift+- 打出 U+2011（應該是記事本自己插入的）。建議 AquaType 不做這兩個。
+- 交給程式但組字沒送出：Ctrl+- 和 Ctrl+=（記事本縮放了，按 Esc 組字還是整個清掉）。可能是記事本先攔走了按鍵，換別的程式結果也許不同；AquaDuo 不照做，照下面「其他 Ctrl 組合鍵」處理。
+- 待確認的怪結果：Ctrl+Shift+9 打出半形「｢」（U+FF62），Ctrl+Shift+- 打出 U+2011（應該是記事本自己插入的）。建議 AquaDuo 不做這兩個。
 - 選 Windows 習慣時，中文模式下 Ctrl+上表的鍵會被輸入法吃掉（例如 VS Code 的 Ctrl+/ 要先切英文），微軟注音也是這樣。
 - 標點在組字裡有候選符號：例如 Ctrl+[ 之後按 ↓，清單是 1【 2「 3『 4〔 5︵ 6︻ 7﹁ 8﹃ 9﹙，還有第二頁；5 以後是直排用的符號。其他標點的清單還沒測。見 §4.1。
 
-## 3. 組字結構（AquaType 模式）
+## 3. 組字結構（AquaDuo 模式）
 
 組字是一串「段」：**中文句**（注音按鍵＋選好的字）和**分隔**（標點、英文）。
 
@@ -121,27 +121,27 @@
 
 （說明檔裡引號和兩個短橫存成半形 `' " -`，上表的 ‘ ’ “ ” ‐ ‑ 是推測。表中「／」分隔兩組。）
 
-**AquaType 建議**：
+**AquaDuo 建議**：
 - 清單用上表，打出的那個符號排第一；直排符號（︵︶︷︸︹︺︻︼︽︾︿﹀﹁﹂﹃﹄︰︱︳︴）排到最後。
 - 標點還在組字裡時才能改：自動送出開著時，句尾標點會直接送出，沒有清單；其他標點仍然可以改。
 - 用 ← → 停到標點上，清單就打開；剛打完標點時也可以直接按 ↓。↑↓ 移動會直接換掉那個標點，空白鍵翻頁（開關打開時）。主鍵盤的數字鍵是注音鍵，不能用來選（「用數字小鍵盤選字」開著時可以用數字小鍵盤，見 §4.2）；面板一直開著，所以也不需要按 Enter 選定（Enter 照樣是整段送出）。
 - ← → 停在每一句、每個標點、每個標點後方和整段前方（已決定，2026-12-20 加上空位）。英文照樣跳過。
 - 半形標點的清單：打出的半形符號第一，接著是它的全形所屬那一類（含全形本身，照上表順序）；沒有所屬類別的，就只接它的全形。
 - 記住上次選的符號：做成開關（§1「記住上次選的標點」，預設關）。打開時，每個鍵各記一個符號，存在設定裡，換程式、重開機都還在；清單裡原本預設的符號仍然排在第二個，方便改回去。微軟現在的版本會不會記住，沒有實測。
-  - 實作：存在 `HKCU\Software\AquaType\PunctuationMemory`。限制：MSIX 打包的程式（例如 Windows 11 記事本）寫入的 HKCU 會進那個程式自己的登錄檔副本，所以在那裡選的只在那個程式有效。要所有程式共用，之後可改由引擎儲存。
+  - 實作：存在 `HKCU\Software\AquaDuo\PunctuationMemory`。限制：MSIX 打包的程式（例如 Windows 11 記事本）寫入的 HKCU 會進那個程式自己的登錄檔副本，所以在那裡選的只在那個程式有效。要所有程式共用，之後可改由引擎儲存。
 - 開關打開時，自動送出開著也有用：Ctrl+[ 會直接打出記住的「並照規則處理（「不是句尾標點，所以留在組字裡）。
 
 **說明檔另外提到、跟規格有關的微軟設定**：Esc 可設成「清除」（預設）或「送出」；右 Shift 可設成「送出游標前的字」；↑ 在清單打開前可以直接換下一個候選（預設開）；Ctrl+標點輸入可以關掉。
 
 ### 4.2 數字小鍵盤選字（2026-12-21，使用者同意）
 
-主鍵盤的數字是注音鍵（1 = ㄅ），所以 AquaType 模式一直用方向鍵加 Enter／空白鍵或滑鼠選字。數字小鍵盤不是注音鍵，可以拿來選，
+主鍵盤的數字是注音鍵（1 = ㄅ），所以 AquaDuo 模式一直用方向鍵加 Enter／空白鍵或滑鼠選字。數字小鍵盤不是注音鍵，可以拿來選，
 但它也是在組字裡打數字唯一快的方法（「3個」「2026年」），所以分成兩種情況：
 
 **整句直出（一律，不看開關）**：按 ↓ 打開的清單開著時，數字小鍵盤 1–9 跟主鍵盤的 1–9 一樣，選這一頁的第幾個。
 數字小鍵盤的 0 和 + - * / . 照舊：清單關掉、整句送出，按鍵交給程式。清單沒開時也照舊。
 
-**AquaType 模式：開關「用數字小鍵盤選字」（§1，預設關）**
+**AquaDuo 模式：開關「用數字小鍵盤選字」（§1，預設關）**
 
 - 關（預設）：照舊，數字小鍵盤 0–9 + - * / . 當英文接在組字裡（§4）。
 - 開：清單開著的時候，數字小鍵盤 1–9 等於點一下這一頁的第幾個候選：
@@ -158,7 +158,7 @@
 10、11…）。數字選的是這一頁的第幾個：翻到第二頁後按 1，選這一頁的第一個，也就是面板上標 10 的那個。號碼跟按鍵對不起來，
 跟整句直出原本主鍵盤數字的做法一樣，使用者知道也接受。（曾考慮能用數字選時每頁從 1 編號，像微軟注音，使用者決定不改。）
 
-微軟注音的數字小鍵盤行為（組字中、清單開著時）沒有實測，是使用者的決定；上面是照 AquaType 自己的規則訂的。
+微軟注音的數字小鍵盤行為（組字中、清單開著時）沒有實測，是使用者的決定；上面是照 AquaDuo 自己的規則訂的。
 
 ## 5. 學習
 
@@ -189,7 +189,7 @@
 參考華碩智慧輸入法：打到一半就猜出整個字，按 Tab 或 → 接受；而且會照個人習慣補，名字、email 可以整串補完。
 英文補完 2026-12-22 做好：中文組字裡（§9.1）、英文模式（§9.2）；中英混打還是構想（§9.3）。
 
-**中文補完不做。** AquaType 打完整串注音就出整句，手不用停；補完反而要停下來看、判斷、再按鍵，省不了多少時間。個人常打的中文（例如人名）本來就靠個人記憶排到前面。
+**中文補完不做。** AquaDuo 打完整串注音就出整句，手不用停；補完反而要停下來看、判斷、再按鍵，省不了多少時間。個人常打的中文（例如人名）本來就靠個人記憶排到前面。
 
 ### 9.1 英文補完（第一版，2026-12-22）
 
@@ -233,7 +233,7 @@
 - 第一次只放在引擎的記憶體（最多 1,000 個，滿了先丟最久以前的），第二次才寫進檔案；只打過一次的字不會留在硬碟上。代價：兩次要在引擎重開之前打，否則重新算。重新開機、改某些設定（例如「運算方式」）都會重開引擎。
 - 含 `@`、`.` 的整串算一個字（email、Node.js），`-`、`_`、`'` 在字中間也算；結尾的標點不算。`+` 只有在 email 裡才算字的一部分。3～64 個字元，至少要有一個字母。
 - 不學的：密碼欄；標成「不要留下記錄」的欄位；用快速鍵結束組字時（例如 Ctrl+A），跟中文的規則一樣。
-- 存在 `%USERPROFILE%\.aquatype\english_words.tsv`（字、次數、最後一次的時間，純文字，最多 5,000 個，滿了先丟最少用的）。由引擎保管，所以每個程式共用。
+- 存在 `%USERPROFILE%\.aquaduo\english_words.tsv`（字、次數、最後一次的時間，純文字，最多 5,000 個，滿了先丟最少用的）。由引擎保管，所以每個程式共用。
 - 設定視窗「個人記憶」的「清除英文單字…」可以全部清除；跟「清除個人記憶…」分開。
 
 **哪裡查**：引擎（`windows/engine/english.cpp`），訊息是 `aquatype-ui-english/v1`。查詢在連線自己的執行緒上回答，不排進解碼的佇列，也不會停掉正在跑的解碼。輸入法不等答案，答案到了才更新小視窗。字表在第一次查詢時才讀，沒有計時器，閒置時不用 CPU。
@@ -264,7 +264,7 @@
 
 這些句子的字不多，字表排序的錯不一定看得出來：上面那個錯修正前後，這裡只差一個鍵。所以字表另外有自己的檢查（見上面）。
 
-重跑：`AquaTypeEngine --command english-check --sentences packaging\check\english_sentences.txt --english-words data\english_words.txt`。以後考慮用模型時，拿這幾個數字比。
+重跑：`AquaDuoEngine --command english-check --sentences packaging\check\english_sentences.txt --english-words data\english_words.txt`。以後考慮用模型時，拿這幾個數字比。
 
 **實機測試**（2026-12-22，測試版 0.9.0.1224，記事本和 Everything 的搜尋欄）：顯示、接受、關閉、學習、句子中間、螢幕邊緣、清除都通過。沒有測到：密碼欄（只有自動測試）、真人打字的手感、會不會有一瞬間的閃爍。
 
@@ -356,10 +356,10 @@
 - 最後一列跳出來的次數也少了三成（每 100 字 49 次 → 35 次）。
 - 0.3 秒的條件再把 0.12 降到 0.03（假設每 0.2 秒打一個字母；打字慢的人幾乎擋不到）。
 - 限制：文章是 repo 的英文說明，字表外的字來自書，都不是聊天。
-- 重跑：`AquaTypeEngine --command english-check --text README.en.md --english-words data\english_words.txt`。
+- 重跑：`AquaDuoEngine --command english-check --text README.en.md --english-words data\english_words.txt`。
 - 最慢的按鍵（引擎不在時）0.06 毫秒。
 
-**程式**：判斷在 `windows/tip/english_typing.*`（不依賴 TSF），接文件和小視窗在 `windows/tip/tsf/typing.*`，欄位的種類在 `windows/tip/tsf/field.*`，查字在 `windows/engine/english.cpp`（`"typing":true`）。測試：`composer_test … typing`，和 `typing_test`（真的 AquaTypeTSF.dll，在看不見的桌面上，程式是 RichEdit 和一個照 Chromium 規則回答的假程式）。
+**程式**：判斷在 `windows/tip/english_typing.*`（不依賴 TSF），接文件和小視窗在 `windows/tip/tsf/typing.*`，欄位的種類在 `windows/tip/tsf/field.*`，查字在 `windows/engine/english.cpp`（`"typing":true`）。測試：`composer_test … typing`，和 `typing_test`（真的 AquaDuoTSF.dll，在看不見的桌面上，程式是 RichEdit 和一個照 Chromium 規則回答的假程式）。
 
 **以後**
 - LINE 這類讀不到前面文字的程式：只補後半段、不學；拿不到游標位置就不做。
@@ -377,7 +377,7 @@
 
 ### 9.4 主流做法參考（2026-12 查）
 
-- 核心：容錯解碼加語言模型。Gboard 把觸控位置和語言模型的分數合起來搜尋（[Ouyang et al. 2017](https://arxiv.org/pdf/1704.03987)），後來改用神經網路語言模型（[Neural Search Space](https://arxiv.org/html/2410.15575v1)）。跟 AquaType 中文的容錯是同一套思路。
+- 核心：容錯解碼加語言模型。Gboard 把觸控位置和語言模型的分數合起來搜尋（[Ouyang et al. 2017](https://arxiv.org/pdf/1704.03987)），後來改用神經網路語言模型（[Neural Search Space](https://arxiv.org/html/2410.15575v1)）。跟 AquaDuo 中文的容錯是同一套思路。
 - 模型很小：Gboard 下一字預測是 LSTM，約 1.4 MB（[Google](https://arxiv.org/pdf/2305.18465)）；iOS 17 是在手機上跑的 transformer，每按一鍵算一次（[MacRumors](https://www.macrumors.com/2023/06/05/ios-17-improved-autocorrect)）；SwiftKey 讓 n-gram 和神經網路一起跑、互相比（[VentureBeat](https://venturebeat.com/business/swiftkey-taps-neural-networks-for-a-new-keyboard-app-that-could-improve-predictive-typing)）。
 - 個人化：SwiftKey 在本機學你的用字（[微軟](https://support.microsoft.com/en-US/swiftkey-keyboard/how-do-i-personalize-my-typing-with-microsoft-swiftkey-keyboard)）；ibus-typing-booster 用拼字字典加本機的個人資料庫（[Fedora Magazine](https://fedoramagazine.org/master-typing-ibus-booster)）。
 - 電腦上的介面：Word、Outlook 是灰字、Tab 或 → 接受（[Word](https://support.microsoft.com/en-US/Word/editor-text-predictions-in-word)），後來改成預設關（[Tech Community](https://techcommunity.microsoft.com/blog/Microsoft365InsiderBlog/text-predictions-off-by-default-in-word-and-outlook/4549085)）；macOS 是灰字、空白鍵接受（[Apple](https://support.apple.com/guide/mac-help/mchlp2299)）；Windows 11 實體鍵盤是游標上方的小清單，↑ 進入、← → 選、Enter 選定（[微軟](https://support.microsoft.com/en-US/accessibility/windows/enable-text-suggestions-in-windows)）。

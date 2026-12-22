@@ -1,5 +1,5 @@
-// The person's choices, kept in HKCU\Software\AquaType (DWORD values) and shared by the text service, the engine and
-// AquaTypeSettings.exe.  Missing values take the defaults below.  The settings app broadcasts kSettingsChangedMessage
+// The person's choices, kept in HKCU\Software\AquaDuo (DWORD values) and shared by the text service, the engine and
+// AquaDuoSettings.exe.  Missing values take the defaults below.  The settings app broadcasts kSettingsChangedMessage
 // after saving; the text service rereads on that and on activation, the engine reads once at start (the settings app
 // restarts it).
 #pragma once
@@ -9,8 +9,8 @@
 
 namespace aqtip {
 
-inline constexpr wchar_t kSettingsKey[] = L"Software\\AquaType";
-inline constexpr wchar_t kSettingsChangedMessage[] = L"AquaTypeSettingsChanged";   // RegisterWindowMessage name
+inline constexpr wchar_t kSettingsKey[] = L"Software\\AquaDuo";
+inline constexpr wchar_t kSettingsChangedMessage[] = L"AquaDuoSettingsChanged";   // RegisterWindowMessage name
 
 // Which Shift was tapped.  Either: a key that came without saying (sent by software with no scan code).
 enum class ShiftSide { Either, Left, Right };
@@ -74,7 +74,7 @@ struct Settings {
     float candidate_text_size() const { return candidate_size == 0 ? 13.f : candidate_size == 2 ? 18.f : 15.f; }   // medium: the Mac's 15 pt
 };
 
-// 記住上次選的標點 as earlier builds kept it, in HKCU\Software\AquaType\PunctuationMemory (one string value per key; ""
+// 記住上次選的標點 as earlier builds kept it, in HKCU\Software\AquaDuo\PunctuationMemory (one string value per key; ""
 // for none).  Only read now, while the engine's answer has not come: the engine keeps them for every app (a packaged app
 // sees its own private copy of this key), and took these over the first time it ran.
 std::wstring punctuation_memory(const std::string& key);

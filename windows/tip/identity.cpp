@@ -30,7 +30,7 @@ std::wstring user_sid() {
     if (user.empty() || !ConvertSidToStringSidW(((const TOKEN_USER*)user.data())->User.Sid, &s)) return {};
     const std::wstring sid = s; LocalFree(s); return sid;
 }
-std::wstring engine_pipe_name() { const std::wstring sid = user_sid(); return sid.empty() ? sid : L"\\\\.\\pipe\\AquaTypeEngine-" + sid; }
+std::wstring engine_pipe_name() { const std::wstring sid = user_sid(); return sid.empty() ? sid : L"\\\\.\\pipe\\AquaDuoEngine-" + sid; }
 
 bool may_start_engine() {
     const auto level = token_info(TokenIntegrityLevel), elevation = token_info(TokenElevation), type = token_info(TokenElevationType);

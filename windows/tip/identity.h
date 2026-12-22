@@ -13,7 +13,7 @@
 namespace aqtip {
 
 std::wstring user_sid();                      // "S-1-5-21-..."; empty when it cannot be read
-// \\.\pipe\AquaTypeEngine-<SID>: the SID and not the name, which another account can have had, and which the owner of a
+// \\.\pipe\AquaDuoEngine-<SID>: the SID and not the name, which another account can have had, and which the owner of a
 // pipe cannot be compared with.  Empty when there is no SID: then there is no engine.
 std::wstring engine_pipe_name();
 // The engine runs with the rights of the process that starts it, so only one at the user's ordinary level does: not an

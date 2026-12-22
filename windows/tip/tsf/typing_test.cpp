@@ -1,10 +1,10 @@
-// typing_test: 英文模式也補 through the real text service, AquaTypeTSF.dll, loaded without being registered, on a desktop of
+// typing_test: 英文模式也補 through the real text service, AquaDuoTSF.dll, loaded without being registered, on a desktop of
 // its own that nobody sees.  Keys go to the text service first and then to the app, as in an app; the apps are a rich edit
 // control (a full document, as Notepad's) and one that answers as Chromium does (chromium/src ui/base/ime/win/
 // tsf_text_store.cc, tsf_input_scope.cc and tsf_bridge.cc, read 2026-12-22): it calls itself a stand-in, tells of the caret's
 // place only, not of committed text's, marks a password IS_PRIVATE as it does a field that is not to be learned from, and gives
 // the page's address for a field in a web page.
-//   typing_test <AquaTypeTSF.dll> <AquaTypeEngine.exe> <payload dir> <char_to_keys.json> <english_words.txt>
+//   typing_test <AquaDuoTSF.dll> <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> <english_words.txt>
 // The engine and its state folder are this run's own, and so are the settings (HKEY_CURRENT_USER is mapped to a key of its
 // own while it runs): the person's are neither read nor changed.
 #define NOMINMAX
@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-static const CLSID CLSID_AquaType = {0x87fa8dda, 0x2ba4, 0x476c, {0x85, 0x10, 0x93, 0xdc, 0xd5, 0x53, 0xad, 0x2b}};
+static const CLSID CLSID_AquaDuo = {0x145d04d2, 0xc197, 0x4126, {0x95, 0x9d, 0x22, 0x35, 0xf3, 0x03, 0xcf, 0x3f}};
 static ITfThreadMgr* g_tm; static ITfKeyEventSink* g_keys; static int g_failed = 0;
 
 static std::string u8(const std::wstring& w) { std::string s(w.size() * 3 + 1, 0); s.resize(WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], (int)s.size(), nullptr, nullptr)); return s; }
@@ -114,13 +114,13 @@ static void type(HWND w, const char* s) { for (; *s; s++) press(w, *s == ' ' ? V
 static HWND panel(bool wanted = true) {                              // the candidate window, when it shows
     HWND found = nullptr;
     for (int i = 0; i < (wanted ? 60 : 8) && !found; i++) { pump(20);
-        EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM l) -> BOOL { wchar_t c[64] = L""; GetClassNameW(h, c, 64); if (wcsstr(c, L"AquaType") && !wcsstr(c, L"Message") && IsWindowVisible(h)) *(HWND*)l = h; return TRUE; }, (LPARAM)&found); }
+        EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM l) -> BOOL { wchar_t c[64] = L""; GetClassNameW(h, c, 64); if (wcsstr(c, L"AquaDuo") && !wcsstr(c, L"Message") && IsWindowVisible(h)) *(HWND*)l = h; return TRUE; }, (LPARAM)&found); }
     return found;
 }
 static void result(const char* name, bool ok, const std::wstring& saw) { g_failed += !ok; std::printf("%s %-52s \"%s\"\n", ok ? "ok  " : "FAIL", name, u8(saw).c_str()); }
 
 struct Setup { std::wstring dll, pipe, state; };
-static void setting(const wchar_t* name, DWORD v) { RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\AquaType", name, REG_DWORD, &v, sizeof v); }
+static void setting(const wchar_t* name, DWORD v) { RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\AquaDuo", name, REG_DWORD, &v, sizeof v); }
 
 static DWORD WINAPI run(void* arg) {
     const Setup& s = *(Setup*)arg;
@@ -130,7 +130,7 @@ static DWORD WINAPI run(void* arg) {
     ITfThreadMgrEx* ex = nullptr; TfClientId id = 0; IClassFactory* f = nullptr; ITfTextInputProcessorEx* tip = nullptr;
     HMODULE m = LoadLibraryW(s.dll.c_str()); auto get = m ? (HRESULT(STDAPICALLTYPE*)(REFCLSID, REFIID, void**))GetProcAddress(m, "DllGetClassObject") : nullptr;
     if (FAILED(CoCreateInstance(CLSID_TF_ThreadMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfThreadMgrEx, (void**)&ex)) || FAILED(ex->ActivateEx(&id, TF_TMAE_NOACTIVATETIP)) || FAILED(ex->QueryInterface(IID_ITfThreadMgr, (void**)&g_tm))
-        || !get || FAILED(get(CLSID_AquaType, IID_IClassFactory, (void**)&f)) || FAILED(f->CreateInstance(nullptr, IID_ITfTextInputProcessorEx, (void**)&tip))) { std::printf("no text service\n"); g_failed++; return 1; }
+        || !get || FAILED(get(CLSID_AquaDuo, IID_IClassFactory, (void**)&f)) || FAILED(f->CreateInstance(nullptr, IID_ITfTextInputProcessorEx, (void**)&tip))) { std::printf("no text service\n"); g_failed++; return 1; }
     HWND top = CreateWindowExW(0, L"#32770", L"t", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 700, 400, nullptr, nullptr, nullptr, nullptr);
     HWND rich = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 0, 0, 600, 100, top, nullptr, nullptr, nullptr);
     SendMessageW(rich, EM_SETEDITSTYLE, SES_USECTF, SES_USECTF);
@@ -162,9 +162,9 @@ static DWORD WINAPI run(void* arg) {
       press(rich, VK_ESCAPE); chinese(0); result("the sign-in screen: no engine, no settings", usual && none && typed && SUCCEEDED(got) && opened == E_ACCESSDENIED, std::to_wstring(usual) + std::to_wstring(none) + std::to_wstring(typed) + L" " + std::to_wstring(opened) + L" " + shown()); clear(); }
 
     // a program that is left alone, told while it runs (the settings window's message), and back
-    { static const wchar_t list[] = L"other.exe\0TYPING_TEST.exe\0"; auto told = [] { EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM) -> BOOL { wchar_t c[64] = L""; GetClassNameW(h, c, 64); if (wcsstr(c, L"AquaTypeMessage")) SendMessageW(h, RegisterWindowMessageW(L"AquaTypeSettingsChanged"), 0, 0); return TRUE; }, 0); };
-      with(2, 0); RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\AquaType", L"EnglishSkipApps", REG_MULTI_SZ, list, sizeof list); told(); type(rich, "infor"); const bool none = !panel(false); press(rich, VK_TAB); const bool tab = g_got == L"T";
-      RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\AquaType", L"EnglishSkipApps"); told(); type(rich, " infor"); result("a program on the list: nothing, until it is taken off", none && tab && panel(), shown()); clear(); }
+    { static const wchar_t list[] = L"other.exe\0TYPING_TEST.exe\0"; auto told = [] { EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM) -> BOOL { wchar_t c[64] = L""; GetClassNameW(h, c, 64); if (wcsstr(c, L"AquaDuoMessage")) SendMessageW(h, RegisterWindowMessageW(L"AquaDuoSettingsChanged"), 0, 0); return TRUE; }, 0); };
+      with(2, 0); RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\AquaDuo", L"EnglishSkipApps", REG_MULTI_SZ, list, sizeof list); told(); type(rich, "infor"); const bool none = !panel(false); press(rich, VK_TAB); const bool tab = g_got == L"T";
+      RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\AquaDuo", L"EnglishSkipApps"); told(); type(rich, " infor"); result("a program on the list: nothing, until it is taken off", none && tab && panel(), shown()); clear(); }
 
     // Chromium: the store takes the keys itself
     for (const wchar_t* name : {L"Chrome_WidgetWin_1", L"Chrome_RenderWidgetHostHWND"}) { WNDCLASSW wc{}; wc.lpfnWndProc = DefWindowProcW; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = name; RegisterClassW(&wc); }
@@ -208,14 +208,14 @@ static DWORD WINAPI run(void* arg) {
 
 int wmain(int argc, wchar_t** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0); SetConsoleOutputCP(CP_UTF8);
-    if (argc < 6) { std::printf("usage: typing_test <AquaTypeTSF.dll> <AquaTypeEngine.exe> <payload dir> <char_to_keys.json> <english_words.txt>\n"); return 2; }
+    if (argc < 6) { std::printf("usage: typing_test <AquaDuoTSF.dll> <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> <english_words.txt>\n"); return 2; }
     const std::wstring n = std::to_wstring(GetCurrentProcessId()), P = argv[3]; wchar_t tmp[MAX_PATH], dll[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); GetFullPathNameW(argv[1], MAX_PATH, dll, nullptr);
-    const std::wstring state = std::wstring(tmp) + L"aq-typing-test-" + n; Setup s{dll, L"\\\\.\\pipe\\AquaTypeEngine-typing-test-" + n, state}; CreateDirectoryW(state.c_str(), nullptr);
+    const std::wstring state = std::wstring(tmp) + L"aq-typing-test-" + n; Setup s{dll, L"\\\\.\\pipe\\AquaDuoEngine-typing-test-" + n, state}; CreateDirectoryW(state.c_str(), nullptr);
     std::wstring cmd = L"\"" + std::wstring(argv[2]) + L"\" --command serve-pipe --pipe " + s.pipe + L" --state-dir \"" + state + L"\" --decoder-dir \"" + P + L"\\decoder\" --char-to-keys \"" + argv[4] + L"\" --fallback-aqds \"" + P
         + L"\\dict_store\\dictionary_fallback.v1.aqds\" --fallback-manifest \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds.manifest.json\" --english-words \"" + argv[5] + L"\"";
     STARTUPINFOW si{sizeof si}; PROCESS_INFORMATION pi{}; if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { std::printf("cannot start the engine\n"); return 1; }
     HANDLE h; while ((h = CreateFileW(s.pipe.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr)) == INVALID_HANDLE_VALUE) { if (WaitForSingleObject(pi.hProcess, 100) == WAIT_OBJECT_0) { std::printf("the engine ended\n"); return 1; } } CloseHandle(h);
-    const std::wstring key = L"Software\\AquaTypeTypingTest-" + n; HKEY mine = nullptr; RegCreateKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr, &mine, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, mine);
+    const std::wstring key = L"Software\\AquaDuoTypingTest-" + n; HKEY mine = nullptr; RegCreateKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr, &mine, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, mine);
     HANDLE t = CreateThread(nullptr, 0, run, &s, 0, nullptr); if (WaitForSingleObject(t, 90000) != WAIT_OBJECT_0) { std::printf("FAIL it did not end\n"); g_failed++; }
     RegOverridePredefKey(HKEY_CURRENT_USER, nullptr); RegCloseKey(mine); RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
     TerminateProcess(pi.hProcess, 0); WaitForSingleObject(pi.hProcess, 5000); std::printf("%s\n", g_failed ? "FAILED" : "all passed"); std::fflush(stdout); TerminateProcess(GetCurrentProcess(), g_failed ? 1 : 0);

@@ -1,17 +1,17 @@
-// AquaTypeEngine for Windows: the same program as Sources/AquaTypeEngine/main.swift - the input method starts it as a
+// AquaDuoEngine for Windows: the same program as Sources/AquaTypeEngine/main.swift - the input method starts it as a
 // child process and talks to it in JSON lines over stdin/stdout - in C++, on the decoder's C API (aquadecoder.dll, the
 // CPU backend).  Every rule below is the Swift engine's; the comments there carry the reasons.
-//   AquaTypeEngine --command serve-ui-jsonl --fallback-aqds F --fallback-manifest M
+//   AquaDuoEngine --command serve-ui-jsonl --fallback-aqds F --fallback-manifest M
 //                  [--decoder-dir D] [--metallib L] [--char-to-keys C] [--char-readings R] [--char-readings-tw T] [--english-words E] [--state-dir S]
 //                  (R: a character's other readings, terra_pinyin.dict.yaml; T: Taiwan's, char_readings_tw.tsv, which
 //                  replace R's for the characters it has; E: the common English words, english_words.txt; by default the ones beside C, if there)
-//   AquaTypeEngine --command measure --decoder-dir D     (this machine's speed for 運算方式「自動」: HKCU\Software\AquaType\ComputeMeasure)
-//   AquaTypeEngine --command measure-status              (what that measurement says, and whether the hardware changed since)
-//   AquaTypeEngine --command english-check --sentences S --english-words E   (英文補完: how often it is right, keystrokes saved, lookup time)
-//   AquaTypeEngine --command english-check --text T --english-words E        (英文模式也補, over English text)
-//   AquaTypeEngine --check-char-coverage C
-//   AquaTypeEngine --selftest [--raw K] --decoder-dir D ...
-//   AquaTypeEngine --version
+//   AquaDuoEngine --command measure --decoder-dir D     (this machine's speed for 運算方式「自動」: HKCU\Software\AquaDuo\ComputeMeasure)
+//   AquaDuoEngine --command measure-status              (what that measurement says, and whether the hardware changed since)
+//   AquaDuoEngine --command english-check --sentences S --english-words E   (英文補完: how often it is right, keystrokes saved, lookup time)
+//   AquaDuoEngine --command english-check --text T --english-words E        (英文模式也補, over English text)
+//   AquaDuoEngine --check-char-coverage C
+//   AquaDuoEngine --selftest [--raw K] --decoder-dir D ...
+//   AquaDuoEngine --version
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -398,7 +398,7 @@ public:
 //     an engine that starts anew (logon, or the settings app restarting it) has none, and the first text service to
 //     ask gives it its own; 預設輸入模式 thus holds once per session, as on the Mac once per input method process.
 //   記住上次選的標點: the symbol last picked from a punctuation's list, by key; kept in shared_state.json in the state
-//     folder.  The first time, the values the text service used to keep in HKCU\Software\AquaType\PunctuationMemory are
+//     folder.  The first time, the values the text service used to keep in HKCU\Software\AquaDuo\PunctuationMemory are
 //     taken over (the engine is no packaged app: it reads the real HKCU).
 // The messages (aquatype-ui-shared-state/v1), answered at once on the connection's own thread rather than behind a
 // decode in the dispatcher: the text service asks on activation and focus, and must never wait for the answer.
@@ -416,7 +416,7 @@ public:
             return;
         } catch (...) {}                                                 // none yet (or unreadable): from the registry, then a file of its own
         HKEY key = nullptr;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\AquaType\\PunctuationMemory", 0, KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\AquaDuo\\PunctuationMemory", 0, KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
             for (DWORD i = 0;; i++) {
                 wchar_t name[64], data[32]; DWORD nn = 64, dn = sizeof data, type = 0;
                 if (RegEnumValueW(key, i, name, &nn, nullptr, &type, (BYTE*)data, &dn) != ERROR_SUCCESS) break;
@@ -479,7 +479,7 @@ struct Engine {
     // at start (the settings app restarts it when either changes), and puts the syllable model where §4.3 says.  The
     // battery is looked at again at each sentence's end: plugging in or out applies the same rules to the same
     // measurement.  Opening the GPU's session then happens on a thread of its own, and decodes go on on the CPU until it
-    // is ready.  What it did, and why, goes to HKCU\Software\AquaType\ComputeState for the settings app.
+    // is ready.  What it did, and why, goes to HKCU\Software\AquaDuo\ComputeState for the settings app.
     int compute_setting = aqtip::kComputeAuto; aqtip::ComputeMeasure measure; bool avx2 = true, battery = false;
     std::mutex compute_m; std::thread device_thread; std::atomic<bool> device_busy{false};
     void init_compute() {
@@ -918,7 +918,7 @@ static void make_engine(Engine& e, const Args& a) {
     e.fallback = std::make_unique<AQDSFallbackStore>(widen(a.required("--fallback-aqds")), widen(a.required("--fallback-manifest")));
     std::string state; if (const char* s = a.get("--state-dir")) state = s; else {
         PWSTR home = nullptr;                                           // the profile folder in UTF-16: a user named in Chinese has one too
-        state = (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &home)) ? narrow(home) : std::string(".")) + "\\.aquatype"; CoTaskMemFree(home); }
+        state = (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &home)) ? narrow(home) : std::string(".")) + "\\.aquaduo"; CoTaskMemFree(home); }
     CreateDirectoryW(widen(state).c_str(), nullptr);                    // the user's profile is already private to them
     if (const char* p = a.get("--char-to-keys")) { try { e.char_index = std::make_unique<CharKeyIndex>(widen(p)); } catch (...) {} }
     if (!e.char_index) log("[engine] char_to_keys.json not found; the third source has no character table");
@@ -966,7 +966,7 @@ static void ignore_gpu_environment() {
         if (const char* e = std::getenv(v); e && *e) { log(std::string("[engine] ") + v + "=" + e + " ignored: the settings choose the CPU or the GPU"); _putenv_s(v, ""); }
 }
 
-// ---- AquaTypeEngine --command measure --decoder-dir D: this machine's speed for 自動 (windows/docs/compute-device-spec.md
+// ---- AquaDuoEngine --command measure --decoder-dir D: this machine's speed for 自動 (windows/docs/compute-device-spec.md
 // §4.1-4.2).  The CPU alone, then the syllable model on the GPU when it can be used, each typing a fixed set of sentences
 // a key at a time the way the engine drives the decoder (decode then maintain; reset between sentences; the accurate
 // tier throughout, so both are timed on the same work), with the engine's polite settings: below-normal priority, its
@@ -975,7 +975,7 @@ static void ignore_gpu_environment() {
 // machine's 16 cores (77 against 92 ms a key); typed, it fell behind (120 against 92), because between keys its driver
 // drops the clocks, and a measurement without the pauses would choose the slower one.  The first sentence warms up,
 // back to back and not timed (first passes compile and allocate); then sentences until at least two are done and ~20 s
-// have passed.  Per key = the median.  Written to HKCU\Software\AquaType\ComputeMeasure and printed as one JSON line;
+// have passed.  Per key = the median.  Written to HKCU\Software\AquaDuo\ComputeMeasure and printed as one JSON line;
 // exit 0 when saved.  The settings app runs it for 「重新量測」, with the engine stopped.
 namespace measure {
 const char* const kWarm = "fu/31831l4el4ru4eo3ji3";                 // packaging/check/sentences.tsv's key strings
@@ -1035,7 +1035,7 @@ static int run_measure(const Args& a) {
     log("[measure] " + out.dump());
     return saved ? 0 : 1;
 }
-// ---- AquaTypeEngine --command measure-status: the stored measurement, for the installer's 量測 page
+// ---- AquaDuoEngine --command measure-status: the stored measurement, for the installer's 量測 page
 // (windows/docs/installer-spec.md §6.4), which leaves 「現在量測」 unchecked when this user's machine was measured and
 // its CPU and GPUs are still the ones it was measured on.  The GPU names are DXGI's, which the installer's script cannot
 // get, so the engine says it.  One JSON line - measured, and when it is: cpu_ms, gpu_ms (0: the GPU could not be used),
@@ -1052,7 +1052,7 @@ static int run_measure_status() {
     return 0;
 }
 
-// ---- AquaTypeEngine --command english-check --sentences S --english-words E: how much 英文補完 helps, over sentences of
+// ---- AquaDuoEngine --command english-check --sentences S --english-words E: how much 英文補完 helps, over sentences of
 // Chinese with English in them (packaging/check/english_sentences.txt), typed a letter at a time by someone who takes the
 // suggestion as soon as it is the word meant.  A word costs its letters, or the letters typed until then and the Tab (Shift
 // is not counted, nor reading the suggestion).  Twice: with the common words only (nothing learned yet), and with every
@@ -1114,10 +1114,10 @@ static int run_english_check(const Args& a) {
 
 static int run(int argc, char** argv) {
     Args a(argc, argv);
-    if (a.flags.count("--version")) { std::printf("AquaTypeEngine %s\n", aq_version()); return 0; }
+    if (a.flags.count("--version")) { std::printf("AquaDuoEngine %s\n", aq_version()); return 0; }
     if (const char* p = a.get("--check-char-coverage")) { CharKeyIndex idx(widen(p)); auto gaps = idx.coverage_gaps();
         std::printf("{\"chars\":%zu,\"missing\":%zu,\"ok\":%s}\n", idx.count, gaps.size(), gaps.empty() ? "true" : "false"); return gaps.empty() ? 0 : 1; }
-    // The pipe engine is the installed one: the person's settings (AquaTypeSettings.exe) choose the pronunciation pairs and
+    // The pipe engine is the installed one: the person's settings (AquaDuoSettings.exe) choose the pronunciation pairs and
     // the dictionary weight, unless the environment already does (evaluation runs).
     // Below normal (windows/docs/compute-device-spec.md §5.2): a game or whatever else the person is doing gets the CPU
     // first, and a busy machine shows the candidates a little later.  The Mac's engine runs at user-interactive QoS, but
@@ -1180,5 +1180,5 @@ int wmain(int argc, wchar_t** wargv) {
     // even to read it; this one others can read (or follow) meanwhile, as on the Mac.
     for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--log") {
         if (_wfreopen(widen(argv[i + 1]).c_str(), L"a", stderr)) { std::setvbuf(stderr, nullptr, _IONBF, 0); SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(_fileno(stderr))); } }
-    try { return run(argc, argv); } catch (const std::exception& e) { log(std::string("AquaTypeEngine failed: ") + e.what()); return 1; }
+    try { return run(argc, argv); } catch (const std::exception& e) { log(std::string("AquaDuoEngine failed: ") + e.what()); return 1; }
 }

@@ -80,7 +80,7 @@ bool Settings::save() const {
     RegCloseKey(k); return ok;
 }
 
-static const wchar_t kPunctMemoryKey[] = L"Software\\AquaType\\PunctuationMemory";
+static const wchar_t kPunctMemoryKey[] = L"Software\\AquaDuo\\PunctuationMemory";
 static std::wstring wide_ascii(const std::string& s) { return std::wstring(s.begin(), s.end()); }
 std::wstring punctuation_memory(const std::string& key) {
     wchar_t buf[16]; DWORD n = sizeof buf;

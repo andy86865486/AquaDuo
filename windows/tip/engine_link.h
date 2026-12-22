@@ -1,4 +1,4 @@
-// The text service's connection to the engine: the per-user named pipe of AquaTypeEngine --command serve-pipe, accepted
+// The text service's connection to the engine: the per-user named pipe of AquaDuoEngine --command serve-pipe, accepted
 // only when it is this user's engine that serves it (identity.h).  The engine is started (windowless, detached) when the
 // pipe is not there and this app runs at the user's ordinary level; replies are read on a thread of their own and
 // handed to the composer through a queue, with an optional window message to say one has arrived.

@@ -1,4 +1,6 @@
-# AquaType Windows：安裝精靈（Setup.exe）規格
+# AquaDuo：安裝精靈（Setup.exe）規格
+
+（2026-12-22 之前叫 AquaType，識別碼、資料夾和程式檔名都是那時換的；下面的測試記錄也是用舊名稱做的。）
 
 狀態：設計談定於 2026-12-21，同一天做好，commit 在 branch `windows`（2026-12-21 以前叫 `windows-onnx`；032122c，已 push 到使用者的 fork），在這台
 Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三個不通過（移除後要重新開機才能重裝、沒有歡迎頁、說明頁的按鈕是
@@ -7,17 +9,17 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 實機裝過。i5-3570 那台還沒測。2026-12-22 修了「更新時檔案使用中」（§6.2），預覽版測過，也用測試安裝檔實機更新過一次（§8）。第 1–5 節是談定的設計，第 6 節是實作時決定的事，第 7 節是已知限制。
 
 程式在哪裡：
-- `windows/install/AquaType.iss`：Inno Setup 腳本（頁面、安裝、量測、移除）。
+- `windows/install/AquaDuo.iss`：Inno Setup 腳本（頁面、安裝、量測、移除）。
 - `windows/install/build_setup.ps1`：打包的人執行，先跑 `stage.ps1`，再跑 Inno Setup 的編譯器 `ISCC.exe`，輸出到 `dist\`。
 - `windows/install/user.ps1`：每個使用者自己的步驟（鍵盤清單、登入時啟動、環境變數；移除時也可以刪個人記憶、設定和記錄檔）。
   安裝精靈、`install.ps1`、`uninstall.ps1` 共用這一份。
 - `windows/install/setup-license.txt`：「授權合約」頁的內容（要選「我同意」才能安裝），也裝成 `licenses\LICENSE-AGREEMENT.txt`。
 - `windows/install/legal/`：Windows 版的 `NOTICE.txt` 和 `THIRD-PARTY-LICENSES.txt`（Mac 的在 `packaging/legal/`，不動）。
-- 引擎多一個指令 `AquaTypeEngine --command measure-status`（§6.4），給量測頁判斷要不要重新量測。
+- 引擎多一個指令 `AquaDuoEngine --command measure-status`（§6.4），給量測頁判斷要不要重新量測。
 
 ## 1. 為什麼要做
 
-- 現在的安裝方式：在 repo 裡跑 `stage.ps1` 做出 `dist\AquaType-win`，把整個資料夾複製到目標電腦，再用系統管理員身分的
+- 現在的安裝方式：在 repo 裡跑 `stage.ps1` 做出 `dist\AquaDuo-win`，把整個資料夾複製到目標電腦，再用系統管理員身分的
   PowerShell 執行 `install.ps1`。只有開發的人做得到。
 - 運算方式「自動」要靠一次量測（`compute-device-spec.md` §4.1）。設計上是在安裝時量，請使用者先關掉遊戲；到現在只有
   設定 App 的「重新量測」按鈕。
@@ -34,13 +36,13 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
   `Default.isl` 一致。2026-12-21 經使用者同意下載，放在 `windows/install/inno/`（來源、SHA256 寫在那裡的 README），打包不用上網。
   授權跟 Inno Setup 相同。
 - Inno Setup 的授權（`license.txt`）允許任何用途免費使用、散布做出來的安裝程式，不要求在產品裡標示。6.x 新版起，作者另外
-  請商業使用者購買商業授權（編譯器會印「Non-commercial use only」）；AquaType 的模型本身就限非商業用途，這裡不需要。
+  請商業使用者購買商業授權（編譯器會印「Non-commercial use only」）；AquaDuo 的模型本身就限非商業用途，這裡不需要。
 - 打包：`powershell -File windows\install\build_setup.ps1`
   - 先跑 `stage.ps1`（預設 `-Build windows\build-ort`，WebGPU 元件用 `..\webgpu-release\`，照舊檢查 SHA256），再跑 `ISCC`。
   - 版本號取自 `packaging/build_app.sh` 的 `VERSION`（只讀，Mac 和 Windows 同一個版本號）。
-  - 打包前檢查解碼器的版本（`AquaTypeEngine --version`）是不是這個 tree 的 commit、沒有未 commit 的修改，不是就出警告
+  - 打包前檢查解碼器的版本（`AquaDuoEngine --version`）是不是這個 tree 的 commit、沒有未 commit 的修改，不是就出警告
     （2026-12-22 起；解碼器的版本號每次建置時重算，`decoder/native/cpu/aq_version.cmake`）。發 release 時不能有這個警告。
-  - 輸出 `dist\AquaType-<版本>-Setup.exe`，檔名只有 ASCII，跟 Mac 的 `AquaType-<版本>.pkg` 一樣。
+  - 輸出 `dist\AquaDuo-<版本>-Setup.exe`，檔名只有 ASCII，跟 Mac 的 `AquaType-<版本>.pkg` 一樣。
   - Setup.exe、模型權重、`syl.onnx`、第三方 DLL 都不進 repo（`dist\` 本來就不在 repo 裡）。
   - ISCC 偶爾在最後寫 Setup.exe 的圖示時失敗（`EndUpdateResource failed ... (110)`，它自己建議把輸出資料夾排除在防毒
     之外），再編一次就好（2026-12-21 遇到一次）。
@@ -49,7 +51,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 
 照 Mac 的 `.pkg`（`packaging/build_pkg.sh`）：歡迎 → 授權合約（要選「我同意」）→ 安裝 → 量測 → 完成。
 
-1. **歡迎**：AquaType 是什麼、系統需求、隱私權（完全離線）。跟 Mac 的歡迎頁同樣內容，改成 Windows 的說法。
+1. **歡迎**：AquaDuo 是什麼、系統需求、隱私權（完全離線）。跟 Mac 的歡迎頁同樣內容，改成 Windows 的說法。
    Inno Setup 6 預設跳過歡迎頁，要設 `DisableWelcomePage=no`（第一版漏了，實機測試發現）。版本號用 ISPP 的
    `{#AppVersion}` 寫進去：Inno Setup 的訊息只認得 `[name]`、`[name/ver]`，不認得 `[ver]`（重測發現）。
 2. **授權合約**（`setup-license.txt`，用 Inno Setup 的 `LicenseFile`）：要選「我同意」才能按「安裝」（§6.3）。預設選的是
@@ -68,18 +70,18 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
          2026-12-21 改用不帶它的 0.5.0，`compute-device-spec.md` §6）。DirectXShaderCompiler：LLVM Release License（NCSA）和
          MIT。詞庫資料：各來源的授權（小麥注音、教育部辭典、Rime 地球拼音（LGPL-3.0）等）。全文和完整出處在 `licenses\`。
      - 第二條：模型（`data\decoder` 裡的注音模型和語言模型）CC BY-NC 4.0，只限非商業用途。
-     - 第三條：Microsoft 元件（`vcomp140.dll`）的條款，只套在這個檔案：授權不是出售、只能作為 AquaType 的一部分使用（可以
-       連同 AquaType 轉散布，接收的人也要同意）、不得規避技術限制或還原工程、不得移除聲明、守法和出口法規、依現狀提供、
+     - 第三條：Microsoft 元件（`vcomp140.dll`）的條款，只套在這個檔案：授權不是出售、只能作為 AquaDuo 的一部分使用（可以
+       連同 AquaDuo 轉散布，接收的人也要同意）、不得規避技術限制或還原工程、不得移除聲明、守法和出口法規、依現狀提供、
        損害賠償最多 5 美元直接損害；當地法律給的更多權利不受影響。對應 Community 授權的 Scope of License、Support、
        Export Restrictions、Disclaimer of Warranty、Limitation on Damages。
-     - 第四條：AquaType 的免責聲明。
+     - 第四條：AquaDuo 的免責聲明。
      - 附註（不屬於條款）：安裝位置、移除方式（原本「說明與授權」頁的兩段）。
    - 同一份文字裝到 `licenses\LICENSE-AGREEMENT.txt`（`stage.ps1`），之後還看得到。
    - **安靜安裝**（`/SILENT`、`/VERYSILENT`）不顯示這一頁，Inno Setup 視為同意。
    - Mac 的說明裡有、Windows 沒有的拿掉：MLX、librime（Windows 版沒有這兩個）。
 3. **安裝**：做的事跟 `install.ps1` 一樣（§4）。
 4. **量測這台電腦**（§5）。
-5. **完成**：量測結論、怎麼開始用、什麼時候要登出再登入；勾選框「開啟 AquaType 設定」。沒有「上一步」：量測頁在安裝
+5. **完成**：量測結論、怎麼開始用、什麼時候要登出再登入；勾選框「開啟 AquaDuo 設定」。沒有「上一步」：量測頁在安裝
    之後，Inno Setup 會顯示它，按了只會回去再量一次，所以藏起來（量測頁也藏）。
 
 ## 4. 安裝做的事
@@ -87,22 +89,22 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 跟 `install.ps1` 一樣，分兩種：
 
 全機的（安裝精靈本身，以系統管理員身分做）：
-1. 先移開安裝資料夾裡的引擎程式（`AquaTypeEngine.exe`），再停掉從那裡執行的引擎，不碰別處的（例如開發用的
+1. 先移開安裝資料夾裡的引擎程式（`AquaDuoEngine.exe`），再停掉從那裡執行的引擎，不碰別處的（例如開發用的
    `windows\build-ort\`）。`install.ps1` 只停、不先移開（§6.2）。
 2. 會被佔用的檔案（文字服務 DLL 64 和 32 位元、引擎、解碼器（`aquadecoder.dll` 和它挑的 `_avx2`／`_avx`／`_sse` 三個版本）、
    `vcomp140.dll`、`onnxruntime.dll`、設定 App、WebGPU 的 DLL，以及以前的測試版留下的 `webgpu\D3D12\`）刪不掉就改名成 `<檔名>.old-<時間>` 放一邊；以前留下、現在沒人用的 `.old-*` 刪掉。清單跟 `install.ps1` 相同。
-3. 複製檔案到 `%ProgramFiles%\AquaType`，`AquaTypeEngine.exe` 最後才放（§6.2）。
+3. 複製檔案到 `%ProgramFiles%\AquaDuo`，`AquaDuoEngine.exe` 最後才放（§6.2）。
 4. 註冊文字服務 DLL，64 位元和 32 位元（Inno Setup 的 `regserver`，等於 regsvr32）。64 位元失敗就停；32 位元失敗只記錄
-   （32 位元的程式不能用 AquaType），跟 `install.ps1` 一樣。移除時的反註冊不交給 Inno Setup（§6.6）。
-5. 開始功能表的「AquaType 設定」（所有使用者，`%ProgramData%\Microsoft\Windows\Start Menu\Programs`）。
+   （32 位元的程式不能用 AquaDuo），跟 `install.ps1` 一樣。移除時的反註冊不交給 Inno Setup（§6.6）。
+5. 開始功能表的「AquaDuo 設定」（所有使用者，`%ProgramData%\Microsoft\Windows\Start Menu\Programs`）。
 
 使用者自己的（`user.ps1 -Install`，用 `ExecAsOriginalUser` 以**執行 Setup 的那個使用者**身分跑，不是按 UAC 的系統管理員）：
 6. 清掉使用者環境變數 `AQ_SYL_GPU`、`AQ_SYL_GPU_EP`（舊的切換工具留下的）。
-7. 把「AquaType 注音」加到這個使用者的鍵盤（`InstallLayoutOrTip("0404:{clsid}{profile}")`）。
-8. 登入時啟動引擎（`HKCU\...\Run` 的 `AquaTypeEngine`）。
+7. 把「AquaDuo 注音」加到這個使用者的鍵盤（`InstallLayoutOrTip("0404:{clsid}{profile}")`）。
+8. 登入時啟動引擎（`HKCU\...\Run` 的 `AquaDuoEngine`）。
 
 不做的事（跟 `install.ps1` 一樣）：
-- 不啟動引擎。切換到 AquaType 時文字服務會啟動它（以一般權限），以後每次登入也會。
+- 不啟動引擎。切換到 AquaDuo 時文字服務會啟動它（以一般權限），以後每次登入也會。
 - 不改任何設定。運算方式、標點等等維持原樣，第一次裝就是預設值。
 
 `install.ps1`、`uninstall.ps1` 照樣能用（開發用），使用者自己的步驟改成呼叫同一份 `user.ps1`。
@@ -112,9 +114,9 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 - 頁面文字跟設定 App 的「重新量測」一樣：量測約需一分鐘；請先關掉遊戲、影片和其他正在跑的程式，量的時候不要操作電腦，
   不然結果會不準。
 - 勾選框「現在量測（建議）」，預設勾選。可以不量，之後在設定 App 的「效能」按「重新量測」。
-- 量測：以執行 Setup 的使用者身分跑 `AquaTypeEngine.exe --command measure --decoder-dir "<安裝資料夾>\data\decoder"`
-  （加 `--log` 寫到那個使用者的 `%LOCALAPPDATA%\AquaType\engine.log`，跟設定 App 一樣），這樣結果才會寫進**那個使用者的**
-  `HKCU\Software\AquaType\ComputeMeasure`。
+- 量測：以執行 Setup 的使用者身分跑 `AquaDuoEngine.exe --command measure --decoder-dir "<安裝資料夾>\data\decoder"`
+  （加 `--log` 寫到那個使用者的 `%LOCALAPPDATA%\AquaDuo\engine.log`，跟設定 App 一樣），這樣結果才會寫進**那個使用者的**
+  `HKCU\Software\AquaDuo\ComputeMeasure`。
   - 先停掉安裝資料夾裡的引擎（文字服務可能在安裝後又把它叫起來了），量完不必再啟動它（§4 最後）。
   - 量的時候顯示一個會動的進度條（Inno Setup 的 marquee 進度頁），視窗不會凍住。
   - 量測印一行 JSON（`cpu_ms`、`gpu_ms`、`choice`…），存檔成功時結束碼是 0。
@@ -141,13 +143,13 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
   不能用。改成 `install.ps1` 的作法：複製前把這些檔案改名放一邊（Pascal Script）。
 - 已經開著的程式繼續用舊的 DLL，直到程式重開。完成頁說明這一點。
 - 引擎要先移開程式、再停，新的最後才放（2026-12-22，`CloseEngine` 和 `[Files]` 的順序）。只停一次不夠：每個載入了文字服務的
-  程式，發現引擎的 pipe 不在而 `AquaTypeEngine.exe` 在，就會把它叫起來（`engine_link.cpp` 的 `prestart`、`connect`）。引擎開著
+  程式，發現引擎的 pipe 不在而 `AquaDuoEngine.exe` 在，就會把它叫起來（`engine_link.cpp` 的 `prestart`、`connect`）。引擎開著
   字典檔時只允許別人讀，那個檔案就不能刪、也不能改名，Setup 停在「檔案正由另一個程序使用」；按「重試」也沒用，因為要
   先重新解壓縮，引擎早就又被叫起來了。2026-12-22 實機更新時就是這樣：10:21:05 停掉引擎，10:21:06 放好新的引擎，
   10:21:18 Claude 桌面程式把它叫起來，10:21:25 換不掉字典檔。
-  - 沒有 `AquaTypeEngine.exe` 就沒有東西可以叫起來，舊版的文字服務也一樣，所以只要改安裝腳本。順序不能反過來：停掉之後、
+  - 沒有 `AquaDuoEngine.exe` 就沒有東西可以叫起來，舊版的文字服務也一樣，所以只要改安裝腳本。順序不能反過來：停掉之後、
     移開之前的半秒裡，引擎也會被叫起來（測試時就發生了）。執行中的引擎改名後，WMI 仍然用原本的名稱列出，所以找得到。
-  - 這也讓「AquaTypeEngine.exe - 應用程式無法正確啟動」（0xc0000034、0xc0000135）的視窗不再出現：那是引擎程式還在、它的
+  - 這也讓「AquaDuoEngine.exe - 應用程式無法正確啟動」（0xc0000034、0xc0000135）的視窗不再出現：那是引擎程式還在、它的
     DLL 已經移走時被叫起來，Windows 直接跳給使用者看的。更新失敗、Setup 退回之後，舊的作法會留下這個狀態，每次叫引擎都跳。
   - 不用的作法：複製資料檔前再停一次（解壓縮一個大檔要好幾秒，那段時間又會被叫起來）；把資料檔改名放一邊（引擎開著時不能改名）。
   - 複製的那段時間（這台約 20 秒）打字只有注音，裝完後引擎自己恢復。
@@ -157,7 +159,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
   （`PreviousInstallCompleted`），第一版就是這樣讓「移除後馬上重裝」一定要先重開。
 
 ### 6.3 固定安裝位置，少幾頁
-- 安裝位置固定在 `%ProgramFiles%\AquaType`，不顯示選資料夾的頁面（`install.ps1` 也是固定的，Mac 也是）。
+- 安裝位置固定在 `%ProgramFiles%\AquaDuo`，不顯示選資料夾的頁面（`install.ps1` 也是固定的，Mac 也是）。
 - 不顯示開始功能表資料夾的頁面（捷徑直接放在「程式集」，跟 `install.ps1` 一樣，更新時不會多一個）。
 - 不顯示「準備安裝」頁：「授權合約」頁（原本是「說明與授權」頁）的按鈕直接是「安裝」。`DisableReadyPage=yes` 不會自己改按鈕的字（文件明寫），
   要在 `CurPageChanged` 改（第一版漏了，實機測試發現）。
@@ -168,7 +170,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 ### 6.4 引擎的 `--command measure-status`
 - 量測頁要知道：量過沒有、上次的結果、硬體變了沒有。顯示卡名稱是 DXGI 列出來的，Pascal Script 拿不到同樣的名稱
   （WMI 的顯示卡清單不一樣，會多出虛擬顯示卡），所以讓引擎說：
-  `AquaTypeEngine --command measure-status` 印一行 JSON：`measured`、`cpu_ms`、`gpu_ms`、`date`、`choice`、
+  `AquaDuoEngine --command measure-status` 印一行 JSON：`measured`、`cpu_ms`、`gpu_ms`、`date`、`choice`、
   `hardware_changed`、`setting`（目前的運算方式）。不載入模型，很快。用的是 `compute.cpp` 的同一套
   `ComputeMeasure::load()`、`hardware_changed()`、`decide_compute()`。
 - 跟量測一樣以執行 Setup 的使用者身分跑，讀的是那個使用者的 HKCU。
@@ -178,20 +180,20 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
   `cmd.exe /c "… > "%TEMP%\…json""`：`%TEMP%` 由那個使用者的 cmd 展開，寫進他自己的暫存資料夾，Setup 再讀。
 - 一般情況（自己的帳號是系統管理員，按 UAC 的「是」）兩邊是同一個帳號、同一個 `%TEMP%`。另一個帳號輸入密碼提升權限時
   （over-the-shoulder），Setup 讀不到那個檔案：量測照樣做、照樣寫進正確的 HKCU，只是完成頁改說「量測結束了，結果請到
-  AquaType 設定的『效能』查看」，量測頁的勾選框也照預設勾選。
+  AquaDuo 設定的『效能』查看」，量測頁的勾選框也照預設勾選。
 - 量測時不能用「等程式結束」的 `ExecAsOriginalUser`：等的時候跑馬燈不一定會動。所以不等它（`ewNoWait`），每 50 ms 推一下
   跑馬燈，等 `cmd` 在量測結束時寫的 `ok`／`fail` 檔；讀不到那個檔（over-the-shoulder）時，改看量測的引擎行程（WMI）來了又走了。
 
 ### 6.6 移除
-- 「設定 > 應用程式」裡的 AquaType 執行 Inno Setup 的移除程式，取代使用者用的 `uninstall.ps1`。依序：
+- 「設定 > 應用程式」裡的 AquaDuo 執行 Inno Setup 的移除程式，取代使用者用的 `uninstall.ps1`。依序：
   1. 問：「要一併刪除你的個人記憶、設定和記錄檔嗎？」預設**不刪**（按 Enter 就是不刪）。安靜移除時不刪。
   2. 停掉安裝資料夾裡的設定 App；引擎先移開程式再停掉（§6.2），之後就不會再被叫起來，也不會把剛刪掉的個人記憶寫回去。
-  3. `user.ps1 -Uninstall`：鍵盤清單拿掉 AquaType（`InstallLayoutOrTip` 的 `ILOT_UNINSTALL`）、刪 Run 的 `AquaTypeEngine`、
-     清環境變數。選了刪除時加 `-Forget`，也刪 `%USERPROFILE%\.aquatype`、`HKCU\Software\AquaType` 和
-     `%LOCALAPPDATA%\AquaType`（引擎的 `engine.log`）。
+  3. `user.ps1 -Uninstall`：鍵盤清單拿掉 AquaDuo（`InstallLayoutOrTip` 的 `ILOT_UNINSTALL`）、刪 Run 的 `AquaDuoEngine`、
+     清環境變數。選了刪除時加 `-Forget`，也刪 `%USERPROFILE%\.aquaduo`、`HKCU\Software\AquaDuo` 和
+     `%LOCALAPPDATA%\AquaDuo`（引擎的 `engine.log`）。
   4. 反註冊文字服務：`regsvr32 /u`，64 位元用 `{sys}`、32 位元用 `{syswow64}` 的（腳本自己跑，見下面）。
   5. §4 第 2 條那些會被佔用的檔案：刪得掉就刪，
-     刪不掉就改名成 `<路徑換成底線>.old-<時間>` 搬到安裝資料夾最上層（例如 `x86_AquaTypeTSF.dll.old-…`）。
+     刪不掉就改名成 `<路徑換成底線>.old-<時間>` 搬到安裝資料夾最上層（例如 `x86_AquaDuoTSF.dll.old-…`）。
   6. Inno Setup 刪其餘的檔案、開始功能表捷徑、它自己建的資料夾。
   7. 最後清安裝資料夾裡剩下的（`ClearInstallFolder`）：子資料夾裡還在的檔案（例如以前安裝時放在 `x86\` 的 `.old-*`）一樣
      搬到最上層，子資料夾刪掉（包括從 `install.ps1` 的安裝更新時，Inno Setup 不是自己建、所以不刪的 `data\decoder` 等）。
@@ -203,7 +205,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 - 因此移除後不必重新開機，也不再問要不要重開（Inno Setup 自己沒有排任何東西到開機時）。安裝資料夾裡可能留著幾個
   `.old-*`，下次開機時消失；在那之前重裝也可以，新的安裝會先試著刪它們。
 - 反註冊時文字服務的 `DllUnregisterServer` 除了 `UnregisterProfile`、`UnregisterCategory`，也刪整個
-  `HKLM\SOFTWARE\Microsoft\CTF\TIP\{87FA8DDA…}`（64 位元的和 `WOW6432Node` 的各刪各的）：只靠那兩個呼叫，實機測試看到
+  `HKLM\SOFTWARE\Microsoft\CTF\TIP\{145D04D2…}`（64 位元的和 `WOW6432Node` 的各刪各的）：只靠那兩個呼叫，實機測試看到
   `Category` 和空的 `LanguageProfile\0x00000404` 留著，重開機也不會清。`uninstall.ps1` 用同樣的 regsvr32，一樣受益。
 - Inno Setup 的移除程式**不支援** `ExecAsOriginalUser`（文件：「not supported at uninstall time」），`[UninstallRun]` 也沒有
   `runasoriginaluser`。所以移除時使用者自己的步驟是在提升權限後的移除程式裡跑：一般情況是同一個帳號，結果正確；
@@ -222,11 +224,11 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 - 從舊的腳本安裝更新時，安裝資料夾裡的 `LICENSE-MLX.txt` 會被刪掉。
 
 ### 6.8 其他
-- 預設不勾「開啟 AquaType 設定」：下一步是按 Win＋空白鍵，不是開設定；量測結果完成頁已經顯示了。
+- 預設不勾「開啟 AquaDuo 設定」：下一步是按 Win＋空白鍵，不是開設定；量測結果完成頁已經顯示了。
 - 安裝記錄：`SetupLogging=yes`，每次安裝在 `%TEMP%` 留一個 `Setup Log *.txt`，實機測試出問題時看得到每一步。
   移除也一樣（`UninstallLogging=yes`，從「設定 > 應用程式」移除時在 `%TEMP%` 留 `Uninstall Log *.txt`）。
-- 移除程式在「設定 > 應用程式」顯示為「AquaType」，圖示用設定 App 的（AquaType 的圖示）。
-- `AppId` 固定為 `{9E00CCBC-591A-4976-8923-9B1427D759AE}`，以後每個版本都要用同一個，更新才會認得。
+- 移除程式在「設定 > 應用程式」顯示為「AquaDuo」，圖示用設定 App 的（AquaDuo 的圖示）。
+- `AppId` 固定為 `{C2BF792F-84A5-4362-B95C-1EA9C3A280A0}`，以後每個版本都要用同一個，更新才會認得。
 
 ## 7. 已知限制（只記錄，這次不解決）
 
@@ -248,7 +250,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 - D3D12 Agility SDK：2026-12-21 查過，0.6.0 附的預覽版授權禁止散布，`ThirdPartyNotices.txt` 也沒涵蓋。改用不帶它的
   WebGPU plugin 0.5.0，安裝包不再附 `webgpu\D3D12\`，更新時刪掉舊的（`[InstallDelete]`）。說明頁的 MIT 照舊正確。
 - 移除程式要求系統管理員權限，所以從「設定 > 應用程式」移除時也會跳 UAC。
-- 移除時還被載入的文字服務 DLL，以 `.old-*` 留在 `%ProgramFiles%\AquaType`，下次開機才消失（§6.6）。
+- 移除時還被載入的文字服務 DLL，以 `.old-*` 留在 `%ProgramFiles%\AquaDuo`，下次開機才消失（§6.6）。
 - 「開機時刪除」的清單（`PendingFileRenameOperations`）裡，每次移除都會多幾筆：還沒刪掉的 `.old-*` 會重複排，安裝資料夾
   本身也排一筆。移除後又重裝時，那筆「刪除安裝資料夾」還在，開機時資料夾不是空的，Windows 會略過（Inno Setup 自己排
   資料夾也是這樣）。重開後是否如此，要在下次自然重開機時確認（重測的 R5）。
@@ -258,15 +260,15 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 ## 8. 驗證
 
 2026-12-21，這台 Xeon（Windows 11 26200）：
-- 建置：`cmake --build windows\build-ort --target composer_test AquaTypeTSF AquaTypeSettings AquaTypeEngine aq_decoder_copy`
-  （code page 950）；`composer_test` 76/76。`AquaTypeEngine --command measure-status` 印出
+- 建置：`cmake --build windows\build-ort --target composer_test AquaDuoTSF AquaDuoSettings AquaDuoEngine aq_decoder_copy`
+  （code page 950）；`composer_test` 76/76。`AquaDuoEngine --command measure-status` 印出
   `{"measured":true,"setting":0,"cpu_ms":89,"gpu_ms":112,"date":"2026-12-20","choice":"cpu","hardware_changed":false}`，0.27 秒。
-- `build_setup.ps1`：要裝的資料夾 354 MB，`dist\AquaType-0.9.0-Setup.exe` **224 MB**（234,820,820 bytes），`lzma2/max`
+- `build_setup.ps1`：要裝的資料夾 354 MB，`dist\AquaDuo-0.9.0-Setup.exe` **224 MB**（234,820,820 bytes），`lzma2/max`
   加 solid 壓縮，ISCC 花 **74 秒**，沒有警告。
 - 試跑（`/DPreview=<資料夾>` 編出不需要系統管理員的版本，裝到 scratchpad，`/VERYSILENT`）：
   - 檔案完整（`install.ps1`／`uninstall.ps1` 沒有裝，`user.ps1` 有；`licenses\` 是 Windows 版的 NOTICE，沒有 MLX）。
   - `measure-status` 以使用者身分透過 `cmd` 跑，輸出從 `%TEMP%` 讀回、解析正確。
-  - 更新情境：安裝資料夾裡的引擎正在跑、`AquaTypeTSF.dll` 被另一個行程載入。Setup 只停掉那個引擎（真正安裝在
+  - 更新情境：安裝資料夾裡的引擎正在跑、`AquaDuoTSF.dll` 被另一個行程載入。Setup 只停掉那個引擎（真正安裝在
     Program Files 的引擎沒被碰），DLL 改名成 `.old-<時間>`；載入的行程結束後再裝一次，`.old-*` 被刪掉。
   - 安靜安裝不量測。
 - 沒在這台試的（要 UAC 或圖形介面，交給實機測試）：註冊文字服務、`user.ps1` 以原本使用者身分執行、各頁的版面、量測頁的
@@ -284,7 +286,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 修正（同一天，§3、§6.2、§6.3、§6.6）之後：
 - 建置（文字服務 64 和 32 位元都重編）；`composer_test` 76/76；Setup.exe 224 MB，ISCC 70 秒，沒有警告。
 - 預覽版試跑：歡迎頁的字放得下（這台的 DPI 下需要 305 px，有 319 px）。安裝後用兩個行程載入 64、32 位元的
-  `AquaTypeTSF.dll`，再放一個載入中的舊 `.old-*` 在 `webgpu\`，然後移除：兩個 DLL 改名搬到最上層，舊的也搬上來，子資料夾
+  `AquaDuoTSF.dll`，再放一個載入中的舊 `.old-*` 在 `webgpu\`，然後移除：兩個 DLL 改名搬到最上層，舊的也搬上來，子資料夾
   都刪掉；Inno Setup 記錄「Removed all? Yes」「Need to restart Windows? No」，沒有問要不要重開。（排到開機時刪除那一步在
   預覽版因為沒有系統管理員權限而失敗，是預期的。）
 
@@ -298,9 +300,9 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
   - 記錄裡 Inno Setup 另外又反註冊了一次（檔案已經不在，失敗、不影響）：來自第一版 Setup 寫的移除記錄（`regserver`，
     記錄是累加的）。從新版裝起的那次移除（下一條）沒有這兩行，所以只有從第一版測試版更新的才會有。
 - 移除後不重開、馬上重裝：直接進到安裝，記錄裡沒有 `Found pending rename or delete`。記事本打「謝謝你」標著「記憶」。
-- 移除並刪除（使用者先備份）：`.aquatype`、`HKCU\Software\AquaType`、`%LOCALAPPDATA%\AquaType` 都刪了；不重開又重裝也
+- 移除並刪除（使用者先備份）：`.aquaduo`、`HKCU\Software\AquaDuo`、`%LOCALAPPDATA%\AquaDuo` 都刪了；不重開又重裝也
   直接裝好。之後照備份還原，跟備份逐字相同。
-- 還沒看：重開機後 `.old-*` 消失、AquaType 還在而且能打字（R5，等下次自然重開機）。
+- 還沒看：重開機後 `.old-*` 消失、AquaDuo 還在而且能打字（R5，等下次自然重開機）。
 - 附帶觀察（不是安裝精靈的事）：還原個人記憶時，還載入著文字服務的程式會立刻把引擎叫起來，讀到還原前的空資料；
   還原後要再停一次引擎。
 
@@ -314,11 +316,11 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 更新時「檔案使用中」的修正，2026-12-22（這台 Xeon，`/DPreview` 版裝到 scratchpad，`/VERYSILENT`；壓縮改成跟正式版一樣的
 LZMA2，讓複製花的時間接近真的）：
 - 測法：一個測試程式用文字服務自己的 `engine_link.cpp` 模擬 110 個開著的程式，大約每 0.1 秒就有一個去叫引擎，也載入安裝好的
-  `AquaTypeTSF.dll`；引擎是真的，用自己的 pipe 和資料夾，不碰安裝好的 AquaType。
+  `AquaDuoTSF.dll`；引擎是真的，用自己的 pipe 和資料夾，不碰安裝好的 AquaDuo。
 - 修正前的腳本：更新兩次都停在 `dictionary_fallback.v1.aqds`（代碼 32）然後退回，跟實機一樣。
 - 修正後，複製期間都有程式在叫引擎：更新、同一版重裝、第一次安裝、裝在上一次更新失敗的資料夾上，都裝完了；每次 34 個檔案跟
   要裝的逐一比對相同；從停掉舊引擎到放好新引擎，沒有任何引擎啟動；裝完約 0.2 秒後新的引擎就被叫起來。
-- 移除：引擎停掉後沒有再啟動，資料夾只剩還被載入的 `AquaTypeTSF.dll.old-…`（預覽版沒有權限排到開機時刪除，是預期的）；
+- 移除：引擎停掉後沒有再啟動，資料夾只剩還被載入的 `AquaDuoTSF.dll.old-…`（預覽版沒有權限排到開機時刪除，是預期的）；
   沒有程式載入時資料夾整個消失，馬上重裝也裝得完。
 - 正式版的腳本編譯過（`/O-`，不產生檔案），沒有警告。
 - 錯誤視窗（第一輪測試時在畫面上跳出過一次 0xc0000034），另外測一輪：每 0.08 秒強制啟動一次引擎，已經有引擎在跑也照樣

@@ -1,8 +1,8 @@
 // 運算方式 (windows/docs/compute-device-spec.md): where the syllable model runs - the CPU or the GPU - and why.  Shared by
-// the engine, which decides and says what it did, and AquaTypeSettings.exe, which shows it and measures the machine.
-//   HKCU\Software\AquaType\ComputeDevice   the person's choice (Settings::compute_device): 0 自動, 1 CPU, 2 顯示卡
-//   HKCU\Software\AquaType\ComputeMeasure  the measurement (§4.1-4.2): written by AquaTypeEngine --command measure
-//   HKCU\Software\AquaType\ComputeState    what the running engine does and why: written by the engine at start and on
+// the engine, which decides and says what it did, and AquaDuoSettings.exe, which shows it and measures the machine.
+//   HKCU\Software\AquaDuo\ComputeDevice   the person's choice (Settings::compute_device): 0 自動, 1 CPU, 2 顯示卡
+//   HKCU\Software\AquaDuo\ComputeMeasure  the measurement (§4.1-4.2): written by AquaDuoEngine --command measure
+//   HKCU\Software\AquaDuo\ComputeState    what the running engine does and why: written by the engine at start and on
 //                                          each change, read by the settings app
 #pragma once
 #include <string>

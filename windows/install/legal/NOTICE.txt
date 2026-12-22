@@ -1,7 +1,19 @@
-AquaType for Windows
-Copyright (c) 2026 Dio Hsieh
+AquaDuo
+Copyright (c) 2026 Dio Hsieh and contributors
 
-AquaType is made of parts under different licences.  The full text of every licence
+AquaDuo is a modified version of AquaType (https://github.com/dio7153/AquaType) by Dio
+Hsieh, whose model, dictionaries and way of decoding it uses.  The Windows version - the
+text service, the settings window, the engine in C++ and the decoder for the CPU - was
+first written by irisgameparadise, the author of 會意注音 Huiyi
+(https://github.com/irisgameparadise/huiyi), and became part of AquaType in October 2026
+(https://github.com/dio7153/AquaType/pull/3).  AquaDuo has changed it since December 2026,
+and has taken over later fixes from Huiyi.  What was changed, and when, is in the history
+of the source code (https://github.com/andy86865486/AquaType).
+
+AquaDuo is not an official version of AquaType or of Huiyi, and is not endorsed by their
+authors.
+
+AquaDuo is made of parts under different licences.  The full text of every licence
 named here is in this folder: LICENSE-GPL-3.0.txt, LICENSE-LGPL-3.0.txt,
 LICENSE-Apache-2.0.txt, LICENSE-CC-BY-NC-4.0.txt, LICENSE-onnxruntime.txt (with
 ThirdPartyNotices-onnxruntime.txt), webgpu\ and dxc\, and THIRD-PARTY-LICENSES.txt
@@ -10,24 +22,24 @@ LICENSE-AGREEMENT.txt is the agreement accepted when installing (in Traditional
 Chinese): the terms Microsoft asks for vcomp140.dll (section 3 below) and the model's
 non-commercial licence.  It adds no restriction to any other part.
 
-1. The text service and the settings window (AquaTypeTSF.dll, x86\AquaTypeTSF.dll
-   and AquaTypeSettings.exe) carry the input method of AquaType for Mac - a modified
+1. The text service and the settings window (AquaDuoTSF.dll, x86\AquaDuoTSF.dll
+   and AquaDuoSettings.exe) carry the input method of AquaType for Mac - a modified
    version of Squirrel (https://github.com/rime/squirrel) by 佛振 (Lotem) and the
    Squirrel contributors - over to Windows, and are distributed under the GNU
    General Public License version 3 (LICENSE-GPL-3.0.txt).  The complete
    corresponding source code is published with each release.
 
-2. The AquaType engine and the neural decoder (AquaTypeEngine.exe, aquadecoder.dll,
+2. The AquaDuo engine and the neural decoder (AquaDuoEngine.exe, aquadecoder.dll,
    aquadecoder_avx2.dll, aquadecoder_avx.dll and aquadecoder_sse.dll) are licensed
    under the Apache License, Version 2.0.  The engine is a separate program that the text service
    starts and talks to over a pipe.
 
-   The trained model (data\decoder\, with syl.onnx, its syllable part for ONNX
-   Runtime) is licensed under the Creative Commons Attribution-NonCommercial 4.0
-   International licence (LICENSE-CC-BY-NC-4.0.txt): it may be used, shared and
-   adapted for non-commercial purposes, with attribution.  Some of the text it was
-   trained on is licensed for non-commercial use only.  The model was trained from
-   scratch; no pretrained model was used.
+   The trained model is AquaType's, by Dio Hsieh (data\decoder\, with syl.onnx, its
+   syllable part converted to ONNX), and is licensed under the Creative Commons
+   Attribution-NonCommercial 4.0 International licence (LICENSE-CC-BY-NC-4.0.txt): it may
+   be used, shared and adapted for non-commercial purposes, with attribution.  Some of
+   the text it was trained on is licensed for non-commercial use only.  The model was
+   trained from scratch; no pretrained model was used.
 
 3. Libraries the engine and the decoder run on, each under its own licence:
    - ONNX Runtime (https://github.com/microsoft/onnxruntime, onnxruntime.dll),
@@ -84,7 +96,7 @@ non-commercial licence.  It adds no restriction to any other part.
      (MIT License)
 
 5. The common English words 英文補完 offers (data\english_words.txt), and the words it
-   suggests nothing for (data\english_whole.txt), are AquaType's own compilation of:
+   suggests nothing for (data\english_whole.txt), are AquaDuo's own compilation of:
    - SCOWL, now the English Speller Database (https://github.com/en-wl/wordlist),
      Copyright 2000-2026 by Kevin Atkinson, under its own MIT-like licence
      (THIRD-PARTY-LICENSES.txt): which words there are and how they are written.
@@ -95,7 +107,7 @@ non-commercial licence.  It adds no restriction to any other part.
      CC BY 3.0: google-books-ngram-frequency by orgtre
      (https://github.com/orgtre/google-books-ngram-frequency) and gwordlist by
      hackerb9 (https://github.com/hackerb9/gwordlist).
-   Changed by AquaType: only the 43,500 most used words are kept, without their counts;
+   Changed by AquaDuo: only the 43,500 most used words are kept, without their counts;
    words that should not be suggested are left out, and modern names are added; the
    second file has only the beginnings of those words that are words or names themselves,
    with the syllables of Chinese names and abbreviations added.

@@ -1,6 +1,6 @@
 // composer_test: the composition state machine against the real engine (serve-pipe), with a host that records what the
 // text service would do.  Each case types keys and checks the text committed.
-//   composer_test <AquaTypeEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|clauses|sentence|english|typing]
+//   composer_test <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|clauses|sentence|english|typing]
 // english_words.txt: the common words for 英文補完's cases (by default the one beside char_to_keys.json).  The last: one part
 // of the cases, all of them without it.  Each run has an engine and a state folder of its own, so the parts can run at
 // once, in a third of the time.
@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
         std::printf("%s Shift sides and defaults\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
     }
     {   // the settings kept and read again, in a key of this run's own: the programs left alone - none stored (the default list), some, an empty list
-        const std::wstring name = L"Software\\AquaTypeComposerTest-" + std::to_wstring(GetCurrentProcessId()); HKEY mine = nullptr; RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &mine, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, mine);
+        const std::wstring name = L"Software\\AquaDuoComposerTest-" + std::to_wstring(GetCurrentProcessId()); HKEY mine = nullptr; RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &mine, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, mine);
         Settings s; s.english_completion = 2; s.english_accept = 1; bool ok = s.save() && Settings::load() == s && !Settings::load().english_skip;
         s.english_skip = std::vector<std::wstring>{L"Antigravity IDE.exe", L"\u7a0b\u5f0f.exe"}; ok = ok && s.save() && Settings::load() == s; s.english_skip = std::vector<std::wstring>{}; ok = ok && s.save() && Settings::load() == s && !Settings::load().skips(L"Code.exe");
         s.english_skip.reset(); ok = ok && s.save() && Settings::load() == s && Settings::load().skips(L"Code.exe");
@@ -127,7 +127,7 @@ int main(int argc, char** argv) {
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring state = std::wstring(tmp) + L"aq-composer-test-\u5c0f\u660e-" + std::to_wstring(GetCurrentProcessId());   // in Chinese, as a user's folder can be: what is kept there must be kept
     CreateDirectoryW(state.c_str(), nullptr); DeleteFileW((state + L"\\personal_memory.v2.tsv").c_str());
     // a pipe and a state folder of this run's own: two sessions running the test at once must not share an engine
-    const std::wstring pipe = L"\\\\.\\pipe\\AquaTypeEngine-composer-test-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring pipe = L"\\\\.\\pipe\\AquaDuoEngine-composer-test-" + std::to_wstring(GetCurrentProcessId());
     auto w = [](const char* s) { std::string t(s); return std::wstring(t.begin(), t.end()); };
     const std::wstring P = w(argv[2]);
     const std::string part = argc > 5 ? argv[5] : ""; std::string now = "keys";      // the part asked for, and the one the cases are in
@@ -220,6 +220,8 @@ int main(int argc, char** argv) {
         Key later; later.vk = VK_RETURN; later.time = GetTickCount() + 1000; if (c.wants(later)) throw 2; }, L"今天");
     check("initial + Space: the symbol", [](Composer& c, RecordingHost&) { Settings s; s.initial_symbol = true; c.set_settings(s); type(c, "1 q "); if (c.composing()) throw 1; }, L"ㄅㄆ");
     check("the bopomofo, last candidate", [](Composer& c, RecordingHost&) { Settings s; s.bopomofo_candidate = true; c.set_settings(s); type(c, "cl3"); settle(c); press(c, VK_END); press(c, VK_RETURN); }, L"ㄏㄠˇ");
+    for (const auto& [keys, text] : {std::pair{"8 ", L"ㄚ"}, {"5 ", L"ㄓ"}, {"su3cl3", L"ㄋㄧˇㄏㄠˇ"}})   // as the README says it: every symbol, and no mark for the first tone
+        check(("the bopomofo, last: " + u8(text)).c_str(), [&](Composer& c, RecordingHost&) { Settings s; s.bopomofo_candidate = true; c.set_settings(s); type(c, keys); settle(c); press(c, VK_END); press(c, VK_RETURN); }, text);
     check("CapsLock ignored when chosen", [](Composer& c, RecordingHost&) { Settings s; s.caps_english = false; c.set_settings(s); for (char ch : std::string("cl3")) { Key k; k.vk = vk_of(ch); k.caps = true; c.key(k); } settle(c); press(c, VK_RETURN); }, L"好");
     check("CapsLock: English", [](Composer& c, RecordingHost&) { Key k; k.vk = 'C'; k.caps = true; if (c.wants(k) || c.key(k) != Result::Pass) throw 1; }, L"");
     // 標點符號習慣 Windows (spec §2)
@@ -604,7 +606,7 @@ int main(int argc, char** argv) {
     box("英文模式: a word taken counts as typed", 1, [&](TextBox& b) { b.type("Vo"); if (b.offer() != L"Vorblatt") throw 1; Sleep(320); b.key(VK_SPACE, L' '); Sleep(60); if (own_words().find("Vorblatt\t2\t") == std::string::npos) throw 2;   // (not written for that alone ...)
         b.type("Quendrix Quendrix "); Sleep(60); if (own_words().find("Vorblatt\t3\t") == std::string::npos) throw 3; }, L"Vorblatt Quendrix Quendrix ");   // ... but with the next new word
     if (!skipped()) {   // keys that must not wait: no engine there (and none started), one that does not answer, a game's keys
-        const std::wstring none = L"\\\\.\\pipe\\AquaTypeEngine-nobody-" + std::to_wstring(GetCurrentProcessId()); PipeEngine e(none, EngineLaunch{L"C:\\Windows\\System32\\cmd.exe", L"/c exit"}); TextBox b(e); b.type("information about it "); const bool quick = b.slowest < 2 && b.t.word().empty();
+        const std::wstring none = L"\\\\.\\pipe\\AquaDuoEngine-nobody-" + std::to_wstring(GetCurrentProcessId()); PipeEngine e(none, EngineLaunch{L"C:\\Windows\\System32\\cmd.exe", L"/c exit"}); TextBox b(e); b.type("information about it "); const bool quick = b.slowest < 2 && b.t.word().empty();
         SilentEngine s; TextBox m(s); m.type("informatio"); const int asked = s.lines; SilentEngine g; TextBox w(g); w.tells = false; for (int i = 0; i < 50; i++) w.type("wasd"); const bool ok = quick && asked == 1 && g.lines == 0; failed += !ok;
         std::printf("%s %-46s slowest key %.2f ms with no engine; %d question to one that does not answer; %d from keys that change no text\n", ok ? "ok  " : "FAIL", "英文模式: a key never waits", b.slowest, asked, g.lines);
     }

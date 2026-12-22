@@ -28,7 +28,7 @@ static std::wstring guid_string(REFGUID g) { wchar_t s[64]; StringFromGUID2(g, s
 static std::wstring module_path() { wchar_t p[MAX_PATH]; GetModuleFileNameW(g_module, p, MAX_PATH); return p; }
 
 static HRESULT register_server() {
-    const std::wstring key = L"Software\\Classes\\CLSID\\" + guid_string(CLSID_AquaType);
+    const std::wstring key = L"Software\\Classes\\CLSID\\" + guid_string(CLSID_AquaDuo);
     HKEY k; if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr) != ERROR_SUCCESS) return E_ACCESSDENIED;
     RegSetValueExW(k, nullptr, 0, REG_SZ, (const BYTE*)kDescription, sizeof kDescription); RegCloseKey(k);
     if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, (key + L"\\InprocServer32").c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr) != ERROR_SUCCESS) return E_ACCESSDENIED;
@@ -37,7 +37,7 @@ static HRESULT register_server() {
     RegSetValueExW(k, L"ThreadingModel", 0, REG_SZ, (const BYTE*)model, sizeof model); RegCloseKey(k);
     return S_OK;
 }
-static void unregister_server() { RegDeleteTreeW(HKEY_LOCAL_MACHINE, (L"Software\\Classes\\CLSID\\" + guid_string(CLSID_AquaType)).c_str()); }
+static void unregister_server() { RegDeleteTreeW(HKEY_LOCAL_MACHINE, (L"Software\\Classes\\CLSID\\" + guid_string(CLSID_AquaDuo)).c_str()); }
 
 // Only what the service implements: no COM-less activation, no UI elements (the candidate window is drawn by the service itself).
 static const GUID kCategories[] = {GUID_TFCAT_TIP_KEYBOARD, GUID_TFCAT_DISPLAYATTRIBUTEPROVIDER, GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT, GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT, GUID_TFCAT_TIPCAP_SECUREMODE,
@@ -48,22 +48,22 @@ static HRESULT register_profile() {
     HRESULT hr = CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER, IID_ITfInputProcessorProfileMgr, (void**)&mgr);
     if (FAILED(hr)) return hr;
     const std::wstring icon = module_path();
-    hr = mgr->RegisterProfile(CLSID_AquaType, kLangId, GUID_Profile, kDescription, (ULONG)wcslen(kDescription), icon.c_str(), (ULONG)icon.size(), 0, nullptr, 0, TRUE, 0);
+    hr = mgr->RegisterProfile(CLSID_AquaDuo, kLangId, GUID_Profile, kDescription, (ULONG)wcslen(kDescription), icon.c_str(), (ULONG)icon.size(), 0, nullptr, 0, TRUE, 0);
     mgr->Release(); if (FAILED(hr)) return hr;
     ITfCategoryMgr* cat = nullptr;
     hr = CoCreateInstance(CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfCategoryMgr, (void**)&cat);
     if (FAILED(hr)) return hr;
-    for (const GUID& g : kCategories) cat->RegisterCategory(CLSID_AquaType, g, CLSID_AquaType);
+    for (const GUID& g : kCategories) cat->RegisterCategory(CLSID_AquaDuo, g, CLSID_AquaDuo);
     cat->Release(); return S_OK;
 }
 static void unregister_profile() {
     ITfInputProcessorProfileMgr* mgr = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER, IID_ITfInputProcessorProfileMgr, (void**)&mgr))) { mgr->UnregisterProfile(CLSID_AquaType, kLangId, GUID_Profile, 0); mgr->Release(); }
+    if (SUCCEEDED(CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER, IID_ITfInputProcessorProfileMgr, (void**)&mgr))) { mgr->UnregisterProfile(CLSID_AquaDuo, kLangId, GUID_Profile, 0); mgr->Release(); }
     ITfCategoryMgr* cat = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfCategoryMgr, (void**)&cat))) { for (const GUID& g : kCategories) cat->UnregisterCategory(CLSID_AquaType, g, CLSID_AquaType); cat->Release(); }
+    if (SUCCEEDED(CoCreateInstance(CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfCategoryMgr, (void**)&cat))) { for (const GUID& g : kCategories) cat->UnregisterCategory(CLSID_AquaDuo, g, CLSID_AquaDuo); cat->Release(); }
     // Those calls leave the service's own key behind - its Category subkeys and an empty LanguageProfile\0x00000404 -
     // in this process's view: the 64-bit one, or WOW6432Node's for the 32-bit DLL (installer-spec §6.6).
-    RegDeleteTreeW(HKEY_LOCAL_MACHINE, (L"SOFTWARE\\Microsoft\\CTF\\TIP\\" + guid_string(CLSID_AquaType)).c_str());
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, (L"SOFTWARE\\Microsoft\\CTF\\TIP\\" + guid_string(CLSID_AquaDuo)).c_str());
 }
 }  // namespace aqtsf
 
@@ -71,7 +71,7 @@ using namespace aqtsf;
 
 BOOL APIENTRY DllMain(HINSTANCE h, DWORD reason, LPVOID) { if (reason == DLL_PROCESS_ATTACH) { g_module = h; DisableThreadLibraryCalls(h); } return TRUE; }
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void** ppv) {
-    if (clsid != CLSID_AquaType) { *ppv = nullptr; return CLASS_E_CLASSNOTAVAILABLE; }
+    if (clsid != CLSID_AquaDuo) { *ppv = nullptr; return CLASS_E_CLASSNOTAVAILABLE; }
     return g_factory.QueryInterface(riid, ppv);
 }
 STDAPI DllCanUnloadNow() { return g_locks.load() == 0 ? S_OK : S_FALSE; }

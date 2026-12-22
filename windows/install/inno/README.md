@@ -1,6 +1,6 @@
 # Inno Setup 的正體中文語言檔
 
-`ChineseTraditional.isl`：安裝精靈（`../AquaType.iss`）的正體中文介面，Inno Setup 自己的按鈕和標題用它。
+`ChineseTraditional.isl`：安裝精靈（`../AquaDuo.iss`）的正體中文介面，Inno Setup 自己的按鈕和標題用它。
 
 - 來源：Inno Setup 官方原始碼庫 `jrsoftware/issrc` 的 `Files/Languages/ChineseTraditional.isl`，commit
   `72a1cb3303bf496058803e7cb78443f4ff0d5a6a`（2026-12-19，「Follow the Microsoft Traditional Chinese style guide」）。

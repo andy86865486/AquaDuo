@@ -7,13 +7,13 @@ namespace aqtip {
 EngineLaunch default_launch(HMODULE self) {
     wchar_t path[MAX_PATH]; GetModuleFileNameW(self, path, MAX_PATH);
     std::wstring dir = path; dir = dir.substr(0, dir.find_last_of(L'\\'));
-    EngineLaunch l; l.exe = dir + L"\\AquaTypeEngine.exe";
+    EngineLaunch l; l.exe = dir + L"\\AquaDuoEngine.exe";
     if (GetFileAttributesW(l.exe.c_str()) == INVALID_FILE_ATTRIBUTES) {      // a 32-bit copy of the text service sits in a subfolder
         std::wstring up = dir.substr(0, dir.find_last_of(L'\\'));
-        if (GetFileAttributesW((up + L"\\AquaTypeEngine.exe").c_str()) != INVALID_FILE_ATTRIBUTES) { dir = up; l.exe = dir + L"\\AquaTypeEngine.exe"; }
+        if (GetFileAttributesW((up + L"\\AquaDuoEngine.exe").c_str()) != INVALID_FILE_ATTRIBUTES) { dir = up; l.exe = dir + L"\\AquaDuoEngine.exe"; }
     }
     std::wstring log; PWSTR local = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) { log = std::wstring(local) + L"\\AquaType"; CreateDirectoryW(log.c_str(), nullptr); log += L"\\engine.log"; CoTaskMemFree(local); }
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) { log = std::wstring(local) + L"\\AquaDuo"; CreateDirectoryW(log.c_str(), nullptr); log += L"\\engine.log"; CoTaskMemFree(local); }
     const std::wstring d = dir + L"\\data";
     l.args = L"--command serve-pipe --decoder-dir \"" + d + L"\\decoder\" --char-to-keys \"" + d + L"\\char_to_keys.json\" --fallback-aqds \"" + d +
              L"\\dict_store\\dictionary_fallback.v1.aqds\" --fallback-manifest \"" + d + L"\\dict_store\\dictionary_fallback.v1.aqds.manifest.json\"";

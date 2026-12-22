@@ -29,7 +29,7 @@ STDMETHODIMP_(ULONG) InputModeButton::AddRef() { return InterlockedIncrement(&re
 STDMETHODIMP_(ULONG) InputModeButton::Release() { LONG r = InterlockedDecrement(&refs_); if (!r) delete this; return r; }
 
 STDMETHODIMP InputModeButton::GetInfo(TF_LANGBARITEMINFO* info) {
-    info->clsidService = CLSID_AquaType; info->guidItem = kLbiInputMode;
+    info->clsidService = CLSID_AquaDuo; info->guidItem = kLbiInputMode;
     info->dwStyle = TF_LBI_STYLE_BTN_BUTTON | TF_LBI_STYLE_SHOWNINTRAY; info->ulSort = 0;
     wcscpy_s(info->szDescription, L"輸入模式");
     return S_OK;

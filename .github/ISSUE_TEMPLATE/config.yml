@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: 安全性問題 Security issue
-    url: https://github.com/dio7153/AquaType/security/advisories/new
+    url: https://github.com/andy86865486/AquaType/security/advisories/new
     about: 請私下回報，不要開公開的 Issue。 Please report privately instead of opening a public issue.
+  - name: Mac 版 AquaType　AquaType for Mac
+    url: https://github.com/dio7153/AquaType/issues
+    about: 這裡只處理 Windows 的 AquaDuo，Mac 版請到原專案回報。 This is AquaDuo for Windows; report the Mac version's problems to the original project.

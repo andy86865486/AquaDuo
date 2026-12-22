@@ -16,7 +16,7 @@ struct State {
     int S(int v) const { return MulDiv(v, (int)dpi, 96); }
 };
 
-constexpr wchar_t kOwnerClass[] = L"AquaTypeModeMenu";
+constexpr wchar_t kOwnerClass[] = L"AquaDuoModeMenu";
 constexpr int kTextInset = 32;                       // DIPs from an item's left edge to its text: the native menu's check-mark gutter
 
 // A menu with a background of its own is drawn in the classic style: flat, square, a light frame.  The menu window

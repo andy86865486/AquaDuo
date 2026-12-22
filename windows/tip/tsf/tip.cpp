@@ -14,7 +14,7 @@
 namespace aqtsf {
 namespace {
 constexpr UINT WM_ENGINE = WM_APP + 1;
-const wchar_t kMsgClass[] = L"AquaTypeMessageWindow";
+const wchar_t kMsgClass[] = L"AquaDuoMessageWindow";
 
 std::string narrow(const std::wstring& w) {
     if (w.empty()) return {}; int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
@@ -65,7 +65,7 @@ public:
     STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&refs_); }
     STDMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&refs_); if (!r) delete this; return r; }
     STDMETHODIMP GetGUID(GUID* g) override { *g = target_ ? GUID_DisplayAttributeTarget : GUID_DisplayAttributeInput; return S_OK; }
-    STDMETHODIMP GetDescription(BSTR* d) override { *d = SysAllocString(target_ ? L"AquaType composition, the part in focus" : L"AquaType composition"); return *d ? S_OK : E_OUTOFMEMORY; }
+    STDMETHODIMP GetDescription(BSTR* d) override { *d = SysAllocString(target_ ? L"AquaDuo composition, the part in focus" : L"AquaDuo composition"); return *d ? S_OK : E_OUTOFMEMORY; }
     STDMETHODIMP GetAttributeInfo(TF_DISPLAYATTRIBUTE* a) override { *a = attr(); if (target_) { a->fBoldLine = TRUE; a->bAttr = TF_ATTR_TARGET_CONVERTED; } return S_OK; }
     STDMETHODIMP SetAttributeInfo(const TF_DISPLAYATTRIBUTE*) override { return E_NOTIMPL; }
     STDMETHODIMP Reset() override { return S_OK; }
@@ -287,15 +287,15 @@ void TextService::show_menu(POINT at) {
 void open_settings_app() {
     wchar_t path[MAX_PATH]; if (!GetModuleFileNameW(g_module, path, MAX_PATH)) return;
     std::wstring dir = path; dir = dir.substr(0, dir.find_last_of(L'\\'));
-    std::wstring exe = dir + L"\\AquaTypeSettings.exe";
-    if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) exe = dir.substr(0, dir.find_last_of(L'\\')) + L"\\AquaTypeSettings.exe";   // the 32-bit copy sits in x86
+    std::wstring exe = dir + L"\\AquaDuoSettings.exe";
+    if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) exe = dir.substr(0, dir.find_last_of(L'\\')) + L"\\AquaDuoSettings.exe";   // the 32-bit copy sits in x86
     std::wstring cmd = L"\"" + exe + L"\"";
     STARTUPINFOW si{sizeof si}; PROCESS_INFORMATION pi{};
     if (CreateProcessW(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &si, &pi)
         || CreateProcessW(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
 }
 
-STDMETHODIMP TextService::GetDisplayName(BSTR* name) { if (!name) return E_INVALIDARG; *name = SysAllocString(L"AquaType 設定"); return *name ? S_OK : E_OUTOFMEMORY; }
+STDMETHODIMP TextService::GetDisplayName(BSTR* name) { if (!name) return E_INVALIDARG; *name = SysAllocString(L"AquaDuo 設定"); return *name ? S_OK : E_OUTOFMEMORY; }
 STDMETHODIMP TextService::Show(HWND, LANGID, REFGUID) { if (secure_mode()) return E_ACCESSDENIED; open_settings_app(); return S_OK; }
 
 // The input mode compartment is what Windows shows as 中/英 on the taskbar, and clicking that indicator changes it.
