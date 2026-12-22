@@ -37,6 +37,7 @@ struct PanelView {                   // what the candidate window shows
     int highlighted = -1;            // index into the candidate list
     const std::vector<Candidate>* cands = nullptr;
     bool interim = false;            // an answer for fewer keys than typed
+    bool suggestion = false;         // 英文補完: one word, taken with Tab or → (no number, nothing highlighted)
 };
 
 // What the text service does for the composer.  Called synchronously, inside the key's edit session.
@@ -136,8 +137,17 @@ public:
     PanelView panel() const;
     const std::string& panel_raw() const { return panel_raw_; }   // the keys the shown candidates answer
     bool panel_visible() const {
-        return composing() && (sentence_mode() ? choosing_ : on_punct() ? !punct_cands_.empty() : !raw_.empty());
+        return composing() && (sentence_mode() ? choosing_ : on_punct() ? !punct_cands_.empty() : !raw_.empty() || suggesting());
     }
+    // 英文補完 (spec §9.1): a word is suggested for the English being typed in the composition.  It is only ever in the
+    // panel, never in the composition; Tab, → (at the end) or a click takes it.
+    bool suggesting() const { return !suggestion_.empty(); }
+    // The panel's place is wanted: it shows, or a suggestion for the word being typed may come (outside any edit session)
+    bool panel_place_wanted() const { return panel_visible() || (composing() && !asked_.empty()); }
+    // Where the word at the end of English text begins (its size for none), and the words in it that can be learned:
+    // letters, digits and . - _ ' @ inside a word, so an address or Node.js is one.
+    static size_t word_start(const std::wstring& text);
+    static std::vector<std::string> english_words(const std::wstring& text);
     // The composition is clauses and separators (spec §3); only the clause in focus is shown as bopomofo.  The parts,
     // for tests: the one in focus, -1 for none.
     const std::vector<Seg>& parts() const { return segs_; }
@@ -173,6 +183,7 @@ public:
     static int numpad_digit(uint32_t vk);                           // the numeric keypad's 1-9, 0 for any other key (its 0 too)
 
 private:
+    Result key_inner(const Key& k);
     void begin_seq();
     void set_raw(const std::string& raw, bool preserve_panel = false);
     void request(const std::string& raw);
@@ -240,6 +251,12 @@ private:
     int position() const;                                            // the focus, as one of those positions
     void go_to(int pos);
     void move_cell(int dir);                                         // ← →
+    // 英文補完
+    bool at_english_end() const;                                     // the focus is right after English that is being typed
+    void update_suggestion();                                        // after each key: asks for the word being typed, when it changed
+    void drop_suggestion() { if (suggesting()) panel_version_++; suggestion_.clear(); }
+    void close_suggestion();                                         // Esc, 中/英: none for this word any more
+    void take_suggestion();
     int whole_pick() const;                                          // the candidate the clause in focus commits as: the highlighted one if it covers every key
     int total_chars() const;
     void commit_all(bool remember);
@@ -277,6 +294,10 @@ private:
     std::vector<Candidate> punct_cands_; int punct_hi_ = 0;
     std::wstring rehighlight_;                                       // a clause's earlier pick, highlighted again when its candidates come
     uint64_t clause_floor_ = 0;                                      // answers from before the clause in focus changed are not for it
+    // 英文補完: the word suggested (one row for the panel), what was last asked about, the word it was closed for
+    std::vector<Candidate> suggestion_; mutable bool suggestion_shown_ = false;   // shown: the panel was given it
+    std::wstring asked_; uint64_t ask_seq_ = 0;
+    uint64_t asked_part_ = 0, closed_part_ = 0; size_t asked_at_ = 0, closed_at_ = 0;
     bool sentence_latched_ = false;                                  // 整句直出 as it was when the composition began
 };
 

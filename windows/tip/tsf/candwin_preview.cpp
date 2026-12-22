@@ -25,6 +25,10 @@ int wmain(int argc, wchar_t** argv) {
     // the last page: the bopomofo itself in its own 「注」 group, highlighted; then the large text size
     std::vector<aqtip::Candidate> tail = list; tail.push_back(cand(L"ㄐㄧㄣ", 3));
     aqtip::PanelView zh; zh.cands = &tail; zh.rows = {54, 55, 56, 57, 58, 59, 60, 61, 62, 63}; zh.highlighted = 63; w.render_png(zh, (out + L"\\cand-bopomofo-light.png").c_str(), 96, false);
+    std::vector<aqtip::Candidate> word = {cand(L"iPhone", 0)}, address = {cand(L"someone@example.com", 0)};      // 英文補完
+    aqtip::PanelView s; s.cands = &word; s.rows = {0}; s.suggestion = true;
+    w.render_png(s, (out + L"\\cand-word-light.png").c_str(), 192, false); w.render_png(s, (out + L"\\cand-word-dark.png").c_str(), 192, true);
+    s.cands = &address; w.render_png(s, (out + L"\\cand-word-long-light.png").c_str(), 192, false);
     w.set_text_size(22); w.render_png(v, (out + L"\\cand-large-light.png").c_str(), 96, false);
     w.set_text_size(16); w.render_png(v, (out + L"\\cand-small-light.png").c_str(), 96, false);
     return 0;

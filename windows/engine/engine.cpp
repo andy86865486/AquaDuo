@@ -2,11 +2,12 @@
 // child process and talks to it in JSON lines over stdin/stdout - in C++, on the decoder's C API (aquadecoder.dll, the
 // CPU backend).  Every rule below is the Swift engine's; the comments there carry the reasons.
 //   AquaTypeEngine --command serve-ui-jsonl --fallback-aqds F --fallback-manifest M
-//                  [--decoder-dir D] [--metallib L] [--char-to-keys C] [--char-readings R] [--char-readings-tw T] [--state-dir S]
+//                  [--decoder-dir D] [--metallib L] [--char-to-keys C] [--char-readings R] [--char-readings-tw T] [--english-words E] [--state-dir S]
 //                  (R: a character's other readings, terra_pinyin.dict.yaml; T: Taiwan's, char_readings_tw.tsv, which
-//                  replace R's for the characters it has; by default the ones beside C, if there)
+//                  replace R's for the characters it has; E: the common English words, english_words.txt; by default the ones beside C, if there)
 //   AquaTypeEngine --command measure --decoder-dir D     (this machine's speed for 運算方式「自動」: HKCU\Software\AquaType\ComputeMeasure)
 //   AquaTypeEngine --command measure-status              (what that measurement says, and whether the hardware changed since)
+//   AquaTypeEngine --command english-check --sentences S --english-words E   (英文補完: how often it is right, keystrokes saved, lookup time)
 //   AquaTypeEngine --check-char-coverage C
 //   AquaTypeEngine --selftest [--raw K] --decoder-dir D ...
 //   AquaTypeEngine --version
@@ -35,6 +36,7 @@
 #include "aquadecoder.h"
 #include "aqds.h"
 #include "compute.h"
+#include "english.h"
 #include "memory.h"
 #include "settings.h"
 #include "util.h"
@@ -435,6 +437,7 @@ struct Engine {
     std::unique_ptr<AQDSFallbackStore> fallback; std::unique_ptr<CharKeyIndex> char_index; std::unique_ptr<DecoderSession> decoder;
     std::unique_ptr<CharFrequency> freq; std::unique_ptr<PersonalMemoryStore> memory;
     std::unique_ptr<SharedState> shared;                                  // 中/英 and remembered punctuation, for every app
+    std::unique_ptr<EnglishWords> english;                                // 英文補完
     bool installed = false;                                               // serve-pipe: the engine every app talks to, which follows the machine's state
 
     // 運算方式 (windows/docs/compute-device-spec.md §3-§4): the installed engine reads the setting and the measurement once,
@@ -696,6 +699,9 @@ public:
             if (schema == contract::shared_schema) {              // answered here and now, never behind a decode
                 if (engine_.shared) if (auto r = engine_.shared->handle(j)) { try { reply(r->dump() + "\n"); } catch (...) {} }
                 return; }
+            if (schema == EnglishWords::schema) {                 // so is 英文補完: a lookup, which leaves the decoder alone
+                if (engine_.english) if (auto r = engine_.english->handle(j)) { try { reply(r->dump() + "\n"); } catch (...) {} }
+                return; }
             request = schema == contract::request_schema; client = j.value("client_id", std::string()); } catch (...) {}
         std::lock_guard<std::mutex> g(m_);
         if (request && running_request_ && running_client_ == client && engine_.decoder) aq_abort(engine_.decoder->handle);
@@ -819,6 +825,9 @@ static void make_engine(Engine& e, const Args& a) {
     log(std::string("[engine] ready decoder=") + (e.decoder ? "true" : "false") + " chars=" + std::to_string(e.char_index ? e.char_index->count : 0) + " freq=" + (e.freq ? "true" : "false") + " state=" + state);
     e.memory = std::make_unique<PersonalMemoryStore>(state);
     e.shared = std::make_unique<SharedState>(widen(state));
+    std::wstring words = a.get("--english-words") ? widen(a.get("--english-words")) : std::wstring();
+    if (words.empty() && a.get("--char-to-keys")) { const std::wstring c = widen(a.get("--char-to-keys")); const size_t slash = c.find_last_of(L"\\/"); words = (slash == std::wstring::npos ? L"" : c.substr(0, slash + 1)) + L"english_words.txt"; }
+    e.english = std::make_unique<EnglishWords>(words, widen(state));     // read at the first question
     log("[engine] personal memory rows=" + std::to_string(e.memory->rows().size()));
 }
 
@@ -917,6 +926,45 @@ static int run_measure_status() {
     return 0;
 }
 
+// ---- AquaTypeEngine --command english-check --sentences S --english-words E: how much 英文補完 helps, over sentences of
+// Chinese with English in them (packaging/check/english_sentences.txt), typed a letter at a time by someone who takes the
+// suggestion as soon as it is the word meant.  A word costs its letters, or the letters typed until then and the Tab (Shift
+// is not counted, nor reading the suggestion).  Twice: with the common words only (nothing learned yet), and with every
+// word of the sentences typed twice before.  shown: how many of the suggestions that came up were the word meant, counted
+// once per suggestion and word - a suggestion that stays up over several letters is one.  One JSON line for each, and the
+// time a lookup takes.  left_up: the words after whose last letter a suggestion shows, all of them wrong by then (what a
+// key that both takes one and does something else would get wrong).  Nothing is read from or written to the person's own words.
+static int run_english_check(const Args& a) {
+    std::vector<std::string> sentences;
+    { const std::string t = read_file(widen(a.required("--sentences"))); for (size_t at = 0; at < t.size();) { size_t e = t.find('\n', at); if (e == std::string::npos) e = t.size(); std::string l = t.substr(at, e - at); at = e + 1; if (!l.empty() && l[0] != '#') sentences.push_back(l); } }
+    auto part = [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '.' || c == '\'' || c == '@' || c == '_'; };
+    std::vector<std::string> words;
+    for (auto& s : sentences) for (size_t i = 0; i < s.size();) { if (!part(s[i])) { i++; continue; } size_t e = i; while (e < s.size() && part(s[e])) e++; words.push_back(s.substr(i, e - i)); i = e; }
+    wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring dir = std::wstring(tmp) + L"aq-english-check-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(dir.c_str(), nullptr);
+    for (const bool learned : {false, true}) {
+        EnglishWords english(widen(a.required("--english-words")), dir); english.listed();
+        if (learned) for (int i = 0; i < 2; i++) english.learn(words, 1);
+        size_t letters = 0, keys = 0, taken = 0, shown = 0, right = 0, left_up = 0, lookups = 0; double us = 0, worst = 0;
+        for (const std::string& w : words) {
+            letters += w.size(); size_t cost = w.size(); std::string last;
+            for (size_t n = 1; n <= w.size(); n++) {
+                const auto t = std::chrono::steady_clock::now(); const std::string s = english.complete(w.substr(0, n));
+                const double d = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t).count(); us += d; worst = std::max(worst, d); lookups++;
+                if (!s.empty() && s != last) { shown++; right += s == w; }
+                last = s; if (s == w) { cost = n + 1; taken++; break; }
+            }
+            keys += cost; left_up += !english.complete(w).empty();
+        }
+        ojson out; out["learned"] = learned; out["sentences"] = sentences.size(); out["words"] = words.size(); out["letters"] = letters; out["keys"] = keys;
+        out["saved_percent"] = std::lround(1000.0 * (letters - keys) / std::max<size_t>(1, letters)) / 10.0; out["words_completed"] = taken;
+        out["shown"] = shown; out["shown_right"] = right; out["left_up"] = left_up; out["lookup_us"] = std::lround(us / std::max<size_t>(1, lookups) * 10) / 10.0; out["lookup_worst_us"] = std::lround(worst * 10) / 10.0;
+        std::printf("%s\n", out.dump().c_str());
+    }
+    DeleteFileW((dir + L"\\english_words.tsv").c_str()); RemoveDirectoryW(dir.c_str()); std::fflush(stdout);
+    return 0;
+}
+
 static int run(int argc, char** argv) {
     Args a(argc, argv);
     if (a.flags.count("--version")) { std::printf("AquaTypeEngine %s\n", aq_version()); return 0; }
@@ -930,6 +978,7 @@ static int run(int argc, char** argv) {
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (a.get("--command") && std::string(a.get("--command")) == "measure") return run_measure(a);
     if (a.get("--command") && std::string(a.get("--command")) == "measure-status") return run_measure_status();
+    if (a.get("--command") && std::string(a.get("--command")) == "english-check") return run_english_check(a);
     const bool command_is_pipe = a.get("--command") && std::string(a.get("--command")) == "serve-pipe";
     // The installed engine: the per-user pipe that every app's text service talks to (no --pipe), or --installed (to test
     // it).  It alone follows the machine: 運算方式, the battery, a full-screen program.

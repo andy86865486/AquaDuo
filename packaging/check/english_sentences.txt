@@ -1,0 +1,72 @@
+# Chinese sentences with English in them, as people in Taiwan write them: for how many keystrokes 英文補完 saves and how
+# often the word it shows is the one meant (AquaTypeEngine --command english-check; windows/README.md).  Written by hand
+# before the numbers were looked at, and not to be tuned to them.
+# Work
+我今天下午有一個 meeting，可能會晚一點回
+這個 project 的 deadline 是下週五
+請把 schedule 寄給我，我再跟 team 確認
+昨天的 presentation 客戶 feedback 很好
+麻煩幫我 review 一下這份 proposal
+我們先把 budget 抓出來再談 marketing
+他是新來的 product manager，之前在 startup 工作
+report 我放在 Google Drive，連結等一下貼給你
+這次的 interview 問了很多 leadership 的問題
+請假流程要先跟 supervisor 說，再到 system 上面填
+下個月要去 Singapore 出差，參加一場 conference
+我把 agenda 更新了，記得看一下 email
+這個 agreement 還要給 legal 看過
+今年的 performance 比去年好，bonus 應該不錯
+# Software
+這個 function 會回傳 null，要先檢查
+我把 bug 修好了，等一下發 pull request
+資料存在 database 裡，不要寫死在 code 裡面
+請先 merge 到 develop 再部署到 production
+server 掛了，看一下 log 有沒有 error
+我用 Python 寫了一個 script 自動下載檔案
+這個 API 的 response 太慢，加個 cache 試試
+GitHub 上面有人開了一個 issue
+要裝 Docker 才能跑這個 container
+前端用 React，後端用 Django
+記得更新 README 和 documentation
+這個 component 的 performance 有問題
+TypeScript 的 interface 要怎麼寫
+請把 password 放到 environment variable
+程式跑到一半 memory 就爆了
+我在 debug 一個很奇怪的 timeout
+先寫 unit test 再 refactor
+演算法的 complexity 是多少
+# Phones, computers and games
+我用 iPhone 拍照，再用 AirDrop 傳到 MacBook
+Android 的 notification 一直跳出來
+這台 laptop 的 battery 撐不到半天
+Wi-Fi 一直斷線，換成 Bluetooth 分享試試
+幫我把 screenshot 傳到群組
+這個 app 要 subscription 才能用
+新的 graphics card 太貴了，先不買
+Windows 更新之後 keyboard 不能用
+我的 account 被鎖住了，要重設 password
+Netflix 最近有一部 series 很好看
+YouTube 的 algorithm 一直推一樣的影片
+這款 game 的 graphics 很漂亮
+# School
+這學期修了 machine learning 和 statistics
+明天要交 homework，我還沒開始寫
+教授說 final project 可以兩個人一組
+這篇 paper 的 introduction 寫得很清楚
+我在準備 TOEFL，每天背 vocabulary
+圖書館的 database 可以查到很多 journal
+這個 experiment 的 result 跟預期不一樣
+他拿到 scholarship 去美國念 university
+# Daily life
+週末要不要去 Costco 買東西
+晚餐想吃 pizza 還是 hamburger
+這家 restaurant 的 dessert 很有名
+我在 Starbucks 等你，點了一杯 coffee
+這件 jacket 有 discount，很划算
+下禮拜的 concert 你有買到票嗎
+他的 Instagram 都是旅行的照片
+最近在學 guitar，手指很痛
+健身房的 coach 教我怎麼做 squat
+這個 design 很有 style
+他很有 confidence，不會 nervous
+我覺得這個 idea 很 interesting

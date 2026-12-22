@@ -83,5 +83,20 @@ non-commercial licence.  It adds no restriction to any other part.
      https://github.com/donma/TaiwanAddressCityAreaRoadChineseEnglishJSON
      (MIT License)
 
+5. The common English words 英文補完 offers (data\english_words.txt) are AquaType's own
+   compilation of:
+   - SCOWL, now the English Speller Database (https://github.com/en-wl/wordlist),
+     Copyright 2000-2026 by Kevin Atkinson, under its own MIT-like licence
+     (THIRD-PARTY-LICENSES.txt): which words there are and how they are written.
+     Words above its size 60 and Australian spellings are not included.
+   - the word counts of the Google Books Ngram corpus, version 20200217
+     (https://storage.googleapis.com/books/ngrams/books/datasetsv3.html), Google,
+     CC BY 3.0: the order of the words.  Taken from two lists made from it, both
+     CC BY 3.0: google-books-ngram-frequency by orgtre
+     (https://github.com/orgtre/google-books-ngram-frequency) and gwordlist by
+     hackerb9 (https://github.com/hackerb9/gwordlist).
+   Changed by AquaType: only the 40,000 most used words are kept, without their counts;
+   words that should not be suggested are left out, and modern names are added.
+
 The training data of the model is listed in the model card published with the
 source code.

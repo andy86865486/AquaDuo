@@ -14,6 +14,8 @@ const wchar_t kClass[] = L"AquaTypeCandidateWindow";
 // right against the text.  Direct2D scales them to the monitor.
 constexpr float kEdgeH = 11, kEdgeTop = 11, kEdgeBottom = 14, kRowPadV = 2.5f, kCapsuleOut = 3.5f, kCapsuleR = 16, kRowPadL = 4, kRowPadR = 16,
                 kNumW = 14, kNumGap = 5, kNoteGap = 12, kMinW = 120;
+// 英文補完's word: a small panel of its own, no number, the key that takes it after it
+constexpr float kWordEdgeTop = 5, kWordEdgeBottom = 6, kWordPadR = 2, kTabW = 22;
 D2D1_COLOR_F hex(UINT32 v, float a = 1.f) { return D2D1::ColorF(((v >> 16) & 255) / 255.f, ((v >> 8) & 255) / 255.f, (v & 255) / 255.f, a); }
 // Light, the Mac's one scheme: white, near-black text, grey numbers, Apple's blue capsule with white text.  Dark, a
 // choice in the settings (or Windows' mode for apps): the same in Apple's dark colors - a dark grey, near-white text,
@@ -128,13 +130,16 @@ void CandidateWindow::measure() {
         if (r.text) { DWRITE_TEXT_METRICS m{}; r.text->GetMetrics(&m); text_w_ = std::max(text_w_, std::min(text_max_w_, m.widthIncludingTrailingWhitespace)); r.height = std::max(row_min_h(), m.height + 2 * kRowPadV); }
         else r.height = row_min_h();
         if (C[idx].memory) note_w_ = 24;                     // 「記憶」 at 12
+        if (view_.suggestion) note_w_ = kTabW;
         rows_.push_back(r);
     }
     for (auto& r : rows_) if (r.text) r.text->SetMaxWidth(std::max(text_w_, 1.f));
-    float y = kEdgeTop + kCapsuleOut;
+    const bool word = view_.suggestion;
+    float y = word ? kWordEdgeTop : kEdgeTop + kCapsuleOut;
     for (size_t i = 0; i < rows_.size(); i++) { rows_[i].top = y; y += rows_[i].height; }
-    height_ = y + kCapsuleOut + kEdgeBottom;
-    width_ = std::max(kMinW, kEdgeH + kRowPadL + kNumW + kNumGap + text_w_ + (note_w_ > 0 ? kNoteGap + note_w_ : 0) + kRowPadR + kEdgeH);
+    height_ = y + (word ? kWordEdgeBottom : kCapsuleOut + kEdgeBottom);
+    if (word) width_ = kEdgeH + kRowPadL + text_w_ + kNoteGap + note_w_ + kWordPadR + kEdgeH;
+    else width_ = std::max(kMinW, kEdgeH + kRowPadL + kNumW + kNumGap + text_w_ + (note_w_ > 0 ? kNoteGap + note_w_ : 0) + kRowPadR + kEdgeH);
 }
 
 void CandidateWindow::layout() {
@@ -146,7 +151,7 @@ void CandidateWindow::layout() {
     // side is chosen when the composition starts and kept, so the panel does not jump while it grows
     const float s = dpi_ / 96.f; const int W = (int)std::ceil(width_ * s), H = (int)std::ceil(height_ * s);
     MONITORINFO mi{sizeof mi}; GetMonitorInfoW(mon, &mi); const RECT& wa = mi.rcWork;
-    int x = anchor_.left - (int)std::lround((1 + kEdgeH + kRowPadL + kNumW + kNumGap) * s);
+    int x = anchor_.left - (int)std::lround((1 + kEdgeH + kRowPadL + (view_.suggestion ? 0 : kNumW + kNumGap)) * s);
     const int below = anchor_.bottom + (int)std::lround(4 * s), above = anchor_.top - (int)std::lround(4 * s) - H;
     if (side_ == 0) side_ = below + H <= wa.bottom ? 1 : -1;
     int top = side_ > 0 ? below : above;
@@ -191,9 +196,10 @@ void CandidateWindow::draw(ID2D1RenderTarget* rt_) {
                    rt_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left, top, right, bottom), rad, rad), color(hi)); }
         // an answer for fewer keys than typed is shown greyed and cannot be picked
         const D2D1_COLOR_F tc = view_.interim ? sc.interim : cur ? hi_text : text, nc = view_.interim ? sc.interim : cur ? hi_text : label;
-        const float line_top = r.top + kRowPadV, num_l = left + kRowPadL, text_l = num_l + kNumW + kNumGap;
+        const float line_top = r.top + kRowPadV, num_l = left + kRowPadL, text_l = view_.suggestion ? num_l : num_l + kNumW + kNumGap;
         const std::wstring num = std::to_wstring(r.index + 1);
-        rt_->DrawText(num.c_str(), (UINT32)num.size(), num_fmt_, D2D1::RectF(num_l, line_top, num_l + kNumW, line_top + line_h()), color(nc));
+        if (view_.suggestion) rt_->DrawText(L"Tab", 3, note_fmt_, D2D1::RectF(right - kWordPadR - note_w_, line_top, right - kWordPadR, line_top + line_h()), color(nc));
+        else rt_->DrawText(num.c_str(), (UINT32)num.size(), num_fmt_, D2D1::RectF(num_l, line_top, num_l + kNumW, line_top + line_h()), color(nc));
         if (r.text) rt_->DrawTextLayout(D2D1::Point2F(text_l, line_top), r.text, color(tc));
         if (c.memory) rt_->DrawText(L"記憶", 2, note_fmt_, D2D1::RectF(right - kRowPadR - note_w_, line_top, right - kRowPadR, line_top + line_h()), color(nc));
     }

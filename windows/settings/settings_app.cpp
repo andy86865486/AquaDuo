@@ -24,18 +24,18 @@ namespace {
 using aqtip::Settings;
 
 enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme,
-          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect,
-          kComputeDesc = 300, kComputeStatus, kMeasureHint };
+          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect, kEnglish, kClearEnglish,
+          kComputeDesc = 300, kComputeStatus, kMeasureHint, kEnglishNote };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
 // The controls 整句直出 does not use (spec §6: it keeps its own punctuation and Space, and its list is always picked
-// from with the digits): greyed out while it is ticked.
-const int kNotInSentence[] = {kPunctStyle, 204, kPunctCommit, kSpacePaging, kRememberPunct, kNumpadSelect};
+// from with the digits; English never joins its composition): greyed out while it is ticked, their labels with them (label_greyed).
+const int kNotInSentence[] = {kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kNumpadSelect, kEnglish};
 
 struct Item { int id; const wchar_t* text; bool Settings::*field; };
 // A drop-down list and its label; the list's index is the setting.
 struct Choice { int id, label_id; const wchar_t* label; std::vector<const wchar_t*> options; int (*get)(const Settings&); void (*set)(Settings&, int); };
-// column: 0 left, 1 right.  compute: 「效能」, with the description, the status and 「重新量測」 under its list.
-struct Section { const wchar_t* title; std::vector<Choice> choices; std::vector<Item> items; int column = 0; bool compute = false; };
+// note: a line under the choices.  column: 0 left, 1 right.  compute: 「效能」, with the description, the status and 「重新量測」 under its list.
+struct Section { const wchar_t* title; std::vector<Choice> choices; std::vector<Item> items; int column = 0; bool compute = false; int note_id = 0; const wchar_t* note = nullptr; };
 const std::vector<Section> kSections = {
     {L"輸入方式", {{kStartMode, 202, L"預設輸入模式", {L"中文", L"英文"},
                    [](const Settings& s) { return s.start_english ? 1 : 0; }, [](Settings& s, int i) { s.start_english = i == 1; }},
@@ -54,6 +54,9 @@ const std::vector<Section> kSections = {
                    {kNumpadSelect, L"用數字小鍵盤選字（按 1～9 選候選；不勾：數字接在組字裡）", &Settings::numpad_select}}},
     {L"注音", {}, {{kInitial, L"聲母加空白鍵直接打出注音符號（ㄅ 空白 → ㄅ）", &Settings::initial_symbol},
                    {kBopomofo, L"候選字最後附上注音本身（「注」）", &Settings::bopomofo_candidate}}},
+    // 英文補完 (spec §9.1); the stored number can also be 2, all English, for a later version
+    {L"英文", {{kEnglish, 207, L"英文補完", {L"關（預設）", L"只在中文組字裡"},
+               [](const Settings& s) { return s.english_completion ? 1 : 0; }, [](Settings& s, int i) { if (i != (s.english_completion ? 1 : 0)) s.english_completion = i; }}}, {}, 0, false, kEnglishNote, L"打幾個字母就顯示猜的單字，按 Tab 或 → 接受；會記住常打的字"},
     {L"發音容錯與選字", {}, {{kEnEng, L"ㄣ／ㄥ 不分（因該 → 應該）", &Settings::fuzzy_en_eng},
                             {kAnAng, L"ㄢ／ㄤ 不分", &Settings::fuzzy_an_ang},
                             {kRetroflex, L"捲舌不分（ㄓㄗ、ㄔㄘ、ㄕㄙ）", &Settings::fuzzy_retroflex},
@@ -250,10 +253,27 @@ void refresh_compute() {
     set_wrapped(kComputeStatus, compute_status(sel, g_saved.compute_device));
     set_wrapped(kMeasureHint, measure_hint());
 }
+// A list's label, or the note under it, is grey when the list is.  The label itself is never disabled: Windows draws a
+// disabled static control's text embossed, in the button colors (a white edge and a grey, no smoothing), whatever color
+// WM_CTLCOLORSTATIC gives it, which in the dark is a smear.
+bool label_greyed(HWND label) {
+    const int id = GetDlgCtrlID(label);
+    for (auto& sec : kSections) for (auto& c : sec.choices)
+        if (c.label_id == id || (sec.note && sec.note_id == id)) return !IsWindowEnabled(GetDlgItem(g_wnd, c.id));
+    return false;
+}
+void enable_control(int id, bool on) {
+    HWND h = GetDlgItem(g_wnd, id); if ((IsWindowEnabled(h) != FALSE) == on) return;
+    EnableWindow(h, on);
+    for (auto& sec : kSections) for (auto& c : sec.choices) if (c.id == id) {
+        InvalidateRect(GetDlgItem(g_wnd, c.label_id), nullptr, TRUE);
+        if (sec.note) InvalidateRect(GetDlgItem(g_wnd, sec.note_id), nullptr, TRUE);
+    }
+}
 void update_apply() { const Settings s = read_controls();
     const bool changed = !(s == g_saved);
     EnableWindow(GetDlgItem(g_wnd, kApply), changed);
-    for (int id : kNotInSentence) EnableWindow(GetDlgItem(g_wnd, id), !s.sentence_preedit);
+    for (int id : kNotInSentence) enable_control(id, !s.sentence_preedit);
     refresh_compute(); }
 
 // ---- the engine: stopped (only the one installed next to this program) and started again with its logon command
@@ -288,15 +308,19 @@ bool apply() {
     update_apply(); return true;
 }
 
-void clear_memory() {
-    if (MessageBoxW(g_wnd, L"清除後，AquaType 會忘記所有記住的選字，無法復原。\n確定要清除嗎？", L"清除個人記憶", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
+// file: in the state folder; asked first, then deleted with the engine stopped
+void clear_learned(const wchar_t* name, const wchar_t* title, const wchar_t* question, const wchar_t* done) {
+    if (MessageBoxW(g_wnd, question, title, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
     PWSTR home = nullptr; if (FAILED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &home))) return;
-    const std::wstring file = std::wstring(home) + L"\\.aquatype\\personal_memory.v2.tsv"; CoTaskMemFree(home);
+    const std::wstring file = std::wstring(home) + L"\\.aquatype\\" + name; CoTaskMemFree(home);
     stop_engine();                                               // it keeps the memory in memory and would write it back
     const bool ok = DeleteFileW(file.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
     start_engine();
-    MessageBoxW(g_wnd, ok ? L"個人記憶已清除。" : L"清除失敗：檔案正在使用中，請稍後再試。", L"清除個人記憶", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
+    MessageBoxW(g_wnd, ok ? done : L"清除失敗：檔案正在使用中，請稍後再試。", title, ok ? MB_ICONINFORMATION : MB_ICONWARNING);
 }
+
+void clear_memory() { clear_learned(L"personal_memory.v2.tsv", L"清除個人記憶", L"清除後，AquaType 會忘記所有記住的選字，無法復原。\n確定要清除嗎？", L"個人記憶已清除。"); }
+void clear_english() { clear_learned(L"english_words.tsv", L"清除英文單字", L"清除後，AquaType 會忘記學過的所有英文單字，\n包括名字和 email，無法復原。\n確定要清除嗎？", L"學過的英文單字已清除。"); }
 
 // ---- 「重新量測」 (spec §4.2): asks first, then stops the engine, runs AquaTypeEngine --command measure (it writes
 // HKCU\Software\AquaType\ComputeMeasure), starts the engine again, which reads it, and shows what it found
@@ -344,7 +368,7 @@ void make_fonts() {
     g_font = CreateFontW(-MulDiv(9, g_dpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Microsoft JhengHei UI");
     g_head = CreateFontW(-MulDiv(10, g_dpi, 72), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Microsoft JhengHei UI");
 }
-// Two columns of kColW: 輸入方式, 標點符號, 按鍵 and 注音 on the left; 發音容錯與選字, 外觀, 效能 and 個人記憶 on the right.
+// Two columns of kColW: 輸入方式, 標點符號, 按鍵, 注音 and 英文 on the left; 發音容錯與選字, 外觀, 效能 and 個人記憶 on the right.
 constexpr int kColW = 440, kW = 2 * kColW, kMargin = 20, kRow = 26, kHeadGap = 14, kButtonW = 88, kButtonH = 28;
 // The description's height: the tallest of the three (broken into lines as set_wrapped does), so the window does not
 // change size with the choice.
@@ -363,6 +387,7 @@ int layout() {
             MoveWindow(GetDlgItem(g_wnd, c.label_id), S(x + kMargin + 8), S(y + 3), S(120), S(22), FALSE);
             MoveWindow(GetDlgItem(g_wnd, c.id), S(x + kMargin + 132), S(y), S(160), S(200), FALSE); y += 30;
         }
+        if (sec.note) { MoveWindow(GetDlgItem(g_wnd, sec.note_id), S(x + kMargin + 8), S(y), S(kColW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
         for (auto& it : sec.items) { MoveWindow(GetDlgItem(g_wnd, it.id), S(x + kMargin + 8), S(y), S(kColW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
         if (sec.compute) {
             const int w = kColW - 2 * kMargin - 8, dh = compute_desc_height(w);
@@ -376,7 +401,9 @@ int layout() {
     {   int& y = ys[1]; const int x = kColW;                    // 個人記憶, under 效能
         MoveWindow(g_heads[h++], S(x + kMargin), S(y), S(kColW - 2 * kMargin), S(22), FALSE); y += 28;
         MoveWindow(GetDlgItem(g_wnd, kClear), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
-        MoveWindow(GetDlgItem(g_wnd, 201), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 14;
+        MoveWindow(GetDlgItem(g_wnd, 201), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 8;
+        MoveWindow(GetDlgItem(g_wnd, kClearEnglish), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
+        MoveWindow(GetDlgItem(g_wnd, 208), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 14;
     }
     int y = std::max(ys[0], ys[1]) + 6;
     const int bx = kW - kMargin - 3 * kButtonW - 16;
@@ -404,6 +431,7 @@ void create_controls(HWND w) {
             HWND cb = make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, c.id);
             for (const wchar_t* t : c.options) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t);
         }
+        if (sec.note) make(L"STATIC", sec.note, SS_LEFT | SS_NOPREFIX, sec.note_id);
         for (auto& it : sec.items) make(L"BUTTON", it.text, BS_AUTOCHECKBOX | WS_TABSTOP, it.id);
         if (sec.compute) {
             make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, kComputeDesc);
@@ -415,6 +443,8 @@ void create_controls(HWND w) {
     g_heads.push_back(make(L"STATIC", L"個人記憶", SS_LEFT, -1));
     make(L"BUTTON", L"清除個人記憶…", BS_PUSHBUTTON | WS_TABSTOP, kClear);
     make(L"STATIC", L"忘記輸入法記住的選字", SS_LEFT, 201);
+    make(L"BUTTON", L"清除英文單字…", BS_PUSHBUTTON | WS_TABSTOP, kClearEnglish);
+    make(L"STATIC", L"忘記英文補完學過的字", SS_LEFT, 208);
     make(L"BUTTON", L"確定", BS_DEFPUSHBUTTON | WS_TABSTOP, kOk);
     make(L"BUTTON", L"取消", BS_PUSHBUTTON | WS_TABSTOP, kCancel);
     make(L"BUTTON", L"套用", BS_PUSHBUTTON | WS_TABSTOP, kApply);
@@ -428,8 +458,8 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         case kMeasuredMessage: measured((DWORD)wp); return 0;
         case WM_DPICHANGED: g_dpi = HIWORD(wp); make_fonts(); fit_window(layout(), (RECT*)lp); refresh_compute(); return 0;
         case WM_SETTINGCHANGE: if (lp && lstrcmpW((LPCWSTR)lp, L"ImmersiveColorSet") == 0 && g_force_theme < 0) apply_theme(); break;   // Windows' mode changed
-        case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT);   // a greyed-out label (整句直出 ticked) in the disabled color
-            SetTextColor(dc, IsWindowEnabled((HWND)lp) ? text_color() : g_dark ? kDarkDisabled : GetSysColor(COLOR_GRAYTEXT)); return (LRESULT)g_back; }
+        case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT);   // a label whose list is greyed out (整句直出 ticked) in the disabled color
+            SetTextColor(dc, !label_greyed((HWND)lp) ? text_color() : g_dark ? kDarkDisabled : GetSysColor(COLOR_GRAYTEXT)); return (LRESULT)g_back; }
         case WM_CTLCOLORBTN: return (LRESULT)g_back;
         case WM_CTLCOLORLISTBOX: if (g_dark) {           // a list's drop-down
             static HBRUSH list = CreateSolidBrush(kDarkList); HDC dc = (HDC)wp; SetTextColor(dc, kDarkText); SetBkColor(dc, kDarkList); return (LRESULT)list; }
@@ -442,6 +472,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
                 case kCancel: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } DestroyWindow(w); return 0;
                 case kApply: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } apply(); return 0;
                 case kClear: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_memory(); return 0;
+                case kClearEnglish: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_english(); return 0;
                 case kMeasure: if (!g_measuring) measure(); return 0;
                 default: if (HIWORD(wp) == BN_CLICKED || HIWORD(wp) == CBN_SELCHANGE) update_apply(); return 0;   // a box ticked or a list changed
             }
@@ -453,8 +484,9 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
-    // --bmp FILE [light|dark]: draw the window into a bitmap, shown off screen without taking focus (checking the layout
-    // without a window on anyone's desktop), as Windows is set or in the mode given
+    // --bmp FILE [light|dark [sentence]]: draw the window into a bitmap, shown off screen without taking focus (checking
+    // the layout without a window on anyone's desktop), as Windows is set or in the mode given; sentence: with 整句直出
+    // ticked (nothing is saved), which greys what it does not use
     int argc = 0; LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     const wchar_t* bmp_path = argc >= 3 && lstrcmpW(argv[1], L"--bmp") == 0 ? argv[2] : nullptr;
     if (bmp_path && argc >= 4) g_force_theme = lstrcmpW(argv[3], L"dark") == 0 ? 1 : lstrcmpW(argv[3], L"light") == 0 ? 0 : -1;
@@ -471,6 +503,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
                              bmp_path ? -32000 : CW_USEDEFAULT, bmp_path ? -32000 : CW_USEDEFAULT, 400, 400, nullptr, nullptr, inst, nullptr);
     if (!w) return 1;
     if (bmp_path) {
+        if (argc >= 5 && lstrcmpW(argv[4], L"sentence") == 0) { CheckDlgButton(w, kSentence, BST_CHECKED); update_apply(); }
         ShowWindow(w, SW_SHOWNOACTIVATE); UpdateWindow(w);
         MSG m; for (int i = 0; i < 20; i++) { while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(10); }
         RECT r; GetWindowRect(w, &r); const int W = r.right - r.left, H = r.bottom - r.top;

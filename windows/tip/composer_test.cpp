@@ -1,6 +1,9 @@
 // composer_test: the composition state machine against the real engine (serve-pipe), with a host that records what the
 // text service would do.  Each case types keys and checks the text committed.
-//   composer_test <AquaTypeEngine.exe> <payload dir> <char_to_keys.json>
+//   composer_test <AquaTypeEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|clauses|sentence|english]
+// english_words.txt: the common words for 英文補完's cases (by default the one beside char_to_keys.json).  The last: one part
+// of the cases, all of them without it.  Each run has an engine and a state folder of its own, so the four parts can run at
+// once, in a third of the time.
 #include <cstdio>
 #include <functional>
 #include <map>
@@ -8,16 +11,17 @@
 #include <vector>
 #include "composer.h"
 #include "engine_link.h"
+#include <psapi.h>
 
 using namespace aqtip;
 
 struct RecordingHost : Host {
-    std::wstring preedit, committed; int beeps = 0, caret = -1, mark_from = -1, mark_len = 0; std::map<std::string, std::wstring> memory;
+    std::wstring preedit, committed; bool secure = false; int beeps = 0, caret = -1, mark_from = -1, mark_len = 0; std::map<std::string, std::wstring> memory;
     void set_preedit(const std::wstring& t, int c, int mf, int ml) override { preedit = t; caret = c; mark_from = mf; mark_len = ml; }
     void commit(const std::wstring& t) override { committed += t; preedit.clear(); }
     void beep() override { beeps++; }
     std::string context_before_caret() override { return ""; }
-    bool secure_input() override { return false; }
+    bool secure_input() override { return secure; }
     std::wstring punctuation_memory(const std::string& k) override { auto it = memory.find(k); return it == memory.end() ? std::wstring() : it->second; }
     void remember_punctuation(const std::string& k, const std::wstring& sym) override { memory[k] = sym; }
     void shared_punctuation(const std::map<std::string, std::wstring>& by_key) override { for (auto& [k, v] : by_key) memory[k] = v; }
@@ -52,6 +56,20 @@ static bool table_offers(const Composer& c, const std::wstring& t) { const Panel
     for (auto& x : *v.cands) if (x.wtext == t && std::find(x.provenance.begin(), x.provenance.end(), "G_CHAR_TABLE") != x.provenance.end()) return true;
     return false; }
 
+// English typed a key at a time (in 英 mode, or in 中 with Shift held for every letter); its suggestion once the engine has
+// answered, as the panel shows it (L"" for none: given 150 ms, hundreds of times what an answer takes)
+static void type_english(Composer& c, const std::string& text) {
+    static const std::string marks = "@_+", keys = "2-=";
+    for (char ch : text) { Key k; const size_t m = marks.find(ch); const bool cap = ch >= 'A' && ch <= 'Z'; k.shift = cap || m != std::string::npos; k.vk = m != std::string::npos ? vk_of(keys[m]) : cap ? (uint32_t)ch : vk_of(ch); if (ch == '+') k.vk = VK_OEM_PLUS; c.key(k); }
+    std::printf("%s|\n", text.c_str());
+}
+static std::wstring suggestion(Composer& c, bool wanted = true) {
+    for (int i = 0; i < (wanted ? 200 : 15) && !c.suggesting(); i++) { Sleep(wanted ? 5 : 10); c.pump(); }
+    if (wanted) for (int i = 0; i < 5; i++) { Sleep(5); c.pump(); }                 // one kept from the letter before may be replaced
+    const PanelView v = c.panel(); return c.panel_visible() && v.suggestion && v.cands && v.rows.size() == 1 && v.highlighted < 0 ? (*v.cands)[0].wtext : L"";
+}
+static void completing(Composer& c) { Settings s; s.english_completion = 1; c.set_settings(s); }
+
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8); setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc < 4) { std::fprintf(stderr, "usage: composer_test <engine.exe> <payload dir> <char_to_keys.json>\n"); return 2; }
@@ -59,7 +77,7 @@ int main(int argc, char** argv) {
         Settings s; s.shift_left = false; s.shift_right = true;
         const bool ok = !s.shift_toggles(ShiftSide::Left) && s.shift_toggles(ShiftSide::Right) && s.shift_toggles(ShiftSide::Either)
             && (s.shift_right = false, !s.shift_toggles(ShiftSide::Either)) && Settings{}.shift_toggles(ShiftSide::Left) && !Settings{}.start_english
-            && !Settings{}.numpad_select;
+            && !Settings{}.numpad_select && Settings{}.english_completion == 0;
         std::printf("%s Shift sides and defaults\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
     }
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); const std::wstring state = std::wstring(tmp) + L"aq-composer-test-" + std::to_wstring(GetCurrentProcessId());
@@ -68,8 +86,10 @@ int main(int argc, char** argv) {
     const std::wstring pipe = L"\\\\.\\pipe\\AquaTypeEngine-composer-test-" + std::to_wstring(GetCurrentProcessId());
     auto w = [](const char* s) { std::string t(s); return std::wstring(t.begin(), t.end()); };
     const std::wstring P = w(argv[2]);
+    const std::string part = argc > 5 ? argv[5] : ""; std::string now = "keys";      // the part asked for, and the one the cases are in
+    auto skipped = [&] { return !part.empty() && part != now; };
     std::wstring cmd = L"\"" + w(argv[1]) + L"\" --command serve-pipe --pipe " + pipe + L" --decoder-dir \"" + P + L"\\decoder\" --char-to-keys \"" + w(argv[3]) + L"\" --state-dir \"" + state +
-                       L"\" --fallback-aqds \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds\" --fallback-manifest \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds.manifest.json\"";
+                       L"\" --fallback-aqds \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds\" --fallback-manifest \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds.manifest.json\"" + (argc > 4 ? L" --english-words \"" + w(argv[4]) + L"\"" : L"");
     STARTUPINFOW si{}; si.cb = sizeof si; PROCESS_INFORMATION pi{};
     if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { std::fprintf(stderr, "cannot start the engine\n"); return 1; }
     std::printf("engine started\n");
@@ -78,6 +98,7 @@ int main(int argc, char** argv) {
 
     int failed = 0;
     auto check = [&](const char* name, const std::function<void(Composer&, RecordingHost&)>& body, const std::wstring& want) {
+        if (skipped()) return;
         std::printf("-- %s\n", name); RecordingHost host; PipeEngine engine(pipe, EngineLaunch{}); Composer c(host, engine);
         auto t0 = GetTickCount64(); try { body(c, host); } catch (int e) { host.committed = L"threw " + std::to_wstring(e) + L" (committed \"" + host.committed + L"\", preedit \"" + host.preedit + L"\")"; }
         const bool ok = host.committed == want; failed += !ok;
@@ -152,6 +173,7 @@ int main(int argc, char** argv) {
         Key k; k.vk = VK_SPACE; if (c.key(k) != Result::Eaten || !c.composing()) throw 2;
         const PanelView after = c.panel(); h.committed = after.highlighted == before.rows.size() ? L"ok" : L"highlighted " + std::to_wstring(after.highlighted); press(c, VK_ESCAPE); }, L"ok");
 
+    now = "clauses";
     // the composition keeps clauses and marks (spec §3-§5)
     check("、 stays, 。 sends everything", [](Composer& c, RecordingHost& h) { type(c, "rup wu0 "); press(c, VK_OEM_5);
         if (!c.composing() || h.preedit != L"今天、") { h.committed = L"preedit:" + h.preedit; return; }
@@ -290,6 +312,7 @@ int main(int argc, char** argv) {
     check("500 characters at most", [](Composer& c, RecordingHost& h) { keep_all(c); for (int i = 0; i < Composer::kMaxChars; i++) press(c, VK_OEM_5);
         if (h.beeps) throw 1; press(c, VK_OEM_5); type(c, "c3"); if (h.beeps != 3 || !c.composing() || c.parts().size() != (size_t)Composer::kMaxChars + 1) throw 2; press(c, VK_ESCAPE); }, L"");
 
+    now = "sentence";
     // 整句直出 (an option)
     check("sentence shown in the composition", [](Composer& c, RecordingHost& h) { sentence(c); type(c, "rup wu0 wu0 fu4cp3cl3"); settle(c); if (h.preedit != L"今天天氣很好") { h.committed = L"preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天天氣很好");
     check("go back and pick 妳", [](Composer& c, RecordingHost& h) { sentence(c);
@@ -329,7 +352,7 @@ int main(int argc, char** argv) {
             type(c, "ru4"); settle(c); const std::wstring b = highlighted(c); press(c, VK_ESCAPE);
             h.committed = a == x && b == y ? L"ok" : a + L"、" + b + L" not " + x + L"、" + y; }, L"ok");
     }
-    {   // 用數字小鍵盤選字 while the answer for the keys typed has not come (an engine that never answers): the keypad's digit
+    if (!skipped()) {   // 用數字小鍵盤選字 while the answer for the keys typed has not come (an engine that never answers): the keypad's digit
         // does nothing - nothing picked, no digit in the composition
         struct Silent : EngineLink { bool send(const std::string&) override { return true; } bool next_line(std::string*, uint32_t) override { return false; } } silent;
         RecordingHost host; Composer c(host, silent); Settings s; s.numpad_select = true; c.set_settings(s);
@@ -337,7 +360,7 @@ int main(int argc, char** argv) {
         const bool ok = eaten && c.composing() && host.preedit == L"ㄏㄠˇ" && host.committed.empty(); failed += !ok;
         std::printf("%s %-34s preedit \"%s\"\n", ok ? "ok  " : "FAIL", "numpad on: no answer yet, nothing", u8(host.preedit).c_str());
     }
-    {   // a second engine for the same pipe leaves at once instead of loading the model to find the pipe taken
+    if (!skipped()) {   // a second engine for the same pipe leaves at once instead of loading the model to find the pipe taken
         STARTUPINFOW si2{}; si2.cb = sizeof si2; PROCESS_INFORMATION p2{}; std::wstring again = cmd; const ULONGLONG t0 = GetTickCount64();
         const bool started = CreateProcessW(nullptr, &again[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si2, &p2) != 0;
         const bool gone = started && WaitForSingleObject(p2.hProcess, 1500) == WAIT_OBJECT_0;
@@ -345,7 +368,7 @@ int main(int argc, char** argv) {
         if (started) { CloseHandle(p2.hProcess); CloseHandle(p2.hThread); }
         std::printf("%s %-34s (%llu ms)\n", gone ? "ok  " : "FAIL", "a second engine leaves at once", GetTickCount64() - t0); failed += !gone;
     }
-    {   // cold start: the input method comes on with no engine running, and the person types at once.  The keys are
+    if (!skipped()) {   // cold start: the input method comes on with no engine running, and the person types at once.  The keys are
         // answered without waiting (bopomofo), and the candidates come by themselves once the engine is up.
         const std::wstring pipe2 = pipe + L"-cold", state2 = state + L"-cold"; CreateDirectoryW(state2.c_str(), nullptr);
         EngineLaunch l; l.exe = w(argv[1]);
@@ -360,6 +383,89 @@ int main(int argc, char** argv) {
         std::printf("%s %-34s keys %llu ms, candidates at %llu ms, committed \"%s\"\n", ok ? "ok  " : "FAIL", "cold start: keys never wait", typed, shown, u8(host.committed).c_str());
         HANDLE h = CreateFileW(pipe2.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr); ULONG pid = 0;   // the engine it started, by its pipe
         if (h != INVALID_HANDLE_VALUE) { if (GetNamedPipeServerProcessId(h, &pid)) if (HANDLE e = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid)) { TerminateProcess(e, 0); WaitForSingleObject(e, 5000); CloseHandle(e); } CloseHandle(h); }
+    }
+    // 英文補完 (spec §9.1).  今天, then 英 mode, unless a case says otherwise.
+    now = "english";
+    if (!skipped()) {   // what it adds to the engine's memory, once the list is read, and the CPU time of three idle seconds after
+        auto memory = [&] { PROCESS_MEMORY_COUNTERS_EX m{}; m.cb = sizeof m; K32GetProcessMemoryInfo(pi.hProcess, (PROCESS_MEMORY_COUNTERS*)&m, sizeof m); return (double)m.PrivateUsage / 1048576; };
+        auto cpu = [&] { FILETIME a, b, k, u; GetProcessTimes(pi.hProcess, &a, &b, &k, &u); auto t = [](FILETIME f) { return ((uint64_t)f.dwHighDateTime << 32 | f.dwLowDateTime) / 10000.0; }; return t(k) + t(u); };
+        PipeEngine e(pipe, EngineLaunch{}); std::string l; Sleep(1500);
+        e.send("{\"schema\":\"aquatype-ui-shared-state/v1\",\"op\":\"get\",\"client_id\":\"t\"}\n"); e.next_line(&l, 5000);      // (the connection's own share)
+        const double before = memory(); e.send("{\"schema\":\"aquatype-ui-english/v1\",\"op\":\"complete\",\"client_id\":\"t\",\"seq\":1,\"typed\":\"iph\"}\n");
+        const bool answered = e.next_line(&l, 5000) && l.find("iPhone") != std::string::npos; const double after = memory(), c0 = cpu(); Sleep(3000); const double used = cpu() - c0;
+        const bool ok = answered && after - before < 8 && used < 50; failed += !ok;
+        std::printf("%s %-34s %.1f MB more (%.0f MB before), %.0f ms of CPU in 3 idle seconds\n", ok ? "ok  " : "FAIL", "補完: memory and idle CPU", after - before, before, used);
+    }
+    const std::wstring own_file = state + L"\\english_words.tsv";
+    auto own_words = [&] { std::string t; if (FILE* f = _wfopen(own_file.c_str(), L"rb")) { char b[65536]; t.assign(b, std::fread(b, 1, sizeof b, f)); std::fclose(f); } return t; };
+    auto today = [](Composer& c) { completing(c); type(c, "rup wu0 "); c.shift_tapped(); };
+    // another app: a connection of its own, the same engine
+    auto say = [&](const std::string& english, bool secure = false) { RecordingHost h2; h2.secure = secure; PipeEngine e2(pipe, EngineLaunch{}); Composer c2(h2, e2);
+        completing(c2); type(c2, "rup wu0 "); c2.shift_tapped(); type_english(c2, english); press(c2, VK_RETURN); Sleep(80); return h2.committed; };
+    auto offered = [&](const std::string& english, bool wanted = true) { RecordingHost h2; PipeEngine e2(pipe, EngineLaunch{}); Composer c2(h2, e2);
+        completing(c2); type(c2, "rup wu0 "); c2.shift_tapped(); type_english(c2, english); const std::wstring s = suggestion(c2, wanted); press(c2, VK_ESCAPE); press(c2, VK_ESCAPE); return s; };
+    check("英文補完 off: nothing changes", [&](Composer& c, RecordingHost& h) { type(c, "rup wu0 "); c.shift_tapped(); type_english(c, "iph");
+        if (!suggestion(c, false).empty() || c.panel_visible()) throw 1;
+        press(c, VK_TAB); press(c, VK_RIGHT); if (h.preedit != L"今天iph" || !c.composing()) throw 2;   // neither key does anything there
+        press(c, VK_RETURN); Sleep(80); if (GetFileAttributesW(own_file.c_str()) != INVALID_FILE_ATTRIBUTES) throw 3; }, L"今天iph");   // nor is anything learned
+    check("補完: three letters for a common word", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "ip"); if (!suggestion(c, false).empty()) throw 1;
+        type_english(c, "h"); const std::wstring s = suggestion(c); if (s != L"iPhone") { h.committed = L"suggested:" + s; return; }
+        int o = 0, n = 0; if (h.preedit != L"今天iph" || !c.target_span(&o, &n) || o != 2 || n != 3) throw 2;   // only in the panel, which lines up with the word
+        press(c, VK_TAB); if (h.preedit != L"今天iPhone" || !c.composing() || c.panel_visible()) throw 3; press(c, VK_RETURN); }, L"今天iPhone");
+    check("補完: → takes it", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1; press(c, VK_RIGHT); press(c, VK_RIGHT); press(c, VK_RETURN); }, L"今天iPhone");
+    check("補完: a click takes it", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1; if (c.hover(0)) throw 2; c.select(0); press(c, VK_RETURN); }, L"今天iPhone");
+    check("補完: Enter sends what was typed", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1; press(c, VK_RETURN); }, L"今天iph");
+    check("補完: a full stop sends what was typed", [&](Composer& c, RecordingHost&) { completing(c); type(c, "rup wu0 "); type_english(c, "IPH"); if (suggestion(c).empty()) throw 1; press(c, VK_OEM_PERIOD, true); }, L"今天IPH。");
+    check("補完: Esc closes it, then clears", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1;
+        press(c, VK_ESCAPE); if (h.preedit != L"今天iph" || c.panel_visible()) throw 2;
+        type_english(c, "o"); if (!suggestion(c, false).empty()) throw 3;                                  // closed for this word
+        type_english(c, " iph"); if (suggestion(c) != L"iPhone") throw 4; press(c, VK_ESCAPE);              // the next word has its own
+        press(c, VK_ESCAPE); if (c.composing()) throw 5; }, L"");
+    check("補完: a key that came with the answer", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "iph"); for (int i = 0; i < 200 && !c.suggesting(); i++) { Sleep(5); c.pump(); }
+        press(c, VK_TAB); if (h.preedit != L"今天iph") throw 1; c.panel(); press(c, VK_TAB); press(c, VK_RETURN); }, L"今天iPhone");   // not shown yet: Tab is no answer to it
+    check("補完: capitals", [&](Composer& c, RecordingHost& h) { completing(c); type(c, "rup wu0 "); std::wstring got;
+        for (const char* t : {"IPH", "INF"}) { type_english(c, t); got += suggestion(c) + L" "; press(c, VK_TAB); type(c, "cl3"); }   // 中 mode, Shift held: all capitals
+        c.shift_tapped(); for (const char* t : {"Iph", "inf", "Inf", "tai", "Tai"}) { type_english(c, t); got += suggestion(c) + L" "; press(c, VK_ESCAPE); type_english(c, " "); }
+        press(c, VK_ESCAPE); h.committed = got; }, L"iPhone INFORMATION iPhone information Information Taiwan Taiwan ");
+    check("補完: one's own word, after two times", [&](Composer&, RecordingHost& h) { if (say("Zqorblax") != L"今天Zqorblax") throw 1; if (!offered("zqo", false).empty()) throw 2;
+        say("Zqorblax"); if (own_words().find("Zqorblax\t2\t") == std::string::npos) throw 3;
+        if (!offered("z", false).empty()) throw 4; h.committed = offered("zq"); }, L"Zqorblax");              // from another app, two letters
+    check("補完: an address is one word", [&](Composer&, RecordingHost& h) { for (int i = 0; i < 2; i++) say("ming.w+x@example.tw."); if (own_words().find("ming.w+x@example.tw\t2\t") == std::string::npos) throw 1;
+        h.committed = offered("mi") + L" " + offered("ming.w+x@e"); }, L"ming.w+x@example.tw ming.w+x@example.tw");
+    check("補完: words followed by Chinese are learned", [&](Composer&, RecordingHost& h) {
+        for (int i = 0; i < 2; i++) { RecordingHost h2; PipeEngine e2(pipe, EngineLaunch{}); Composer c2(h2, e2); completing(c2); type(c2, "rup wu0 "); c2.shift_tapped(); type_english(c2, "Quuxify and Quibbo"); c2.shift_tapped(); type(c2, "cl3"); press(c2, VK_RETURN); Sleep(80); if (h2.committed != L"今天Quuxify and Quibbo好") throw 1; }
+        h.committed = offered("quu") + L" " + offered("qui"); }, L"Quuxify Quibbo");
+    check("補完: nothing in a password field", [&](Composer& c, RecordingHost& h) { for (int i = 0; i < 2; i++) say("Hunterpass", true); if (own_words().find("Hunterpass") != std::string::npos) throw 1;
+        h.secure = true; today(c); type_english(c, "iph"); if (!suggestion(c, false).empty()) throw 2; press(c, VK_ESCAPE); }, L"");
+    check("補完: a shortcut's commit is not learned", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "Vexillar"); c.key(ctrl_key('A')); Sleep(80); if (own_words().find("Vexillar") != std::string::npos) throw 1; }, L"今天Vexillar");
+    check("補完: only the last word", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "my iph"); if (suggestion(c) != L"iPhone") throw 1; int o = 0, n = 0; if (!c.target_span(&o, &n) || o != 5 || n != 3) throw 2;
+        press(c, VK_TAB); if (h.preedit != L"今天my iPhone") throw 3; type_english(c, " inf"); if (suggestion(c) != L"information") throw 4; press(c, VK_TAB); press(c, VK_RETURN); }, L"今天my iPhone information");
+    check("補完: keypad digits, then a word", [&](Composer& c, RecordingHost& h) { completing(c); type(c, "rup wu0 "); press(c, VK_NUMPAD3); if (!suggestion(c, false).empty()) throw 1;
+        type_english(c, "IPH"); if (suggestion(c) != L"3iPhone") throw 2; press(c, VK_TAB); if (h.preedit != L"今天3iPhone") throw 3;
+        Settings s = c.settings(); s.numpad_select = true; c.set_settings(s); press(c, VK_ADD); type_english(c, "IPH"); if (suggestion(c) != L"iPhone") throw 4;
+        press(c, VK_NUMPAD1); if (h.preedit != L"今天3iPhone+IPH1" || c.suggesting()) throw 5; type(c, "cl3"); settle(c); press(c, VK_RETURN); }, L"今天3iPhone+IPH1好");   // 用數字小鍵盤選字: a digit is no pick here
+    check("補完: Chinese after it", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1; c.shift_tapped(); if (c.suggesting()) throw 2;
+        type(c, "cl3"); settle(c); const PanelView v = c.panel(); if (v.suggestion || !c.panel_visible() || highlighted(c) != L"好") throw 3; press(c, VK_TAB); if (h.preedit != L"今天iphㄏㄠˇ") throw 4; press(c, VK_HOME); press(c, VK_RETURN); }, L"今天iph好");
+    check("補完: in the middle of a sentence", [&](Composer& c, RecordingHost& h) { completing(c); type(c, "rup wu0 "); press(c, VK_OEM_5); type(c, "cl3"); settle(c); press(c, VK_LEFT);   // 今天、|好
+        type_english(c, "IPH"); if (suggestion(c) != L"iPhone") throw 1; press(c, VK_RIGHT); if (h.preedit != L"今天、IPHㄏㄠˇ" || c.suggesting()) { h.committed = L"1 preedit:" + h.preedit; return; }   // → moves on, as always
+        press(c, VK_LEFT); type_english(c, "IPH"); if (!suggestion(c, false).empty()) throw 2; press(c, VK_ESCAPE); if (c.composing()) throw 3;            // right before other English: none
+        type(c, "rup wu0 "); press(c, VK_OEM_5); type(c, "cl3"); settle(c); press(c, VK_LEFT); type_english(c, "IPH"); if (suggestion(c) != L"iPhone") throw 4;
+        press(c, VK_TAB); if (h.preedit != L"今天、iPhone好" || h.caret != 9) { h.committed = L"2 preedit:" + h.preedit; return; } press(c, VK_RETURN); }, L"今天、iPhone好");
+    check("補完: Backspace asks again", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "iphq"); if (!suggestion(c, false).empty()) throw 1; press(c, VK_BACK); if (suggestion(c) != L"iPhone") throw 2;
+        for (int i = 0; i < 3; i++) press(c, VK_BACK); if (c.suggesting()) throw 3; press(c, VK_ESCAPE); }, L"");
+    check("補完: 整句直出 has none", [&](Composer& c, RecordingHost&) { Settings s; s.sentence_preedit = true; s.english_completion = 1; c.set_settings(s); type(c, "rup wu0 "); settle(c); Key k; k.vk = 'I'; k.shift = true;
+        if (c.key(k) != Result::Pass || c.composing() || c.panel_visible()) throw 1; }, L"今天");
+    check("補完: which words are learned", [](Composer&, RecordingHost& h) { std::wstring t; for (const wchar_t* x : {L"Hello, my e-mail: a_b@c.io. GPT-4 is ok (v2.0)", L"iPhone+iPad 12.5 -x- don't ㄅ"}) for (auto& s : Composer::english_words(x)) t += std::wstring(s.begin(), s.end()) + L"|"; h.committed = t; }, L"Hello|e-mail|a_b@c.io|GPT-4|v2.0|iPhone|iPad|don't|");
+    if (!skipped()) {   // its cost: the engine's memory before and after the list is read is in the engine's log; here the time an answer takes, the
+        // engine idle and while it decodes for another app - and that decode's answer still comes (a lookup stops nothing)
+        auto rounds = [&](PipeEngine& e, int n, int pause) { LARGE_INTEGER f, a, b; QueryPerformanceFrequency(&f); std::vector<double> ms; std::string l;
+            for (int i = 0; i < n; i++) { QueryPerformanceCounter(&a); e.send("{\"schema\":\"aquatype-ui-english/v1\",\"op\":\"complete\",\"client_id\":\"t\",\"seq\":1,\"typed\":\"con\"}\n"); if (!e.next_line(&l, 5000)) return -1.0; QueryPerformanceCounter(&b); ms.push_back((b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart); Sleep(pause); }
+            std::sort(ms.begin(), ms.end()); std::printf("     answers: median %.2f ms, 95%% %.2f ms, longest %.2f ms (%d)\n", ms[ms.size() / 2], ms[ms.size() * 95 / 100], ms.back(), n); return ms[ms.size() / 2]; };
+        PipeEngine e(pipe, EngineLaunch{}); const double idle = rounds(e, 100, 2);
+        RecordingHost host; PipeEngine other(pipe, EngineLaunch{}); Composer c(host, other); type(c, "rup wu0 wu0 fu4cp3cl3ji3ap7au/6wu0 vu84j3d9 cjo4");
+        const double busy = rounds(e, 40, 2); press(c, VK_RETURN);
+        const bool ok = idle >= 0 && idle < 5 && busy >= 0 && busy < 20 && host.committed.size() >= 14; failed += !ok;
+        std::printf("%s %-34s committed \"%s\"\n", ok ? "ok  " : "FAIL", "補完: beside a decode", u8(host.committed).c_str());
     }
     TerminateProcess(pi.hProcess, 0); WaitForSingleObject(pi.hProcess, 5000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
     std::printf("%s\n", failed ? "FAILED" : "all passed");

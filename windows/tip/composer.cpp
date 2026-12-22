@@ -144,6 +144,9 @@ bool Composer::wants(const Key& k) const {
 }
 
 Result Composer::key(const Key& k) {
+    const Result r = key_inner(k); update_suggestion(); return r;
+}
+Result Composer::key_inner(const Key& k) {
     pump();
     if (!composing()) sentence_latched_ = settings_.sentence_preedit;
     const bool comp = composing(); const char c = key_char(k.vk);
@@ -372,6 +375,7 @@ void Composer::send_request(const std::string& raw) {
 
 // ---------------------------------------------------------------- state every app shares (engine.cpp SharedState)
 static const char kSharedSchema[] = "aquatype-ui-shared-state/v1";
+static const char kEnglishSchema[] = "aquatype-ui-english/v1";                // 英文補完 (windows/engine/english.h)
 void Composer::ask_shared_state() {
     if (!sharing_) return;
     const json j = {{"schema", kSharedSchema}, {"op", "get"}, {"client_id", client_id_}};
@@ -402,6 +406,14 @@ void Composer::handle_line(const std::string& line) {
         }
         if (asking_ascii_ && j.contains("ascii")) shared_ascii_ = j["ascii"].is_boolean() ? (j["ascii"].get<bool>() ? 1 : 0) : -1;
         asking_ascii_ = false;
+        return;
+    }
+    if (schema == kEnglishSchema) {                                       // 英文補完: for the word as it is now, or it is too late
+        if (j.value("op", std::string()) != "word" || j.value("seq", (uint64_t)0) != ask_seq_ || asked_.empty()) return;
+        const std::wstring w = widen(j.value("word", std::string()));
+        if (suggesting() && suggestion_[0].wtext == w) return;
+        drop_suggestion(); suggestion_shown_ = false;
+        if (w.size() > asked_.size()) { Candidate c; c.wtext = w; c.text = narrow(w); c.provenance = {"ENGLISH"}; suggestion_.push_back(std::move(c)); panel_version_++; }
         return;
     }
     if (schema == "aquatype-ui-failure/v1") {
@@ -570,6 +582,7 @@ PanelView Composer::panel() const {
         if (punct_cands_.empty()) return v;
         v.cands = &punct_cands_; v.highlighted = punct_hi_; auto ps = pages(); v.rows = ps[std::min((int)ps.size() - 1, page_of(punct_hi_))]; return v;
     }
+    if (suggesting()) { v.cands = &suggestion_; v.rows = {0}; v.suggestion = true; suggestion_shown_ = true; return v; }
     v.cands = &cands_; v.highlighted = highlighted_; v.interim = panel_raw_ != raw_;
     if (!cands_.empty()) { auto ps = pages(); v.rows = ps[std::min((int)ps.size() - 1, page_of(highlighted_))]; }
     return v;
@@ -577,6 +590,7 @@ PanelView Composer::panel() const {
 void Composer::select(int index) {
     if (sentence_mode()) { pick(index); return; }
     if (on_punct()) { replace_punct(index); return; }                     // a click on a mark puts it in place; the composition stays
+    if (suggesting()) { if (index == 0) take_suggestion(); return; }
     if (panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size()) return; highlighted_ = index; commit_highlighted(); }
 bool Composer::hover(int index) {
     if (sentence_mode()) { if (index < 0 || index >= (int)pick_.size() || index == pick_hi_) return false; pick_hi_ = index; panel_version_++; return true; }
@@ -624,6 +638,11 @@ bool Composer::target_span(int* offset, int* length) const {
     if (!composing()) return false;
     if (!sentence_mode()) {                                               // the clause or punctuation in focus
         if (focus_ < 0 || focus_ >= (int)segs_.size()) return false;
+        if (!asked_.empty() && at_english_end()) {                        // the word being typed, before its suggestion comes too
+            int o = 0; for (int i = 0; i < focus_ - 1; i++) o += (int)segs_[i].text.size();
+            const size_t at = word_start(segs_[focus_ - 1].text);
+            *offset = o + (int)at; *length = (int)(segs_[focus_ - 1].text.size() - at); return true;
+        }
         int o = 0; for (int i = 0; i < focus_; i++) o += (int)segs_[i].text.size();
         const int n = segs_[focus_].kind == Seg::Clause ? (int)(pieces_text(pieces_) + echo(raw_)).size() : (int)segs_[focus_].text.size();
         if (n <= 0) return false;
@@ -791,6 +810,7 @@ void Composer::drop_clause_state() {
 }
 void Composer::reset_all() {
     raw_.clear(); panel_raw_.clear(); cands_.clear(); highlighted_ = 0; pieces_.clear(); queued_raw_.reset(); begin_seq(); clause_floor_ = seq_;
+    drop_suggestion(); asked_.clear(); closed_part_ = 0;
     caret_ = -1; locks_.clear(); close_pick(); segs_.clear(); focus_ = -1; punct_cands_.clear(); punct_hi_ = 0; rehighlight_.clear(); panel_version_++;
 }
 
@@ -851,6 +871,69 @@ void Composer::type_english(wchar_t ch) {
     if (total_chars() >= kMaxChars) { host_.beep(); return; }
     if (on_empty_clause() && focus_ > 0 && segs_[focus_ - 1].kind == Seg::English) { segs_[focus_ - 1].text += ch; refresh_preedit(); return; }
     Seg e = new_seg(Seg::English); e.text = std::wstring(1, ch); insert_part(std::move(e));
+}
+
+// ---- 英文補完 (spec §9.1).  After each key: when the focus is right after English, the word at its end is asked about,
+// and the engine's answer, a fraction of a millisecond later, reaches the panel as candidates do.  No key waits for it.
+// A word already suggested stays up while what is typed still fits it, so the panel does not blink at every letter.
+static bool ascii_letter(wchar_t c) { return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z'); }
+static bool in_word(wchar_t c) { return ascii_letter(c) || (c >= L'0' && c <= L'9') || c == L'.' || c == L'-' || c == L'_' || c == L'\'' || c == L'@' || c == L'+'; }
+static wchar_t lower(wchar_t c) { return c >= L'A' && c <= L'Z' ? (wchar_t)(c + 32) : c; }
+// one run of word characters: a + joins only in an address (a+b@c.tw; the numeric keypad's + between two words does not)
+static size_t after_plus(const std::wstring& run) { const size_t p = run.find(L'@') == std::wstring::npos ? run.rfind(L'+') : std::wstring::npos; return p == std::wstring::npos ? 0 : p + 1; }
+size_t Composer::word_start(const std::wstring& t) {
+    size_t i = t.size(); while (i > 0 && in_word(t[i - 1])) i--;
+    i += after_plus(t.substr(i));
+    while (i < t.size() && !ascii_letter(t[i]) && !(t[i] >= L'0' && t[i] <= L'9')) i++;   // no word begins with a mark
+    return i;
+}
+std::vector<std::string> Composer::english_words(const std::wstring& t) {
+    std::vector<std::string> out;
+    auto add = [&](std::wstring w) {
+        while (!w.empty() && !ascii_letter(w.back()) && !(w.back() >= L'0' && w.back() <= L'9')) w.pop_back();   // a full stop ends the sentence, not the word
+        w.erase(0, word_start(w));
+        if (w.size() >= 3 && w.size() <= 64 && std::any_of(w.begin(), w.end(), ascii_letter)) out.push_back(narrow(w));
+    };
+    for (size_t i = 0; i < t.size();) {
+        if (!in_word(t[i])) { i++; continue; }
+        size_t e = i; while (e < t.size() && in_word(t[e])) e++;
+        std::wstring run = t.substr(i, e - i); i = e;
+        if (run.find(L'@') == std::wstring::npos) for (size_t p; (p = run.find(L'+')) != std::wstring::npos; run.erase(0, p + 1)) add(run.substr(0, p));
+        add(run);
+    }
+    return out;
+}
+bool Composer::at_english_end() const {
+    if (!on_empty_clause() || focus_ == 0 || segs_[focus_ - 1].kind != Seg::English) return false;
+    return focus_ + 1 >= (int)segs_.size() || segs_[focus_ + 1].kind != Seg::English;      // (not in the middle of English)
+}
+void Composer::update_suggestion() {
+    std::wstring word; uint64_t part = 0; size_t at = 0;
+    if (settings_.english_completion && at_english_end() && !host_.secure_input()) {        // a password field: never
+        const Seg& e = segs_[focus_ - 1]; at = word_start(e.text); word = e.text.substr(at); part = e.id;
+    }
+    if (word.empty()) { drop_suggestion(); asked_.clear(); if (part == closed_part_ && at == closed_at_) closed_part_ = 0; return; }   // (deleted: another word begins here)
+    if (word == asked_ && part == asked_part_ && at == asked_at_) return;                   // this key changed nothing here
+    if (part == closed_part_ && at == closed_at_) return;
+    asked_ = word; asked_part_ = part; asked_at_ = at; ask_seq_++;
+    if (suggesting()) {
+        const std::wstring& s = suggestion_[0].wtext;
+        if (s.size() <= word.size() || !std::equal(word.begin(), word.end(), s.begin(), [](wchar_t a, wchar_t b) { return lower(a) == lower(b); })) drop_suggestion();
+    }
+    if (word.size() < 2 || word.size() > 64 || std::none_of(word.begin(), word.end(), ascii_letter)) { drop_suggestion(); return; }
+    if (!engine_.send(json({{"schema", kEnglishSchema}, {"op", "complete"}, {"client_id", client_id_}, {"seq", ask_seq_}, {"typed", narrow(word)}}).dump() + "\n")) drop_suggestion();
+}
+void Composer::close_suggestion() {
+    if (asked_.empty()) return;
+    drop_suggestion(); ask_seq_++; closed_part_ = asked_part_; closed_at_ = asked_at_;      // (an answer on its way is not for anything)
+}
+void Composer::take_suggestion() {
+    if (!suggesting() || !at_english_end()) return;
+    Seg& e = segs_[focus_ - 1]; const size_t at = word_start(e.text); const std::wstring w = suggestion_[0].wtext;
+    if (total_chars() + (int)(w.size() - (e.text.size() - at)) > kMaxChars) { host_.beep(); return; }
+    e.text = e.text.substr(0, at) + w;
+    drop_suggestion(); ask_seq_++; asked_ = w; asked_part_ = e.id; asked_at_ = at;          // the word is whole: nothing more until it changes
+    refresh_preedit();
 }
 
 void Composer::open_punct_list() {
@@ -996,6 +1079,9 @@ void Composer::commit_parts(int n, bool remember) {
                 if (parts >= 2 && chars >= 2 && chars <= kMaxSentenceChars && all_text.size() <= 256 && !all_keys.empty() && all_keys.size() <= 256) learn.push_back({all_keys, all_text});
             }
         }
+    std::vector<std::string> english;                                     // 英文補完 learns the English words (spec §9.1)
+    if (remember && settings_.english_completion && !host_.secure_input())
+        for (int i = 0; i < n; i++) if (segs_[i].kind == Seg::English) for (auto& w : english_words(segs_[i].text)) english.push_back(w);
     if (settings_.remember_punctuation)
         for (int i = 0; i < n; i++) if (segs_[i].kind == Seg::Punct && segs_[i].picked && !segs_[i].key.empty()) punct.push_back({segs_[i].key, segs_[i].text});
     if (rest) {                                                           // the document gets the first parts; the composition goes on after them
@@ -1007,13 +1093,14 @@ void Composer::commit_parts(int n, bool remember) {
         if (!t.empty()) host_.commit(t); else host_.set_preedit(L"");
     }
     for (auto& [k, x] : learn) record(k, x);
+    if (!english.empty()) engine_.send(json({{"schema", kEnglishSchema}, {"op", "learn"}, {"client_id", client_id_}, {"words", english}}).dump() + "\n");
     for (auto& [k, x] : punct) { host_.remember_punctuation(k, x); share_punctuation(k, x); }   // this app at once; every app through the engine
 }
 
 Result Composer::clause_key(const Key& k) {
     const bool comp = composing(); const char c = key_char(k.vk);
     if (k.ctrl || k.alt) {
-        if (comp && k.ctrl && !k.alt && k.vk == VK_SPACE) { ascii_global_ = !ascii_mode(); ascii_session_ = false; return Result::Eaten; }   // 中/英, the composition stays
+        if (comp && k.ctrl && !k.alt && k.vk == VK_SPACE) { if (ascii_mode()) close_suggestion(); ascii_global_ = !ascii_mode(); ascii_session_ = false; return Result::Eaten; }   // 中/英, the composition stays
         if (k.ctrl && !k.alt && !ascii_mode() && windows_punctuation()) {     // Microsoft Bopomofo's Ctrl keys (spec §2)
             if (const wchar_t* sym = windows_ctrl_symbol(k)) return type_punctuation(sym, punct_key_id(true, k, c));
             if (comp && windows_ctrl_swallowed(k)) return Result::Eaten;       // nothing happens, the composition stays
@@ -1025,12 +1112,21 @@ Result Composer::clause_key(const Key& k) {
         if (k.ctrl && !k.alt && k.vk == VK_END) { go_to(stops().back()); return Result::Eaten; }     // the last clause, or after everything
         commit_whole(/*remember=*/false); return Result::Pass;                 // a shortcut ends the composition; what it committed is not learned
     }
+    // 英文補完: the keys that take or close the word suggested, only once the panel has shown it (an answer that came
+    // together with this key was never seen).  Enter, Space and the rest do what they always do, to what was typed.  → takes
+    // it at the composition's end, where it does nothing else; with more after the word it moves on, as always: most
+    // suggestions are not the word meant (spec §9.1), and someone moving on would take one without wanting it.
+    if (comp && suggesting() && suggestion_shown_) {
+        const bool last = focus_ + 1 >= (int)segs_.size();
+        if ((k.vk == VK_TAB || (k.vk == VK_RIGHT && last)) && !k.shift) { take_suggestion(); return Result::Eaten; }
+        if (k.vk == VK_ESCAPE) { close_suggestion(); return Result::Eaten; }                   // the next Esc clears, as always
+    }
     // 用數字小鍵盤選字 (off by default): while the list shows, the keypad's 1-9 pick the n-th candidate on the page shown
     // (as 整句直出's digits do; the panel keeps numbering the whole list), as a click on it does (a sentence or a part of
     // it, learned the same way; a punctuation mark's list: the mark changes).  Nothing to pick - the answer for the keys
     // typed has not come yet, or the page has no n-th - and the key does nothing: a digit put into the composition
     // instead is not what the person meant.  No list (the place after a mark or English): the digit joins, as below.
-    if (const int n = numpad_digit(k.vk); n && comp && settings_.numpad_select && panel_visible()) {
+    if (const int n = numpad_digit(k.vk); n && comp && settings_.numpad_select && panel_visible() && !suggesting()) {
         if (const int i = page_row(n); i >= 0) select(i);
         return Result::Eaten;
     }
@@ -1119,7 +1215,7 @@ Result Composer::clause_key(const Key& k) {
 
 // ---------------------------------------------------------------- modes and focus
 void Composer::shift_tapped() {
-    if (ascii_mode()) { ascii_global_ = false; ascii_session_ = false; return; }
+    if (ascii_mode()) { close_suggestion(); ascii_global_ = false; ascii_session_ = false; return; }   // back to 中: the English word is done
     if (composing() && !sentence_mode()) { ascii_global_ = true; return; }    // 中/英 switches, the composition stays (spec §1)
     if (composing()) {
         if (waiting_for_current()) wait_for_answer(commit_wait_ms(raw_.size()));

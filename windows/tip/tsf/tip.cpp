@@ -580,7 +580,7 @@ bool TextService::secure_input(TfEditCookie ec, ITfContext* ctx) {
 
 // ---------------------------------------------------------------- the panel
 void TextService::after_edit(TfEditCookie ec, ITfContext* ctx) {
-    if (!composer_ || !composer_->panel_visible()) { panel_.hide(); return; }
+    if (!composer_ || !composer_->panel_place_wanted()) { panel_.hide(); return; }
     ITfContextView* view = nullptr; ITfRange* r = nullptr; bool placed = false;
     if (comp_ && SUCCEEDED(comp_->GetRange(&r)) && SUCCEEDED(ctx->GetActiveView(&view))) {
         RECT rc{}; BOOL clipped = FALSE; int off = 0, len = 0;
@@ -596,6 +596,7 @@ void TextService::after_edit(TfEditCookie ec, ITfContext* ctx) {
         if (GetGUIThreadInfo(GetCurrentThreadId(), &gi) && gi.hwndCaret) { POINT p{gi.rcCaret.left, gi.rcCaret.bottom}; ClientToScreen(gi.hwndCaret, &p); anchor_ = RECT{p.x, p.y - (gi.rcCaret.bottom - gi.rcCaret.top), p.x + 1, p.y}; placed = true; }
     }
     have_anchor_ = have_anchor_ || placed;
+    if (!composer_->panel_visible()) { panel_.hide(); return; }      // 英文補完's answer finds the place ready (on_engine)
     composer_->set_line_chars(CandidateWindow::columns(anchor_, panel_.text_size()));   // before the page is chosen
     panel_.show(composer_->panel(), anchor_);
 }
@@ -608,7 +609,7 @@ void TextService::on_engine() {
         run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->refresh_preedit(); after_edit(ec, c); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
         c->Release(); return;
     }
-    guard([&] { if (composer_->panel_visible()) panel_.update(composer_->panel()); else panel_.hide(); });
+    guard([&] { if (composer_->panel_visible()) panel_.show(composer_->panel(), anchor_); else panel_.hide(); });
 }
 void TextService::on_select(int index) {
     if (!comp_ctx_ || !composer_) return;
