@@ -1,6 +1,6 @@
-# AquaDuo 0.1.0 測試版：release 草稿
+# AquaDuo 0.1.0 測試版：release 紀錄
 
-狀態：**還沒發布**，等使用者親口同意。用 0.9.0 這個號碼準備過兩次（AquaType 名稱的 241389e、AquaDuo 名稱的 2fcd1fc），都沒有發布：
+狀態：**2026-12-22 已發布**（pre-release，標籤 `aquaduo-v0.1.0` = f99843c）。用 0.9.0 這個號碼準備過兩次（AquaType 名稱的 241389e、AquaDuo 名稱的 2fcd1fc），都沒有發布：
 那是 Mac 版 AquaType 的版本號，怕搞混，2026-12-22 改成 AquaDuo 自己的 0.1.0（`windows/VERSION`）。第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節
 以後是發布的人自己看的，不貼。§3～§5 記錄的主要是改名前做的事，測試是當時做的。
 

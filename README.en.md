@@ -17,7 +17,7 @@ AquaDuo is based on [AquaType](https://github.com/dio7153/AquaType), the Zhuyin 
 
 ## Download and use
 
-- **Download:** [Releases](https://github.com/andy86865486/AquaDuo/releases). AquaDuo is still being tested; the first public version will be there.
+- **Download:** [Releases](https://github.com/andy86865486/AquaDuo/releases): get the newest `AquaDuo-<version>-Setup.exe`. It is a public beta for now.
 - **Installing, settings, uninstalling and known limitations:** [windows/README.md](windows/README.md) (in Traditional Chinese).
 - **System requirements:** 64-bit (x64) Windows 10 or 11. A CPU with AVX2 works best; an older PC can use a discrete graphics card instead.
 
