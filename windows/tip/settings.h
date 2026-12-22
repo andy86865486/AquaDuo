@@ -32,6 +32,7 @@ struct Settings {
     bool lexicon_priority = false;       // dictionary words before the model's guesses for 2-4 characters (the Mac keeps the model's order)
     int candidate_size = 1;              // 0 small, 1 medium, 2 large
     int candidate_theme = 0;             // the candidate window: 0 light (the Mac's one scheme), 1 dark, 2 the apps' light or dark mode in Windows
+    int window_theme = 2;                // the settings window, apart from the candidates, which lie over other programs: the same three
     // Punctuation (windows/docs/punctuation-composition-spec.md §1).  None of these applies to 整句直出, which keeps its own ways.
     int punctuation_style = 0;           // 標點符號習慣: 0 the Mac's keys (` → ·, [ → 「 ...), 1 Microsoft Bopomofo's (Ctrl+' → 、, Ctrl+[ → 【 ..., the plain keys half width)
     bool punctuation_commit = true;      // 打標點時自動送出: a sentence's end (，。？！；‧ , . ? ! ;) sends the whole composition; other punctuation stays in it
@@ -62,7 +63,7 @@ struct Settings {
         return sentence_preedit == o.sentence_preedit && start_english == o.start_english && mode_memory == o.mode_memory && shift_left == o.shift_left && shift_right == o.shift_right
             && caps_english == o.caps_english && initial_symbol == o.initial_symbol && bopomofo_candidate == o.bopomofo_candidate
             && fuzzy_en_eng == o.fuzzy_en_eng && fuzzy_an_ang == o.fuzzy_an_ang && fuzzy_retroflex == o.fuzzy_retroflex && lexicon_priority == o.lexicon_priority
-            && candidate_size == o.candidate_size && candidate_theme == o.candidate_theme && punctuation_style == o.punctuation_style
+            && candidate_size == o.candidate_size && candidate_theme == o.candidate_theme && window_theme == o.window_theme && punctuation_style == o.punctuation_style
             && punctuation_commit == o.punctuation_commit && space_paging == o.space_paging && remember_punctuation == o.remember_punctuation
             && compute_device == o.compute_device && numpad_select == o.numpad_select && english_completion == o.english_completion
             && english_accept == o.english_accept && english_skip == o.english_skip && mixed_typing == o.mixed_typing;
@@ -81,8 +82,9 @@ struct Settings {
 // sees its own private copy of this key), and took these over the first time it ran.
 std::wstring punctuation_memory(const std::string& key);
 
-// Windows' light or dark mode for apps (Settings > Personalization > Colors, 「應用程式模式」): the settings window follows
-// it, and so does the candidate window when its theme says so.  False under high contrast, which has colors of its own.
+// Windows' light or dark mode for apps (Settings > Personalization > Colors, 「應用程式模式」): the settings window and the
+// candidate window follow it when their themes say so.  False under high contrast, which has colors of its own.
 bool apps_dark_mode();
+bool dark_theme(int theme);              // 0 light, 1 dark, 2 apps_dark_mode(); under high contrast never dark
 
 }  // namespace aqtip

@@ -37,7 +37,7 @@ namespace {
 using aqtip::Settings;
 
 // A choice's buttons are its id and the ones after it.
-enum Id { kNav = 100, kStartMode = 200, kModeMemory = 210, kPunctStyle = 220, kEnglish = 230, kAccept = 240, kSize = 250, kTheme = 260, kCompute = 270,
+enum Id { kNav = 100, kStartMode = 200, kModeMemory = 210, kPunctStyle = 220, kEnglish = 230, kAccept = 240, kSize = 250, kTheme = 260, kCompute = 270, kWindowTheme = 280,
           kShiftLeft = 300, kShiftRight, kCaps, kSentence, kLexicon, kSpacePaging, kNumpadSelect, kEnEng, kAnAng, kRetroflex, kInitial, kBopomofo, kPunctCommit, kRememberPunct, kMixed,
           kApps = 400, kMemory, kClear, kClearEnglish, kMeasure, kAppsText = 500, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
@@ -88,7 +88,8 @@ const std::vector<Page> kPages = {
                toggle(kMixed, &Settings::mixed_typing, L"中英混打（實驗性）", L"中文模式直接打英文，拼對才會變成英文；↓ 改回中文", Needs::NotSentence)}},
     {L"外觀", {choice(kSize, &Settings::candidate_size, L"候選字大小", {L"小", L"中", L"大"}),
                choice(kTheme, &Settings::candidate_theme, L"候選字配色", {L"淺色", L"深色", L"跟隨 Windows"}),
-               {Kind::Preview}}},
+               {Kind::Preview},                                       // of the two above it
+               choice(kWindowTheme, &Settings::window_theme, L"設定視窗配色", {L"淺色", L"深色", L"跟隨 Windows"})}},
     {L"個人記憶", {button(kMemory, L"記住的選字", L"管理…", L"看記住了哪些字，刪掉不要的"),
                    button(kClear, L"全部忘記", L"清除…", L"清除所有記住的選字，無法復原"),
                    button(kClearEnglish, L"忘記學過的英文單字", L"清除…", L"包括名字和 email，無法復原")}},
@@ -176,14 +177,14 @@ std::wstring measure_hint() { return measure_hint(g_saved.compute_device); }
 int S(int v) { return MulDiv(v, (int)g_dpi, 96); }
 int S(float v) { return (int)std::lround(v * g_dpi / 96); }
 
-// ---- light or dark, as Windows' mode for apps (and back when it changes)
-int g_force_theme = -1;                          // --bmp ... light|dark: drawn that way whatever Windows is set to
+// ---- light or dark, as chosen, or as Windows' mode for apps (and back when it changes)
+int g_force_theme = -1;                          // --bmp ... light|dark: drawn that way whatever is chosen or Windows is set to
 bool g_dark = false; HBRUSH g_back = nullptr; look::Colors g_look;
 COLORREF back_color() { return g_look.back; }
 COLORREF text_color() { return g_look.text; }
 COLORREF field_color() { return g_look.well == g_look.back ? g_look.back : g_dark ? g_look.well : g_look.back; }   // behind text to edit, and lists
 void apply_theme() {
-    g_dark = g_force_theme >= 0 ? g_force_theme == 1 : aqtip::apps_dark_mode(); g_look = look::colors(g_dark);
+    g_dark = g_force_theme >= 0 ? g_force_theme == 1 : aqtip::dark_theme(g_saved.window_theme); g_look = look::colors(g_dark);
     HBRUSH old = g_back; g_back = CreateSolidBrush(g_look.back); if (old) DeleteObject(old);
     const BOOL dark = g_dark; DwmSetWindowAttribute(g_wnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
     // the title bar in the color of the list under it (Windows 11; before, Windows' own)
@@ -398,7 +399,7 @@ void changed() {
     if (!s.save()) { write_controls(g_saved); g_skip = g_saved.english_skip; MessageBoxW(g_wnd, L"設定沒有存成功。", L"AquaDuo 設定", MB_ICONWARNING); return; }
     const bool engine = s.fuzzy_en_eng != g_saved.fuzzy_en_eng || s.fuzzy_an_ang != g_saved.fuzzy_an_ang || s.fuzzy_retroflex != g_saved.fuzzy_retroflex || s.lexicon_priority != g_saved.lexicon_priority
                      || s.compute_device != g_saved.compute_device;
-    g_saved = s;
+    const bool theme = s.window_theme != g_saved.window_theme; g_saved = s; if (theme) apply_theme();
     if (!g_trial) SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(aqtip::kSettingsChangedMessage), 0, 0);   // not waited for: a program that hangs would hold up the switch
     if (engine) { g_engine_due = true; SetTimer(g_wnd, kEngineTimer, 800, nullptr); }
     show_page();

@@ -49,6 +49,7 @@ Settings Settings::load() {
     DWORD v; if (get(L"ModeMemory", &v) && v <= 1) s.mode_memory = (int)v;
     if (get(L"CandidateSize", &v) && v <= 2) s.candidate_size = (int)v;
     if (get(L"CandidateTheme", &v) && v <= 2) s.candidate_theme = (int)v;
+    if (get(L"WindowTheme", &v) && v <= 2) s.window_theme = (int)v;
     if (get(L"PunctuationStyle", &v) && v <= 1) s.punctuation_style = (int)v;
     get_bool(L"PunctuationCommit", &s.punctuation_commit); get_bool(L"SpacePaging", &s.space_paging); get_bool(L"RememberPunctuation", &s.remember_punctuation);
     get_bool(L"NumpadSelect", &s.numpad_select); get_bool(L"MixedTyping", &s.mixed_typing);
@@ -69,7 +70,7 @@ bool Settings::save() const {
     put(L"ShiftToggle", shift_left || shift_right);   // for an older build reading the same key: it has one switch for both
     put(L"InitialSymbol", initial_symbol); put(L"BopomofoCandidate", bopomofo_candidate);
     put(L"FuzzyEnEng", fuzzy_en_eng); put(L"FuzzyAnAng", fuzzy_an_ang); put(L"FuzzyRetroflex", fuzzy_retroflex);
-    put(L"LexiconPriority", lexicon_priority); put(L"CandidateSize", (DWORD)candidate_size); put(L"CandidateTheme", (DWORD)candidate_theme);
+    put(L"LexiconPriority", lexicon_priority); put(L"CandidateSize", (DWORD)candidate_size); put(L"CandidateTheme", (DWORD)candidate_theme); put(L"WindowTheme", (DWORD)window_theme);
     put(L"PunctuationStyle", (DWORD)punctuation_style); put(L"PunctuationCommit", punctuation_commit); put(L"SpacePaging", space_paging);
     put(L"RememberPunctuation", remember_punctuation); put(L"ComputeDevice", (DWORD)compute_device); put(L"NumpadSelect", numpad_select); put(L"MixedTyping", mixed_typing);
     put(L"EnglishCompletion", (DWORD)english_completion); put(L"EnglishAcceptKey", (DWORD)english_accept);
@@ -87,9 +88,10 @@ std::wstring punctuation_memory(const std::string& key) {
     if (RegGetValueW(HKEY_CURRENT_USER, kPunctMemoryKey, wide_ascii(key).c_str(), RRF_RT_REG_SZ, nullptr, buf, &n) != ERROR_SUCCESS) return {};
     return buf;
 }
+static bool high_contrast() { HIGHCONTRASTW hc{sizeof hc}; return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON); }
+bool dark_theme(int theme) { return theme == 2 ? apps_dark_mode() : theme == 1 && !high_contrast(); }
 bool apps_dark_mode() {
-    HIGHCONTRASTW hc{sizeof hc};
-    if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON)) return false;
+    if (high_contrast()) return false;
     DWORD v = 1, n = sizeof v;
     return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &n) == ERROR_SUCCESS && v == 0;
 }
