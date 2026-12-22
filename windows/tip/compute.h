@@ -10,9 +10,10 @@
 namespace aqtip {
 
 enum ComputeSetting { kComputeAuto = 0, kComputeCpu = 1, kComputeGpu = 2 };
-// §4.3 rule 1: a CPU this fast per key (the median of the measurement) keeps the syllable model.  Provisional, until there
-// are measurements of new platforms.
-inline constexpr int kCpuFastEnoughMs = 60;
+// §4.3 rule 1: a CPU this fast per key (the median of the measurement) keeps the syllable model, even with a GPU that is
+// faster: a few hundredths of a second are not felt, while the GPU is shared with games and cannot be asked to let them go
+// first.
+inline constexpr int kCpuFastEnoughMs = 120;
 
 // The measurement: one per machine, until 「重新量測」.  Per key = the median decode time of a fixed set of sentences typed
 // a key at a time, with the engine's polite settings (below-normal priority, its usual threads).
