@@ -68,6 +68,7 @@ $ds = "$repo\packaging\payload\dict_store"
 Copy-Item "$ds\dictionary_fallback.v1.aqds", "$ds\dictionary_fallback.v1.aqds.manifest.json" "$out\data\dict_store"
 Copy-Item "$repo\data\char_to_keys.json" "$out\data"
 Copy-Item "$repo\data\char_readings_tw.tsv" "$out\data"   # Taiwan's readings, which replace Terra Pinyin's for the characters it has (packaging\build_char_readings.py)
+Copy-Item "$repo\data\particles_tw.tsv" "$out\data"   # 語助詞 and the readings they are said with (windows/docs/candidate-order.md)
 Copy-Item "$repo\packaging\payload\rime\terra_pinyin.dict.yaml" "$out\data"   # a character's other readings: the engine reads it beside char_to_keys.json
 Copy-Item "$repo\data\english_words.txt", "$repo\data\english_whole.txt" "$out\data"   # the common words of 英文補完 (packaging\build_english_words.py), beside it too
 Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\user.ps1" $out

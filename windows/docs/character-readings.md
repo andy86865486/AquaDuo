@@ -12,6 +12,8 @@
   1. `data/char_readings_tw.tsv`：台灣讀音表（見 §2）。
   2. `terra_pinyin.dict.yaml`：Terra Pinyin，大陸讀音，只給台灣讀音表沒有的字用。
 
+語助詞的口語讀音（欸 ㄟˇ、耶 ㄧㄝˋ）另外在 `data/particles_tw.tsv`，見 [candidate-order.md](candidate-order.md)。候選的順序也在那一份。
+
 引擎啟動時記錄：`[engine] other readings: 4250 (Taiwan's 3531, for 12801 characters; 1229 table readings Taiwan does not have sort after)`。
 
 ## 2. 台灣讀音表

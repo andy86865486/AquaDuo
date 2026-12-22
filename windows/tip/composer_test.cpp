@@ -55,6 +55,11 @@ static bool pick_text(Composer& c, const std::wstring& t) { const PanelView v = 
     for (int i = 0; i < (int)v.cands->size(); i++) if (!(*v.cands)[i].consumed && (*v.cands)[i].wtext == t) {
         for (int k = v.highlighted; k < i; k++) press(c, VK_DOWN); for (int k = v.highlighted; k > i; k--) press(c, VK_UP); return true; }
     return false; }
+// where a candidate that covers every key comes, counting from 1, once the list for these keys is there; 0 when it is not in it
+static int place_of(Composer& c, const std::string& keys, const std::wstring& t) {
+    type(c, keys); for (int i = 0; i < 1000 && c.panel_raw() != keys; i++) { Sleep(5); c.pump(); }
+    const PanelView v = c.panel(); if (v.cands && c.panel_raw() == keys) for (int i = 0; i < (int)v.cands->size(); i++) if (!(*v.cands)[i].consumed && (*v.cands)[i].wtext == t) return i + 1;
+    return 0; }
 // a candidate with this text from the character table (G_CHAR_TABLE)
 static bool table_offers(const Composer& c, const std::wstring& t) { const PanelView v = c.panel(); if (!v.cands) return false;
     for (auto& x : *v.cands) if (x.wtext == t && std::find(x.provenance.begin(), x.provenance.end(), "G_CHAR_TABLE") != x.provenance.end()) return true;
@@ -149,6 +154,17 @@ int main(int argc, char** argv) {
     check("echo while composing", [](Composer& c, RecordingHost& h) { classic(c); type(c, "rup wu0 "); if (h.preedit != L"ㄐㄧㄣˉ ㄊㄧㄢˉ") h.committed = L"echo:" + h.preedit; else { press(c, VK_ESCAPE); } }, L"");
     check("Escape cancels", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); press(c, VK_ESCAPE); }, L"");
     check("Backspace takes a syllable", [](Composer& c, RecordingHost&) { type(c, "rup wu0 cl3"); press(c, VK_BACK); settle(c); press(c, VK_RETURN); }, L"今天");
+    // the order of the candidates (windows/docs/candidate-order.md): the model's first two, then what sounds as typed
+    struct Placed { const char* keys; const wchar_t* text; int at; };
+    for (const Placed& p : {Placed{"u0 ", L"煙", 5}, {"rup ", L"津", 4}, {"o4", L"欸", 3}, {"o3", L"欸", 3}, {"p4", L"嗯", 3}, {"c84", L"蛤", 3}, {"u,4", L"耶", 12}, {"9 ", L"唉", 4}, {"9 ", L"哎", 5}, {"2jo4o6", L"對欸", 3}, {"2jo4o6", L"對誒", 4},
+                            {"g4i ", L"是噢", 4}, {"g4i6", L"是喔", 3}, {"g4i4", L"是喔", 3}, {"cl3u,4", L"好耶", 3}, {"p4p4", L"嗯嗯", 3}, {"g4g4", L"世事", 5}, {"5p 2k7o6", L"真的欸", 3}, {"5j0 u,4", L"專業", 1}})
+        check(("order: " + u8(p.text) + " " + p.keys).c_str(), [&](Composer& c, RecordingHost&) { const int at = place_of(c, p.keys, p.text); if (at < 1 || at > p.at) throw at; press(c, VK_ESCAPE); }, L"");
+    check("order: 葉 before 耶, no 專耶", [&](Composer& c, RecordingHost&) { const int leaf = place_of(c, "u,4", L"葉"); press(c, VK_ESCAPE); const int yeah = place_of(c, "u,4", L"耶"); press(c, VK_ESCAPE); if (!leaf || leaf > yeah) throw 1;
+        if (place_of(c, "5j0 u,4", L"專耶")) throw 2; press(c, VK_ESCAPE); }, L"");
+    // picked once, a word in no dictionary comes first, also by a reading the model does not have
+    for (const Placed& p : {Placed{"cl3u,4", L"好耶", 1}, {"p4", L"嗯", 1}, {"c.6", L"齁", 1}, {"2jo4o4", L"對誒", 1}})
+        check(("order: " + u8(p.text) + " picked, then first").c_str(), [&](Composer& c, RecordingHost& h) { if (!place_of(c, p.keys, p.text) || !pick_text(c, p.text)) throw 1; press(c, VK_RETURN); Sleep(100); h.committed.clear();
+            const int at = place_of(c, p.keys, p.text); if (at != 1) throw at; press(c, VK_ESCAPE); }, L"");
     // whose pipe it is: another program's of this user's, another account's (a service's, there on every Windows), none
     if (!skipped()) {
         const std::wstring exe = std::filesystem::absolute(std::filesystem::path(w(argv[1]))).wstring(), mine = pipe + L"-mine"; const std::string ask = "{\"schema\":\"x\"}\n";

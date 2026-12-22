@@ -150,6 +150,16 @@ std::optional<std::string> keys(const std::string& py) {
 }
 }  // namespace pinyin
 
+namespace bopomofo {
+// A syllable written in bopomofo as the keys that type it (ㄧㄝˋ: u,4; first tone has no mark and no key); null when it is not one.
+std::optional<std::string> keys(const std::string& written) {
+    static const std::string marks = "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˊˇˋ˙", typed = "1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/-6347";
+    static const std::vector<char32_t> table = code_points(marks); std::string out;
+    for (char32_t c : code_points(written)) { const auto it = std::find(table.begin(), table.end(), c); if (it == table.end()) return std::nullopt; out += typed[(size_t)(it - table.begin())]; }
+    if (out.empty()) return std::nullopt; return out;
+}
+}  // namespace bopomofo
+
 struct CharKeyIndex {
     size_t count = 0; std::unordered_map<std::string, std::vector<std::string>> by_raw;
     explicit CharKeyIndex(const std::wstring& path) {
@@ -237,6 +247,28 @@ struct CharKeyIndex {
     // the table's reading of a character Taiwan reads otherwise (期 ㄑㄧ): the engine does not take it from the model either
     std::set<std::string> demoted_;   // raw + '\t' + char
     bool is_demoted(const std::string& raw, const std::string& ch) const { return demoted_.count(raw + "\t" + ch) != 0; }
+    // 語助詞 and interjections (data/particles_tw.tsv: "char<TAB>句尾 or 單獨<TAB>readings", in bopomofo).  How common a
+    // character is comes from written text, where these hardly are: 嗯 4,657th, 誒 5,218th.  They count as common, and
+    // are typed by the readings they are said with as well (欸 ㄟˇ, 耶 ㄧㄝˋ): `spoken`, after the characters that read so.
+    struct Particle { std::string text; bool final = false; };      // final: comes after a word, 對欸
+    std::map<std::string, std::vector<Particle>> particles;          // keys -> the ones said so, in the file's order
+    std::map<std::string, int> particle_chars;                       // ... and each one's place in the file
+    std::set<std::string> spoken;                                    // raw + '\t' + char
+    void read_particles(const std::wstring& path) {
+        const std::string text = read_file(path); std::set<std::string> table; for (auto& [raw, chs] : by_raw) table.insert(chs.begin(), chs.end());
+        for (size_t at = 0; at < text.size();) {
+            size_t end = text.find('\n', at); if (end == std::string::npos) end = text.size();
+            std::string line = text.substr(at, end - at); at = end + 1; if (!line.empty() && line.back() == '\r') line.pop_back();
+            const size_t t1 = line.find('\t'), t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1); if (line.empty() || line[0] == '#' || t2 == std::string::npos) continue;
+            const std::string ch = line.substr(0, t1); if (!table.count(ch)) continue;
+            particle_chars.emplace(ch, (int)particle_chars.size());
+            for (size_t k = t2 + 1; k < line.size();) { size_t sp = line.find(' ', k); if (sp == std::string::npos) sp = line.size();
+                if (const auto keys = bopomofo::keys(line.substr(k, sp - k))) {
+                    particles[*keys].push_back({ch, line.compare(t1 + 1, t2 - t1 - 1, "句尾") == 0});
+                    auto& there = by_raw[*keys]; if (std::find(there.begin(), there.end(), ch) == there.end()) { there.push_back(ch); spoken.insert(*keys + "\t" + ch); } }
+                k = sp + 1; }
+        }
+    }
     const std::vector<std::string>& chars(const std::string& raw) const { static const std::vector<std::string> none; auto it = by_raw.find(raw); return it == by_raw.end() ? none : it->second; }
     std::vector<std::string> coverage_gaps() const {
         static const std::string keyboard = "1234567890-qwertyuiop asdfghjkl;zxcvbnm,./"; std::vector<std::string> missing;
@@ -514,6 +546,7 @@ struct Engine {
             else if (output.size() < limit) { index_by_text[key] = output.size(); output.push_back({text, {source}, consumed}); }
         };
         std::string visible = visible_path; std::optional<json> model_top;
+        struct ModelRow { std::string text; std::vector<std::string> sounds; }; std::vector<ModelRow> model_rows;   // each row shown, with the keys of each of its readings
         // One syllable typed: the model reads some characters as the Mainland does (期 ㄑㄧ, 微 ㄨㄟ) and puts them first.  A
         // character typed by a reading Taiwan does not give it (CharKeyIndex::is_demoted) is not taken from the model; it
         // comes with the table's characters, after the ones that read so (七 妻 before 期).  Words and sentences are the model's.
@@ -531,7 +564,8 @@ struct Engine {
             limit = (size_t)std::min(req.max_candidates, decoder->candidate_budget()) + output.size();
             std::set<std::string> model_texts; for (auto& row : *rows) if (row.contains("text") && row["text"].is_string()) model_texts.insert(row["text"].get<std::string>());
             for (size_t rank = 0; rank < rows->size(); rank++) { const json& row = (*rows)[rank]; if (!row.contains("text") || !row["text"].is_string()) continue;
-                const std::string text = row["text"].get<std::string>(); std::string fused; const bool has = memory && memory->fuse(text, reading_ids(row), now, &fused);
+                const std::string text = row["text"].get<std::string>(); std::string fused; { ModelRow m{text, {}}; for (int32_t id : reading_ids(row)) m.sounds.push_back(decoder->keys_of_reading(id).value_or("?")); model_rows.push_back(std::move(m)); }
+                const bool has = memory && memory->fuse(text, reading_ids(row), now, &fused);
                 if (has && (rank == 0 || !model_texts.count(fused)) && from_model(fused)) add(fused, src_model);
                 if (from_model(text)) add(text, src_model);
                 if (has && rank != 0 && model_texts.count(fused) && from_model(fused)) add(fused, src_model); }
@@ -588,14 +622,100 @@ struct Engine {
         else if (!syllables.empty()) { for (auto& c : chars_with_tolerance(syllables[0].keys)) chars.push_back({c, consumed(1)}); }
         std::stable_sort(words.begin(), words.end(), [&](const Word& a, const Word& b) { int ca = a.consumed.value_or(raw_count), cb = b.consumed.value_or(raw_count); if (ca != cb) return ca > cb; return a.weight > b.weight; });
         for (auto& w : words) add(w.text, src_aqds, w.consumed);
+        const std::string first_sound = !syllables.empty() ? syllables[0].keys : std::string();
         if (freq && freq->ok) std::stable_sort(chars.begin(), chars.end(), [&](const Ch& a, const Ch& b) {
             int ca = a.consumed.value_or(raw_count), cb = b.consumed.value_or(raw_count); if (ca != cb) return ca > cb;
+            const int ra = common_rank(first_sound, a.text), rb = common_rank(first_sound, b.text); if (ra != rb) return ra < rb;
             auto oa = freq->order(a.text), ob = freq->order(b.text); if (oa.first != ob.first) return oa.first < ob.first; if (a.minor != b.minor) return b.minor; if (oa.second != ob.second) return oa.second < ob.second; return a.text < b.text; });
         for (auto& c : chars) add(c.text, src_chars, c.consumed);
+
+        // The order the person sees (windows/docs/candidate-order.md): their own picks; the model's first few; what sounds
+        // exactly as typed and is in common use; the rest of the model's, guesses at mistyped keys among them; the rest.
+        // Only when every syllable is finished: before its tone is typed, nothing is known to sound as typed.
+        if (std::vector<std::string> typed; pending.empty() && !syllables.empty()) {
+            for (auto& s : syllables) typed.push_back(s.keys);
+            std::unordered_map<std::string, int> place;               // text -> its place among the common ones: the model's as it ranks them, words, then 詞＋語助詞
+            auto put = [&](const std::string& t) { place.emplace(t, (int)place.size()); };
+            if (typed.size() == 1) {
+                // the very common ones, then the particles, the other common ones, and what is only said so; each as the
+                // model ranks them (it knows the text before), then as common as they are.  A particle the model itself reads
+                // so counts as read so.
+                std::vector<std::pair<int, std::string>> common;
+                auto take = [&](const std::string& sound, const std::string& ch, bool model) { const int r = common_rank(sound, ch); if (r == INT_MAX) return;
+                    const bool particle = char_index && char_index->particle_chars.count(ch), said = r >= common_char;
+                    common.push_back({r < very_common ? 0 : !particle ? common_char : !said ? r : model ? r - common_char + very_common : r + 1, ch}); };
+                for (auto& m : model_rows) if (m.sounds.size() == 1 && same_sound(m.sounds[0], typed[0])) take(m.sounds[0], m.text, true);
+                for (auto& c : chars) if (!c.consumed) take(typed[0], c.text, false);
+                std::stable_sort(common.begin(), common.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                for (auto& c : common) put(c.second);
+            } else {
+                std::map<std::string, std::set<std::string>> known;   // keys -> the words of the dictionary in common use
+                auto words_of = [&](const std::vector<std::string>& sounds) -> const std::set<std::string>& {
+                    std::string keys; for (auto& s : sounds) keys += s; auto it = known.find(keys); if (it != known.end()) return it->second;
+                    std::set<std::string> found; if (fallback) try { for (auto& r : fallback->exact_rows(keys, 4096)) if (r.weight >= common_word) found.insert(r.text); } catch (...) {}
+                    return known.emplace(keys, std::move(found)).first->second; };
+                for (auto& m : model_rows) if (same_sounds(m.sounds, typed, typed.size()) && m.sounds.size() == typed.size() && words_of(m.sounds).count(m.text)) put(m.text);
+                const std::set<std::string>& exact = words_of(typed);
+                for (auto& w : words) if (!w.consumed && exact.count(w.text)) put(w.text);
+                for (auto& t : with_particle(typed, model_rows, exact.empty())) { put(t); add(t, src_chars); }
+            }
+            size_t models = 0; std::vector<std::pair<std::pair<int, int>, size_t>> order;
+            for (size_t i = 0; i < output.size(); i++) { const Candidate& c = output[i]; const bool model = c.provenance[0] == src_model; const auto p = place.find(c.text);
+                const int tier = c.provenance[0] == src_memory ? 0 : model && models < model_first() ? 1 : !c.consumed && p != place.end() ? 2 : model ? 3 : 4; models += model;
+                order.push_back({{tier, tier == 2 ? p->second : 0}, i}); }
+            std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            std::vector<Candidate> sorted; for (auto& o : order) sorted.push_back(std::move(output[o.second])); output = std::move(sorted);
+        }
 
         ojson out; out["schema"] = response_schema; out["client_id"] = req.client_id; out["client_generation"] = req.generation; out["raw_keys"] = req.raw_keys;
         out["raw_identity"] = req.raw_identity; out["context_identity"] = req.context_identity; out["visible_path"] = visible; out["candidates"] = ojson::array();
         for (auto& c : output) { ojson o; o["text_utf8"] = c.text; o["provenance"] = c.provenance; if (c.consumed) o["consumed_keys"] = *c.consumed; out["candidates"].push_back(o); }
+        return out;
+    }
+
+    // ---- what respond's order goes by
+    static size_t model_first() { static const size_t n = [] { const char* e = std::getenv("AQ_MODEL_FIRST"); return e ? (size_t)std::max(0, std::atoi(e)) : (size_t)2; }(); return n; }
+    static constexpr int very_common = 1500;          // where a 語助詞 comes among the characters of its sound: after 位 味, before 尉
+    static constexpr int common_char = 4000;          // the 4,000 commonest characters (the Ministry's table of common ones has 4,808)
+    static constexpr double common_word = 1000;       // a dictionary word people use: its other two sources list 金天 and 好饁, with counts under a hundred
+    // A character's place among the common ones of a sound; INT_MAX when it is not one: rare, or rare in this reading (不
+    // ㄈㄡˇ).  A 語助詞 always is, however rarely it is written, and after the others where it is only said so.
+    int common_rank(const std::string& sound, const std::string& ch) const {
+        const auto o = freq && freq->ok ? freq->order(ch) : std::pair<int, int>{2, INT_MAX};
+        if (char_index) if (const auto p = char_index->particle_chars.find(ch); p != char_index->particle_chars.end() && has_sound(sound, ch)) {
+            if (char_index->spoken.count(sound + "\t" + ch)) return common_char + p->second;
+            return o.first == 0 && o.second < very_common ? o.second : very_common + p->second; }                        // 嗎 吧 啊 are among the commonest as they are
+        return o.first == 0 && o.second < common_char && !(char_index && char_index->is_minor(sound, ch)) ? o.second : INT_MAX;
+    }
+    bool has_sound(const std::string& sound, const std::string& ch) const { const auto& c = char_index->chars(sound); return std::find(c.begin(), c.end(), ch) != c.end(); }
+    // Two sounds, taken as one where 發音容錯 takes their keys as one (AQ_FUZZY: "p/ 0; 5y th gn")
+    static bool same_sound(const std::string& a, const std::string& b) {
+        static const std::vector<std::pair<char, char>> alike = [] { std::vector<std::pair<char, char>> v; const char* e = std::getenv("AQ_FUZZY"); const std::string s = e ? e : "p/ 0; 5y th gn";
+            for (size_t i = 0; i + 1 < s.size(); i += 3) v.push_back({s[i], s[i + 1]}); return v; }();
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); i++) if (a[i] != b[i] && std::none_of(alike.begin(), alike.end(), [&](const auto& p) { return (a[i] == p.first && b[i] == p.second) || (a[i] == p.second && b[i] == p.first); })) return false;
+        return true;
+    }
+    static bool same_sounds(const std::vector<std::string>& a, const std::vector<std::string>& b, size_t n) {
+        if (a.size() < n || b.size() < n) return false; for (size_t i = 0; i < n; i++) if (!same_sound(a[i], b[i])) return false; return true;
+    }
+    // 詞＋語助詞: 對欸, 是噢, 好耶 are in no dictionary, and the model hardly ranks them.  When the last syllable sounds like
+    // a particle that can end a sentence, the likeliest reading of the rest is offered with each particle of that sound (up
+    // to three): of one syllable the commonest character (是, not the 事 of the model's 事宜), of more what the model's rows
+    // for these keys begin with.  A sound common characters have too (ㄧㄝˋ: 葉 業) only when there is no word of these
+    // sounds, and not in a long sentence.
+    template <class Rows> std::vector<std::string> with_particle(const std::vector<std::string>& typed, const Rows& rows, bool no_word) const {
+        std::vector<std::string> out; if (!char_index) return out;
+        const auto here = char_index->particles.find(typed.back()); if (here == char_index->particles.end()) return out;
+        std::vector<std::string> ends; for (auto& p : here->second) if (p.final && ends.size() < 3) ends.push_back(p.text);
+        const size_t n = typed.size() - 1; std::string stem;
+        if (ends.empty()) { if (n != 1 || typed[0] != typed[1]) return out; for (auto& p : here->second) out.push_back(p.text + p.text); return out; }   // 嗯嗯
+        const auto& others = char_index->chars(typed.back());
+        const bool own_sound = std::none_of(others.begin(), others.end(), [&](const std::string& c) { return !char_index->particle_chars.count(c) && common_rank(typed.back(), c) < INT_MAX; });
+        if (!own_sound && (!no_word || typed.size() > 3)) return out;
+        if (n == 1) { int best = INT_MAX; for (auto& ch : char_index->chars(typed[0])) if (const int r = common_rank(typed[0], ch); r < best) { best = r; stem = ch; } }
+        else for (auto& m : rows) if (m.sounds.size() == typed.size() && same_sounds(m.sounds, typed, n)) if (const auto c = code_points(m.text); c.size() == typed.size()) { stem = utf8(c, 0, n); break; }
+        if (!stem.empty()) for (auto& e : ends) out.push_back(stem + e);
         return out;
     }
 
@@ -810,11 +930,16 @@ static void make_engine(Engine& e, const Args& a) {
             try { e.char_index->read_taiwan(tw); } catch (const std::exception& ex) { log(std::string("[engine] Taiwan's readings not read: ") + ex.what()); }
         }
         if (GetFileAttributesW(r.c_str()) == INVALID_FILE_ATTRIBUTES) r.clear();
+        const std::wstring said = a.get("--particles") ? widen(a.get("--particles")) : dir + L"particles_tw.tsv";
         if (!r.empty() || !e.char_index->taiwan.empty()) {
             try { e.char_index->add_readings(r); log("[engine] other readings: " + std::to_string(e.char_index->added) + " (Taiwan's " + std::to_string(e.char_index->taiwan_added)
                     + ", for " + std::to_string(e.char_index->taiwan_chars) + " characters; " + std::to_string(e.char_index->demoted) + " table readings Taiwan does not have sort after)");                if (!e.char_index->disagreements.empty()) { std::string l = "[engine] the character table types these syllables otherwise than the pinyin rules:";
                     for (auto& py : e.char_index->disagreements) l += " " + py; log(l); } }
             catch (const std::exception& ex) { log(std::string("[engine] other readings not read: ") + ex.what()); }
+        }
+        if (GetFileAttributesW(said.c_str()) != INVALID_FILE_ATTRIBUTES) {   // after the other readings: what is not among them is only said so
+            try { e.char_index->read_particles(said); log("[engine] particles: " + std::to_string(e.char_index->particle_chars.size()) + ", with " + std::to_string(e.char_index->spoken.size()) + " readings only said"); }
+            catch (const std::exception& ex) { log(std::string("[engine] particles not read: ") + ex.what()); }
         }
     }
     if (const char* d = a.get("--decoder-dir")) { e.decoder = DecoderSession::open(d, a.get("--metallib"));
