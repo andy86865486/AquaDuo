@@ -18,9 +18,9 @@ AquaType 官方版本（來源見「[授權與來源](#授權與來源)」）。
 
 ## 安裝
 
-1. 從 [Releases](https://github.com/andy86865486/AquaDuo/releases) 下載「AquaDuo-0.9.0-Setup.exe」（約 221 MB）。
+1. 從 [Releases](https://github.com/andy86865486/AquaDuo/releases) 下載「AquaDuo-0.1.0-Setup.exe」（約 221 MB）。
 2. 打開下載的檔案。安裝程式沒有數位簽章，Windows 會顯示「Windows 已保護您的電腦」：按一下「其他資訊」，確認應用程式
-   名稱是「AquaDuo-0.9.0-Setup.exe」，然後按一下「仍要執行」。
+   名稱是「AquaDuo-0.1.0-Setup.exe」，然後按一下「仍要執行」。
 3. 「使用者帳戶控制」詢問是否允許變更時，按一下「是」。安裝需要系統管理員權限，因為 AquaDuo 會安裝給這台電腦的所有使用者。
 4. 依照畫面上的指示完成安裝：歡迎 →「授權合約」→ 安裝 →「量測這台電腦」→ 完成。在「授權合約」頁要選「我同意」，
    才能按「安裝」。合約之後也可以在「C:\Program Files\AquaDuo\licenses\LICENSE-AGREEMENT.txt」再看。
@@ -30,7 +30,7 @@ AquaType 官方版本（來源見「[授權與來源](#授權與來源)」）。
 > 想確認下載的檔案完整、沒被改過，可以在 PowerShell 執行下面的指令，把結果跟 Release 頁面的 SHA256SUMS.txt 對照：
 >
 > ```powershell
-> Get-FileHash .\AquaDuo-0.9.0-Setup.exe -Algorithm SHA256
+> Get-FileHash .\AquaDuo-0.1.0-Setup.exe -Algorithm SHA256
 > ```
 
 ### 量測這台電腦

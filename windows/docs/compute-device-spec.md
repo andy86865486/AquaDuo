@@ -224,7 +224,7 @@ WebGPU 元件用 §6 的第 1 條（ONNX Runtime 官方 MIT 版加 DirectXShader
   時用它；拿掉後改用 Windows ML 的套件。安裝好的引擎不理會 `AQ_SYL_GPU_EP`（§3），所以實際上是後兩個。
 - 安裝包多約 35 MB（plugin 13.4 MB、dxcompiler 21.4 MB）。0.6.0 時還有 `D3D12\` 11 MB。
 
-**2026-12-21 改用 0.5.0、不附 `D3D12\`**（使用者同意；理由和出處詳見 `release-notes-0.9.0.md` §3）：
+**2026-12-21 改用 0.5.0、不附 `D3D12\`**（使用者同意；理由和出處詳見 `release-notes-0.1.0.md` §3）：
 - 0.6.0 附的 `D3D12\` 是 Agility SDK **1.721.3 預覽版**。它的授權（NuGet `Microsoft.Direct3D.D3D12` 1.721.3-preview 的
   LICENSE.txt）第 4 條 (e) 禁止散布，沒有正式版的「Distributable Code」一節，而且在正式版推出 30 天後終止（正式版 1.621.0
   在 2026-12-01 推出）。wheel 的 `ThirdPartyNotices.txt` 完全沒提到它。所以不能附在公開發布的安裝包裡。

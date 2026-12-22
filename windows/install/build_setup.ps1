@@ -5,7 +5,7 @@
 # Runtime (-Build, default windows\build-ort, with the aq_decoder_copy target built) and the 32-bit text service
 # (windows\build32), as stage.ps1 does; the WebGPU files (-WebGpu, default ..\webgpu-release beside the repo).
 # -NoStage: compile what is already in dist\AquaDuo-win.
-# The version is packaging/build_app.sh's VERSION, the Mac's: one version for both.  Setup.exe, like the staged folder,
+# The version is windows/VERSION, AquaDuo's own: not that of AquaType for the Mac (packaging/build_app.sh).  Setup.exe, like the staged folder,
 # holds the model and third-party DLLs and is never committed.
 param([string]$Build = "", [string]$WebGpu = "", [switch]$NoStage, [string]$Iscc = "")
 $ErrorActionPreference = 'Stop'
@@ -13,9 +13,8 @@ $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
 if (-not $Build) { $Build = "$repo\windows\build-ort" }
 $staged = "$repo\dist\AquaDuo-win"; $out = "$repo\dist"
 
-$m = Select-String -Path "$repo\packaging\build_app.sh" -Pattern '^VERSION="([0-9]+(\.[0-9]+)*)"' | Select-Object -First 1
-if (-not $m) { throw "no VERSION=""x.y.z"" line in packaging\build_app.sh" }
-$version = $m.Matches[0].Groups[1].Value
+$version = (Get-Content "$repo\windows\VERSION" -TotalCount 1).Trim()
+if ($version -notmatch '^[0-9]+(\.[0-9]+){2}$') { throw "windows\VERSION has no version x.y.z" }
 
 if (-not $Iscc) {
     $Iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |

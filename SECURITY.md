@@ -6,7 +6,7 @@
 
 | 版本 | 支援 |
 |---|---|
-| 0.9.x | ✅ |
+| 0.1.x | ✅ |
 
 ## 回報安全性問題
 
@@ -35,7 +35,7 @@ Only the latest release receives security fixes.
 
 | Version | Supported |
 |---|---|
-| 0.9.x | ✅ |
+| 0.1.x | ✅ |
 
 ## Reporting a vulnerability
 

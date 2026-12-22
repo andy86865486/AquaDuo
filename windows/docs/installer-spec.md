@@ -39,7 +39,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
   請商業使用者購買商業授權（編譯器會印「Non-commercial use only」）；AquaDuo 的模型本身就限非商業用途，這裡不需要。
 - 打包：`powershell -File windows\install\build_setup.ps1`
   - 先跑 `stage.ps1`（預設 `-Build windows\build-ort`，WebGPU 元件用 `..\webgpu-release\`，照舊檢查 SHA256），再跑 `ISCC`。
-  - 版本號取自 `packaging/build_app.sh` 的 `VERSION`（只讀，Mac 和 Windows 同一個版本號）。
+  - 版本號取自 `windows/VERSION`，是 AquaDuo 自己的，跟 Mac 版 AquaType 的無關（2026-12-22 起；之前跟 Mac 版共用 0.9.0）。
   - 打包前檢查解碼器的版本（`AquaDuoEngine --version`）是不是這個 tree 的 commit、沒有未 commit 的修改，不是就出警告
     （2026-12-22 起；解碼器的版本號每次建置時重算，`decoder/native/cpu/aq_version.cmake`）。發 release 時不能有這個警告。
   - 輸出 `dist\AquaDuo-<版本>-Setup.exe`，檔名只有 ASCII，跟 Mac 的 `AquaType-<版本>.pkg` 一樣。
@@ -60,7 +60,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
    - 為什麼要同意：`vcomp140.dll` 是 Visual Studio 2022 的可散布程式碼。這台用 Build Tools 2022 編譯，它的授權是 Visual Studio
      Community／Professional／Enterprise 的補充授權，散布條件照 Visual Studio Community 2022 授權（EULAID
      `VS_Comm_2022_ENU.1033`）第 4 條「Distributable Code」：要讓散布者和使用者同意「保護它不低於原授權」的條款。出處和逐條
-     對照：`release-notes-0.9.0.md` §3。
+     對照：`release-notes-0.1.0.md` §3。
    - 內容：
      - 第一條：各元件和授權（同原本的「說明與授權」）。寫明本合約不對它們增加任何限制：GPL-3.0 §10 禁止加上更多限制，
        CC BY-NC 4.0 §2(a)(5)(B) 禁止下游限制。

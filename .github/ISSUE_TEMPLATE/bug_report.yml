@@ -39,4 +39,4 @@ body:
     id: version
     attributes:
       label: AquaDuo 版本 AquaDuo version
-      value: 0.9.0
+      value: 0.1.0

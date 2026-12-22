@@ -94,7 +94,7 @@ FinishedHeadingLabel=AquaDuo 安裝完成
 Type: files; Name: "{app}\install.ps1"
 Type: files; Name: "{app}\uninstall.ps1"
 Type: files; Name: "{app}\licenses\LICENSE-MLX.txt"
-; The D3D12 Agility SDK (a preview) that test builds before the 0.9.0 release shipped in webgpu\D3D12\: its licence
+; The D3D12 Agility SDK (a preview) that test builds before the first release shipped in webgpu\D3D12\: its licence
 ; does not allow redistributing it, and the WebGPU plugin shipped now (onnxruntime-ep-webgpu 0.5.0) does not use it
 ; (compute-device-spec.md §6).  SetAsideLoaded has renamed anything still loaded there by the time this runs.
 Type: filesandordirs; Name: "{app}\webgpu\D3D12"
@@ -360,7 +360,7 @@ begin
   SetAside('AquaDuoSettings.exe', S, ToRoot);
   SetAside('webgpu\onnxruntime_providers_webgpu.dll', S, ToRoot);
   SetAside('webgpu\dxcompiler.dll', S, ToRoot);
-  { left by test builds before the 0.9.0 release, which shipped the D3D12 Agility SDK ([InstallDelete]) }
+  { left by test builds before the first release, which shipped the D3D12 Agility SDK ([InstallDelete]) }
   SetAside('webgpu\D3D12\D3D12Core.dll', S, ToRoot);
   SetAside('webgpu\D3D12\d3d12SDKLayers.dll', S, ToRoot);
 end;

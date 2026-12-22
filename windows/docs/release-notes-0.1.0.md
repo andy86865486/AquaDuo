@@ -1,32 +1,32 @@
-# AquaDuo 0.9.0 測試版：release 草稿
+# AquaDuo 0.1.0 測試版：release 草稿
 
-狀態：2026-12-22 改名後重寫，**還沒發布**。先前用 AquaType 這個名稱準備的 0.9.0（241389e）已作廢，不能發布。要從改名後的
-commit 重新打包、實測，等使用者親口同意後才建標籤、Release 和上傳檔案。第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節
+狀態：**還沒發布**，等使用者親口同意。用 0.9.0 這個號碼準備過兩次（AquaType 名稱的 241389e、AquaDuo 名稱的 2fcd1fc），都沒有發布：
+那是 Mac 版 AquaType 的版本號，怕搞混，2026-12-22 改成 AquaDuo 自己的 0.1.0（`windows/VERSION`）。第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節
 以後是發布的人自己看的，不貼。§3～§5 記錄的主要是改名前做的事，測試是當時做的。
 
 ---
 
 ## 1. Release 內文（草稿）
 
-標題：`AquaDuo 0.9.0 測試版`
+標題：`AquaDuo 0.1.0 測試版`
 
 AquaDuo 的第一個公開測試版。AquaDuo 是 Windows 的注音輸入法，即使按錯鍵，也能判斷你想輸入的內容，列出正確的字詞。
 所有處理都在你的電腦上進行，不會連上網路。
 
 AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7153/AquaType) 為基礎，用同一個模型和詞庫；Windows 版
 最初由 [irisgameparadise](https://github.com/irisgameparadise)（[會意注音](https://github.com/irisgameparadise/huiyi)的作者）
-撰寫。AquaDuo 不是他們的官方版本，問題請回報到這裡。
+撰寫。AquaDuo 不是他們的官方版本，問題請回報到這裡。版本號也是 AquaDuo 自己的，跟 AquaType 的無關。
 
 ### 下載
 
 | 檔案 | 說明 |
 |---|---|
-| **AquaDuo-0.9.0-Setup.exe** | 安裝程式（約 221 MB） |
+| **AquaDuo-0.1.0-Setup.exe** | 安裝程式（約 221 MB） |
 | SHA256SUMS.txt | 檔案的 SHA-256 校驗碼 |
 
 安裝程式**沒有數位簽章**，執行時 Windows 會顯示「Windows 已保護您的電腦」，請按「其他資訊」→「仍要執行」。
 移除請到 Windows 的「設定」>「應用程式」。安裝、設定與移除的步驟請參閱
-[使用說明](https://github.com/andy86865486/AquaDuo/blob/windows-v0.9.0/windows/README.md)。
+[使用說明](https://github.com/andy86865486/AquaDuo/blob/aquaduo-v0.1.0/windows/README.md)。
 
 ### 系統需求
 
@@ -56,7 +56,7 @@ AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7
 
 - 這是測試版，可能仍有問題。如果遇到問題，請到 [Issues](https://github.com/andy86865486/AquaDuo/issues) 回報，
   並附上 Windows 版本、CPU 和顯示卡型號。
-- 已知限制請參閱 [使用說明](https://github.com/andy86865486/AquaDuo/blob/windows-v0.9.0/windows/README.md#已知限制)。
+- 已知限制請參閱 [使用說明](https://github.com/andy86865486/AquaDuo/blob/aquaduo-v0.1.0/windows/README.md#已知限制)。
 - 安裝檔很大，因為模型、詞庫和顯示卡元件都包含在內，安裝時不需要連上網路。
 - 移除時預設保留個人記憶；選擇刪除的話，個人記憶無法復原。
 
@@ -78,7 +78,7 @@ what you meant to type and suggests the right words. It runs entirely on your PC
 was first written by [irisgameparadise](https://github.com/irisgameparadise). It is not an official version of either
 author's work.
 
-**Download:** AquaDuo-0.9.0-Setup.exe (about 221 MB). The installer is not code-signed: when Windows shows "Windows
+**Download:** AquaDuo-0.1.0-Setup.exe (about 221 MB). The installer is not code-signed: when Windows shows "Windows
 protected your PC", click "More info", then "Run anyway". Uninstall it from Settings > Apps.
 
 **Requirements:** 64-bit (x64) Windows 10 or 11. A CPU with AVX2 works best; on older CPUs a discrete graphics card
@@ -97,8 +97,8 @@ This is a beta and may still have issues. The model is licensed under CC BY-NC 4
 結尾換行：
 
 ```powershell
-$h = (Get-FileHash dist\AquaDuo-0.9.0-Setup.exe -Algorithm SHA256).Hash.ToLower()
-[IO.File]::WriteAllText("dist\SHA256SUMS.txt", "$h  AquaDuo-0.9.0-Setup.exe`n")
+$h = (Get-FileHash dist\AquaDuo-0.1.0-Setup.exe -Algorithm SHA256).Hash.ToLower()
+[IO.File]::WriteAllText("dist\SHA256SUMS.txt", "$h  AquaDuo-0.1.0-Setup.exe`n")
 ```
 
 ## 3. D3D12 Agility SDK：發布前要決定（授權檢查的結論）
@@ -221,12 +221,12 @@ Microsoft 程度不低於原授權的條款」。安裝精靈原本的「說明�
    （`aq_decoder_copy` 也要建）；`build_setup.ps1`；ISCC 沒有警告，也沒有「解碼器不是這個 commit」的警告；記下 Setup.exe
    大小。
 6. 裝一次重編的 Setup.exe 試打字（這台），算 SHA256，寫 `SHA256SUMS.txt`。
-7. ~~**標籤名稱**~~：`windows-v0.9.0`（2026-12-22 定）。`v0.9.0` 已經是 Mac 版（d5f1536，上游的 release），fork 上也有這個標籤，
-   不能重用。標籤要指向第 5 步編 Setup.exe 的那個 commit，GPL 要求的完整原始碼就是這個標籤。
+7. ~~**標籤名稱**~~：`aquaduo-v0.1.0`（2026-12-22 定）。前面加 `aquaduo-`，才不會跟上游 Mac 版的標籤（`v0.9.0` 等）撞名。標籤要指向
+   第 5 步編 Setup.exe 的那個 commit，GPL 要求的完整原始碼就是這個標籤。
 8. **push**（要同意）：`windows` 分支和標籤只 push 到使用者的 fork（andy86865486/AquaDuo），不碰上游。
 9. **在 fork 建 Release**（要同意）：先建成**草稿（draft）**檢查，再改成 **pre-release**（跟 Mac 版的「公開測試版」一樣，
    不設成 latest）。標題、內文用第 1 節。
-10. **附檔**（要同意）：`AquaDuo-0.9.0-Setup.exe`、`SHA256SUMS.txt`，檔名只有 ASCII（GitHub 會把有空白或其他字元的
+10. **附檔**（要同意）：`AquaDuo-0.1.0-Setup.exe`、`SHA256SUMS.txt`，檔名只有 ASCII（GitHub 會把有空白或其他字元的
     檔名改掉，Mac 的 `build_pkg.sh` 也是這樣規定）。GitHub 自動附的原始碼壓縮檔就是 GPL 的原始碼。
 11. ~~**Issues**~~：fork 的 Issues 已經開了（2026-12-22 前，另一個工作階段）。
 12. ~~**主 README 連到 Windows 版說明**~~：def5104，README 最上面有 Windows 版的說明和 Releases 連結。
