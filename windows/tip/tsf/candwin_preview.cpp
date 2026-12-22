@@ -20,6 +20,9 @@ int wmain(int argc, wchar_t** argv) {
         w.render_png(v, n.c_str(), dpi, dark);
     }
     aqtip::PanelView l; l.cands = &longl; l.rows = {0, 1, 2, 3}; l.highlighted = 0; w.render_png(l, (out + L"\\cand-long-light.png").c_str(), 96, false, 3);
+    std::vector<aqtip::Candidate> forgot = list; forgot[0].memory = true; forgot[1].memory = false; forgot[1].forgotten = true;   // right-clicked: 「已忘記」
+    aqtip::PanelView f = v; f.cands = &forgot; w.render_png(f, (out + L"\\cand-forgotten-light.png").c_str(), 192, false); w.render_png(f, (out + L"\\cand-forgotten-dark.png").c_str(), 192, true);
+    f.highlighted = 1; w.render_png(f, (out + L"\\cand-forgotten-picked-light.png").c_str(), 192, false);
     aqtip::PanelView it = v; it.interim = true; w.render_png(it, (out + L"\\cand-interim-light.png").c_str(), 96, false);
     aqtip::PanelView p2 = v; p2.rows = {9, 10, 11, 12, 13, 14, 15, 16, 17}; p2.highlighted = 11; w.render_png(p2, (out + L"\\cand-page2-dark.png").c_str(), 96, true);
     // the last page: the bopomofo itself in its own 「注」 group, highlighted; then the large text size

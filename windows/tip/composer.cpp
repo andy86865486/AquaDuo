@@ -376,6 +376,7 @@ void Composer::send_request(const std::string& raw) {
 
 // ---------------------------------------------------------------- state every app shares (engine.cpp SharedState)
 static const char kSharedSchema[] = "aquatype-ui-shared-state/v1";
+static const char kForgetSchema[] = "aquatype-ui-personal-forget/v1";           // 「忘記」 (windows/engine/engine.cpp, contract::Forget)
 static const char kEnglishSchema[] = "aquatype-ui-english/v1";                // 英文補完 (windows/engine/english.h)
 void Composer::ask_shared_state() {
     if (!sharing_) return;
@@ -421,6 +422,7 @@ void Composer::handle_line(const std::string& line) {
         if (w.size() > asked_.size()) { Candidate c; c.wtext = w; c.text = narrow(w); c.provenance = {"ENGLISH"}; suggestion_.push_back(std::move(c)); panel_version_++; }
         return;
     }
+    if (schema == kForgetSchema) { memory_changed(j.value("event_id", std::string()), j.value("op", std::string()) == "forget", j.value("done", false)); return; }
     if (schema == "aquatype-ui-failure/v1") {
         if (!j.contains("event_id")) { in_flight_ = false; engine_unavailable_ = true; }
         return;
@@ -537,6 +539,30 @@ void Composer::record(const std::string& keys, const std::string& text) {
     engine_.send(j.dump() + "\n");                                        // fire and forget: the ack is not waited for
 }
 
+// Only in the list the engine's candidates are in: 整句直出's own list and a punctuation's have no 「記憶」.
+void Composer::toggle_memory(int index) {
+    if (sentence_mode() || on_punct() || suggesting() || panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size()) return;
+    Candidate& c = cands_[index]; const bool restore = c.forgotten;
+    if (c.forget_pending || !(c.memory || c.forgotten)) return;
+    if (!restore) c.forget_id = new_uuid();
+    json j = {{"schema", kForgetSchema}, {"op", restore ? "restore" : "forget"}, {"client_id", client_id_}, {"event_id", c.forget_id}};
+    if (!restore) { j["raw_keys"] = panel_raw_; j["raw_identity"] = base64(panel_raw_); j["selected_text"] = c.text; }
+    c.forget_pending = engine_.send(j.dump() + "\n");
+}
+void Composer::memory_changed(const std::string& id, bool forget, bool done) {
+    if (id.empty()) return;
+    auto set = [&](Candidate& c) { c.forget_pending = false; if (done) { c.memory = !forget; c.forgotten = forget; } };
+    auto in = [&](std::vector<Candidate>& list) { for (int i = 0; i < (int)list.size(); i++) if (list[i].forget_id == id) { set(list[i]); return i; } return -1; };
+    for (Seg& s : segs_) in(s.cands);                                      // the focus moved to another clause meanwhile
+    const int i = in(cands_); if (i < 0) return;
+    if (!done) return;
+    // Enter must not send, and so remember again, what was just forgotten: the highlight goes to the first other row of
+    // the page (so the list stays where it is), and back when it is undone.
+    if (!forget) highlighted_ = i;
+    else if (highlighted_ == i) for (int r : panel().rows) if (!cands_[r].forgotten && cands_[r].group != 3) { highlighted_ = r; break; }
+    panel_version_++;
+}
+
 // ---------------------------------------------------------------- the panel
 std::vector<std::vector<int>> Composer::pages_of(const std::vector<Candidate>& list) const {
     std::vector<std::vector<int>> out; std::vector<int> cur; int lines = 0;
@@ -600,7 +626,9 @@ void Composer::select(int index) {
 bool Composer::hover(int index) {
     if (sentence_mode()) { if (index < 0 || index >= (int)pick_.size() || index == pick_hi_) return false; pick_hi_ = index; panel_version_++; return true; }
     if (on_punct()) return false;                                         // the highlighted mark is the one in the text: the pointer does not change it
-    if (panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size() || index == highlighted_) return false; highlighted_ = index; rehighlight_.clear(); return true; }
+    if (panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size() || index == highlighted_) return false;
+    if (cands_[index].forgotten) return false;                            // the pointer is still on it after the right click: only a click or the arrows choose it
+    highlighted_ = index; rehighlight_.clear(); return true; }
 
 // ---------------------------------------------------------------- 整句直出
 // The composition shows the sentence the engine ranks first, with the characters picked by hand kept in place; keys the

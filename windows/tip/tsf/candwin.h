@@ -21,6 +21,7 @@ public:
     std::function<void(int)> on_select;          // a row was clicked: its index in the candidate list
     std::function<void(bool)> on_page;           // the wheel: true = down
     std::function<void(int)> on_hover;           // the pointer is over a row: its index
+    std::function<void(int)> on_forget;          // a row was right-clicked: its index
     std::function<void()> on_painted;            // a paint finished (the text service's AQ_TRACE timing)
     ~CandidateWindow();
     void show(const aqtip::PanelView& view, const RECT& anchor);   // anchor: the composition's screen rectangle
@@ -61,6 +62,7 @@ private:
     float width_ = 0, height_ = 0, text_w_ = 0, note_w_ = 0, text_max_w_ = 360;
     float text_size_ = 15;
     UINT dpi_ = 96; bool high_contrast_ = false, dwm_border_ = false, dark_ = false; int theme_ = 0;
+    int right_down_ = -1;                        // the row the right button went down on
     int side_ = 0, wheel_ = 0;                   // side: 1 below the composition, -1 above, 0 not chosen yet
 };
 

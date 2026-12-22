@@ -93,21 +93,22 @@ void PersonalMemoryStore::refresh_from_disk() { Identity now; if (have_seen_ && 
 
 // Six tab-separated fields with no escaping: safe because the commit envelope refuses control characters in the text and
 // anything but printable ASCII in the keys, and every path here has been through it.
-void PersonalMemoryStore::save() {
-    if (unreadable_ || not_looked_at_) { log("[engine] personal memory not written: the existing file could not be read and must not be replaced"); return; }
+bool PersonalMemoryStore::save() {
+    if (unreadable_ || not_looked_at_) { log("[engine] personal memory not written: the existing file could not be read and must not be replaced"); return false; }
     std::string out;
     for (auto& r : rows_) { std::string rd; for (size_t i = 0; i < r.readings.size(); i++) { if (i) rd += ","; rd += std::to_string(r.readings[i]); }
         out += r.text + "\t" + r.typed_keys + "\t" + r.clean_keys + "\t" + rd + "\t" + double_text(r.count) + "\t" + std::to_string(r.last_seen) + "\n"; }
     const std::wstring tmp = folder_ + L"\\." + name_ + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) { log("[engine] personal memory could not be written beside " + narrow(path_)); return; }
+    if (f == INVALID_HANDLE_VALUE) { log("[engine] personal memory could not be written beside " + narrow(path_)); return false; }
     DWORD written = 0; const bool ok = WriteFile(f, out.data(), (DWORD)out.size(), &written, nullptr) && written == out.size() && FlushFileBuffers(f);
     CloseHandle(f);
-    if (!ok) { log("[engine] personal memory could not be written beside " + narrow(path_)); DeleteFileW(tmp.c_str()); return; }
+    if (!ok) { log("[engine] personal memory could not be written beside " + narrow(path_)); DeleteFileW(tmp.c_str()); return false; }
     bool moved = false;
     for (int attempt = 0; attempt < 20 && !(moved = MoveFileExW(tmp.c_str(), path_.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0); attempt++) Sleep(5);   // a reader holding the old file open
     if (!moved) { log("[engine] personal memory could not be replaced at " + narrow(path_) + " (error " + std::to_string(GetLastError()) + ")"); DeleteFileW(tmp.c_str()); have_seen_ = false; }
     else have_seen_ = identity_on_disk(&last_seen_on_disk_);
+    return moved;
 }
 
 void PersonalMemoryStore::with_exclusive_lock(const std::function<void()>& body) {
@@ -128,6 +129,36 @@ void PersonalMemoryStore::mutate(const std::function<void()>& change) {
 void PersonalMemoryStore::transaction(const std::function<void()>& changes) {
     with_exclusive_lock([&] { refresh_from_disk(); reindex(); in_transaction_ = true; changes(); in_transaction_ = false; save(); });
     reindex();
+}
+
+// For a change the person is told about: what is in memory goes back to what the file says when it could not be written.
+bool PersonalMemoryStore::mutate_or_undo(const std::function<bool()>& change) {
+    bool ok = true;
+    with_exclusive_lock([&] { refresh_from_disk(); if (change() && !save()) { ok = false; if (!unreadable_) read_rows_from_disk(); } });
+    reindex(); return ok;
+}
+bool PersonalMemoryStore::forget(const std::string& keys, const std::string& text, Taken* gone) {
+    Taken taken;
+    const bool ok = mutate_or_undo([&] {
+        std::set<std::vector<int32_t>> sounds;
+        auto typed_so = [&](const MemoryRecord& r) { return r.text == text && (r.typed_keys == keys || r.clean_keys == keys); };
+        for (auto& r : rows_) if (typed_so(r) && !r.readings.empty()) sounds.insert(r.readings);
+        std::vector<MemoryRecord> kept;
+        for (size_t i = 0; i < rows_.size(); i++) { if (typed_so(rows_[i]) || (rows_[i].text == text && sounds.count(rows_[i].readings))) taken.push_back({i, rows_[i]}); else kept.push_back(rows_[i]); }
+        rows_.swap(kept); return !taken.empty();
+    });
+    if (ok) *gone = std::move(taken);
+    return ok;
+}
+bool PersonalMemoryStore::restore(const Taken& rows) {
+    return mutate_or_undo([&] {
+        for (auto& [at, row] : rows) {
+            auto it = std::find_if(rows_.begin(), rows_.end(), [&, &r = row](const MemoryRecord& o) { return o.text == r.text && o.typed_keys == r.typed_keys; });
+            if (it != rows_.end()) { it->count += row.count; it->last_seen = std::max(it->last_seen, row.last_seen); }
+            else rows_.insert(rows_.begin() + std::min(at, rows_.size()), row);
+        }
+        return !rows.empty();
+    });
 }
 
 void PersonalMemoryStore::reindex() {

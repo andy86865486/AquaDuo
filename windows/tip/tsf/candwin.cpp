@@ -129,7 +129,7 @@ void CandidateWindow::measure() {
         dw_->CreateTextLayout(C[idx].wtext.c_str(), (UINT32)C[idx].wtext.size(), text_fmt_, text_max_w_, 1000, &r.text);
         if (r.text) { DWRITE_TEXT_METRICS m{}; r.text->GetMetrics(&m); text_w_ = std::max(text_w_, std::min(text_max_w_, m.widthIncludingTrailingWhitespace)); r.height = std::max(row_min_h(), m.height + 2 * kRowPadV); }
         else r.height = row_min_h();
-        if (C[idx].memory) note_w_ = 24;                     // 「記憶」 at 12
+        if (C[idx].memory || C[idx].forgotten) note_w_ = std::max(note_w_, C[idx].forgotten ? 36.f : 24.f);   // 「記憶」, 「已忘記」 at 12
         if (view_.suggestion) { note_w_ = kTabW; IDWriteTextLayout* t = nullptr;   // the key's name: Tab, 空白鍵, →
             if (wcscmp(view_.key, L"Tab") != 0 && SUCCEEDED(dw_->CreateTextLayout(view_.key, (UINT32)wcslen(view_.key), note_fmt_, 200, 100, &t))) { DWRITE_TEXT_METRICS m{}; t->GetMetrics(&m); note_w_ = std::ceil(m.widthIncludingTrailingWhitespace); t->Release(); } }
         rows_.push_back(r);
@@ -184,8 +184,8 @@ void CandidateWindow::paint() {
 void CandidateWindow::draw(ID2D1RenderTarget* rt_) {
     const auto& C = *view_.cands;
     const Scheme& sc = dark_ ? kDark : kLight;
-    D2D1_COLOR_F bg = sc.back, text = sc.text, label = sc.label, hi = sc.hilite, hi_text = sc.hilite_text;
-    if (high_contrast_) { bg = sys(COLOR_WINDOW); text = label = sys(COLOR_WINDOWTEXT); hi = sys(COLOR_HIGHLIGHT); hi_text = sys(COLOR_HIGHLIGHTTEXT); }
+    D2D1_COLOR_F bg = sc.back, text = sc.text, label = sc.label, gone = sc.label, hi = sc.hilite, hi_text = sc.hilite_text;
+    if (high_contrast_) { bg = sys(COLOR_WINDOW); text = label = sys(COLOR_WINDOWTEXT); gone = sys(COLOR_GRAYTEXT); hi = sys(COLOR_HIGHLIGHT); hi_text = sys(COLOR_HIGHLIGHTTEXT); }
     rt_->BeginDraw(); rt_->Clear(bg);
     ID2D1SolidColorBrush* b = nullptr; rt_->CreateSolidColorBrush(text, &b); if (!b) { rt_->EndDraw(); return; }
     auto color = [&](D2D1_COLOR_F c) { b->SetColor(c); return b; };
@@ -196,13 +196,13 @@ void CandidateWindow::draw(ID2D1RenderTarget* rt_) {
         if (cur) { const float top = r.top - kCapsuleOut, bottom = r.top + r.height + kCapsuleOut, rad = std::min(kCapsuleR, (bottom - top) / 2);
                    rt_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left, top, right, bottom), rad, rad), color(hi)); }
         // an answer for fewer keys than typed is shown greyed and cannot be picked
-        const D2D1_COLOR_F tc = view_.interim ? sc.interim : cur ? hi_text : text, nc = view_.interim ? sc.interim : cur ? hi_text : label;
+        const D2D1_COLOR_F tc = view_.interim ? sc.interim : cur ? hi_text : c.forgotten ? gone : text, nc = view_.interim ? sc.interim : cur ? hi_text : label;
         const float line_top = r.top + kRowPadV, num_l = left + kRowPadL, text_l = view_.suggestion ? num_l : num_l + kNumW + kNumGap;
         const std::wstring num = std::to_wstring(r.index + 1);
         if (view_.suggestion) rt_->DrawText(view_.key, (UINT32)wcslen(view_.key), note_fmt_, D2D1::RectF(right - kWordPadR - note_w_, line_top, right - kWordPadR, line_top + line_h()), color(nc));
         else rt_->DrawText(num.c_str(), (UINT32)num.size(), num_fmt_, D2D1::RectF(num_l, line_top, num_l + kNumW, line_top + line_h()), color(nc));
         if (r.text) rt_->DrawTextLayout(D2D1::Point2F(text_l, line_top), r.text, color(tc));
-        if (c.memory) rt_->DrawText(L"記憶", 2, note_fmt_, D2D1::RectF(right - kRowPadR - note_w_, line_top, right - kRowPadR, line_top + line_h()), color(nc));
+        if (const wchar_t* note = c.forgotten ? L"已忘記" : c.memory ? L"記憶" : nullptr) rt_->DrawText(note, (UINT32)wcslen(note), note_fmt_, D2D1::RectF(right - kRowPadR - note_w_, line_top, right - kRowPadR, line_top + line_h()), color(nc));
     }
     b->Release();
     if (rt_->EndDraw() == D2DERR_RECREATE_TARGET && rt_ == this->rt_) release(this->rt_);
@@ -253,6 +253,12 @@ LRESULT CALLBACK CandidateWindow::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_LBUTTONUP: if (self && !self->view_.interim) {
             const int i = self->row_at(GET_X_LPARAM(l) / s, GET_Y_LPARAM(l) / s); if (i >= 0 && self->on_select) self->on_select(i); }
+            return 0;
+        // 「忘記」: pressed and let go on the same row.  Never passed on, so no context menu comes of it.
+        case WM_RBUTTONDOWN: if (self) self->right_down_ = self->view_.interim ? -1 : self->row_at(GET_X_LPARAM(l) / s, GET_Y_LPARAM(l) / s);
+            return 0;
+        case WM_RBUTTONUP: if (self) { const int down = self->right_down_, i = self->row_at(GET_X_LPARAM(l) / s, GET_Y_LPARAM(l) / s); self->right_down_ = -1;
+            if (i >= 0 && i == down && !self->view_.interim && self->on_forget) self->on_forget(i); }
             return 0;
     }
     return DefWindowProcW(h, m, w, l);

@@ -37,15 +37,23 @@ public:
     std::vector<std::string> exact_recall(const std::string& keys, int64_t now) const;
     bool fuse(const std::string& text, const std::vector<int32_t>& readings, int64_t now, std::string* out) const;
     void transaction(const std::function<void()>& changes);
+    // A right click on a 「記憶」 candidate (windows/docs/personal-memory-manager-spec.md §8): takes out every row of this text
+    // that these keys recall, and those with the same readings, which would bring it back by fusion.  `gone` gets them with
+    // the places they had, for restore.  False when the file could not be written: then nothing is forgotten here either.
+    using Taken = std::vector<std::pair<size_t, MemoryRecord>>;
+    bool forget(const std::string& keys, const std::string& text, Taken* gone);
+    // Puts them back where they were, counts and times as they were.  One remembered again meanwhile keeps both counts.
+    bool restore(const Taken& rows);
 private:
     struct Identity { uint32_t volume = 0; uint64_t index = 0, size = 0, mtime = 0; bool operator==(const Identity& o) const { return volume == o.volume && index == o.index && size == o.size && mtime == o.mtime; } };
     bool identity_on_disk(Identity* id) const;
     void remove_stale_temporaries();
     void read_rows_from_disk();
     void refresh_from_disk();
-    void save();
+    bool save();                                 // false: the file is as it was
     void with_exclusive_lock(const std::function<void()>& body);
     void mutate(const std::function<void()>& change);
+    bool mutate_or_undo(const std::function<bool()>& change);   // change: false when there is nothing to write
     void reindex();
     void prune(int64_t now);
 

@@ -4,6 +4,8 @@
 // shows where the engine runs the syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
 #include "compute.h"
 #include "identity.h"
+#include "memory_file.h"
+#include "memory_window.h"
 #include "settings.h"
 #include "tsf/modemenu.h"
 #define WIN32_LEAN_AND_MEAN
@@ -27,7 +29,7 @@ namespace {
 using aqtip::Settings;
 
 enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme,
-          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect, kEnglish, kClearEnglish, kAccept, kApps,
+          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect, kEnglish, kClearEnglish, kAccept, kApps, kMemory,
           kComputeDesc = 300, kComputeStatus, kMeasureHint, kEnglishNote, kAppsText, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
 // The controls 整句直出 does not use (spec §6: it keeps its own punctuation and Space, and its list is always picked
@@ -338,6 +340,8 @@ void clear_learned(const wchar_t* name, const wchar_t* title, const wchar_t* que
 }
 
 void clear_memory() { clear_learned(L"personal_memory.v2.tsv", L"清除個人記憶", L"清除後，AquaDuo 會忘記所有記住的選字，無法復原。\n確定要清除嗎？", L"個人記憶已清除。"); }
+// 「管理個人記憶」: the rows it takes out of the file are gone for the engine once it has read the file again
+void manage_memory() { open_memory_window({g_wnd, g_dark, back_color(), text_color(), g_dark ? kDarkList : GetSysColor(COLOR_WINDOW), aqtip::memory_file_path(), [] { stop_engine(); start_engine(); }}); }
 void clear_english() { clear_learned(L"english_words.tsv", L"清除英文單字", L"清除後，AquaDuo 會忘記學過的所有英文單字，\n包括名字和 email，無法復原。\n確定要清除嗎？", L"學過的英文單字已清除。"); }
 
 // ---- 「重新量測」 (spec §4.2): asks first, then stops the engine, runs AquaDuoEngine --command measure (it writes
@@ -419,6 +423,8 @@ int layout() {
     }
     {   int& y = ys[1]; const int x = kColW;                    // 個人記憶, under 效能
         MoveWindow(g_heads[h++], S(x + kMargin), S(y), S(kColW - 2 * kMargin), S(22), FALSE); y += 28;
+        MoveWindow(GetDlgItem(g_wnd, kMemory), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
+        MoveWindow(GetDlgItem(g_wnd, 210), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 8;
         MoveWindow(GetDlgItem(g_wnd, kClear), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
         MoveWindow(GetDlgItem(g_wnd, 201), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 8;
         MoveWindow(GetDlgItem(g_wnd, kClearEnglish), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
@@ -461,6 +467,8 @@ void create_controls(HWND w) {
         }
     }
     g_heads.push_back(make(L"STATIC", L"個人記憶", SS_LEFT, -1));
+    make(L"BUTTON", L"管理個人記憶…", BS_PUSHBUTTON | WS_TABSTOP, kMemory);
+    make(L"STATIC", L"看記住了哪些字，刪掉不要的", SS_LEFT, 210);
     make(L"BUTTON", L"清除個人記憶…", BS_PUSHBUTTON | WS_TABSTOP, kClear);
     make(L"STATIC", L"忘記輸入法記住的選字", SS_LEFT, 201);
     make(L"BUTTON", L"清除英文單字…", BS_PUSHBUTTON | WS_TABSTOP, kClearEnglish);
@@ -572,6 +580,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
                 case kOk: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } if (apply()) DestroyWindow(w); return 0;
                 case kCancel: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } DestroyWindow(w); return 0;
                 case kApply: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } apply(); return 0;
+                case kMemory: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } manage_memory(); return 0;
                 case kClear: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_memory(); return 0;
                 case kClearEnglish: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_english(); return 0;
                 case kMeasure: if (!g_measuring) measure(); return 0;
@@ -586,9 +595,10 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
-    // --bmp FILE [light|dark [sentence|typing|apps]]: draw the window into a bitmap, shown off screen without taking focus (checking
+    // --bmp FILE [light|dark [sentence|typing|apps|memory [FILE]]]: draw the window into a bitmap, shown off screen without taking focus (checking
     // the layout without a window on anyone's desktop), as Windows is set or in the mode given; sentence: with 整句直出
-    // ticked (nothing is saved), which greys what it does not use; typing: with 英文模式也補 chosen; apps: 不補的程式
+    // ticked (nothing is saved), which greys what it does not use; typing: with 英文模式也補 chosen; apps: 不補的程式;
+    // memory: 管理個人記憶, of FILE instead of the user's own
     int argc = 0; LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     const wchar_t* bmp_path = argc >= 3 && lstrcmpW(argv[1], L"--bmp") == 0 ? argv[2] : nullptr;
     if (bmp_path && argc >= 4) g_force_theme = lstrcmpW(argv[3], L"dark") == 0 ? 1 : lstrcmpW(argv[3], L"light") == 0 ? 0 : -1;
@@ -609,6 +619,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         if (argc >= 5 && lstrcmpW(argv[4], L"typing") == 0) { SendDlgItemMessageW(w, kEnglish, CB_SETCURSEL, 2, 0); update_apply(); }
         ShowWindow(w, SW_SHOWNOACTIVATE); UpdateWindow(w); HWND main = w;
         if (argc >= 5 && lstrcmpW(argv[4], L"apps") == 0) { open_apps(true); w = g_apps; }
+        if (argc >= 5 && lstrcmpW(argv[4], L"memory") == 0) if (HWND h = open_memory_window({w, g_dark, back_color(), text_color(), g_dark ? kDarkList : GetSysColor(COLOR_WINDOW), argc >= 6 ? argv[5] : aqtip::memory_file_path(), nullptr}, true)) w = h;
         MSG m; for (int i = 0; i < 20; i++) { while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(10); }
         RECT r; GetWindowRect(w, &r); const int W = r.right - r.left, H = r.bottom - r.top;
         HDC sdc = GetDC(nullptr), dc = CreateCompatibleDC(sdc); HBITMAP bmp = CreateCompatibleBitmap(sdc, W, H); HGDIOBJ old = SelectObject(dc, bmp);

@@ -30,6 +30,9 @@ struct Candidate {
     std::optional<int> consumed;     // keys it accounts for; nullopt = all of them
     int group = 0;                   // 0 sentences, 1 words, 2 characters, 3 the bopomofo itself
     bool memory = false;             // shown with the 「記憶」 note
+    bool forgotten = false;          // right-clicked: no longer remembered; grey, with 「已忘記」, still there to be picked (and remembered again)
+    std::string forget_id;           // the forget sent for it, which another right click undoes
+    bool forget_pending = false;     // ... not answered yet: nothing shows until the engine has done it
 };
 
 struct PanelView {                   // what the candidate window shows
@@ -116,6 +119,9 @@ public:
     void page(bool down);
     // The pointer over a candidate row: it becomes the highlighted one (returns true when that changed).
     bool hover(int index);
+    // A right click on a candidate row (windows/docs/personal-memory-manager-spec.md §8): a 「記憶」 one is forgotten at once,
+    // one forgotten is remembered again as it was; nothing for the others.  The row changes when the engine says it is done.
+    void toggle_memory(int index);
     // How many full-width characters a line of the candidate window holds: a page has nine lines, and a long candidate
     // takes as many as it wraps to (the window works it out from the screen, as the Mac panel does).
     void set_line_chars(int n) { line_chars_ = std::max(8, n); }
@@ -158,6 +164,7 @@ public:
     // for tests: the one in focus, -1 for none.
     const std::vector<Seg>& parts() const { return segs_; }
     int focus() const { return focus_; }
+    const std::string& raw_for_test() const { return raw_; }
     bool on_punct() const { return !sentence_mode() && focus_ >= 0 && focus_ < (int)segs_.size() && segs_[focus_].kind == Seg::Punct; }
     // 打標點時自動送出: the punctuation that ends a sentence and sends the composition (，。？！；‧ and , . ? ! ;)
     static bool sentence_end(const std::wstring& sym);
@@ -207,6 +214,7 @@ private:
     void commit_text(const std::wstring& text, const std::string& keys, bool remember);
     void commit_bopomofo();
     void record(const std::string& keys, const std::string& text);
+    void memory_changed(const std::string& id, bool forget, bool done);   // the engine's answer to toggle_memory
     void clear_composition();
     void backspace();
     void move(int to);

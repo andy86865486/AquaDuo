@@ -200,6 +200,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     panel_.on_select = [this](int i) { on_select(i); };
     panel_.on_page = [this](bool d) { on_page(d); };
     panel_.on_hover = [this](int i) { if (composer_ && !typing_shows()) guard([&] { if (composer_->hover(i)) panel_.update(composer_->panel()); }); };
+    panel_.on_forget = [this](int i) { if (composer_ && !typing_shows()) guard([&] { composer_->toggle_memory(i); }); };   // the row changes when the answer comes (on_engine)
     // AQ_TRACE=<file>: each paint of the candidate window appends "painted <QueryPerformanceCounter> <keys>", for measuring
     // stop-typing-to-candidates in a real app (the host notes its keystrokes on the same clock)
     if (wchar_t p[MAX_PATH]; GetEnvironmentVariableW(L"AQ_TRACE", p, MAX_PATH)) {

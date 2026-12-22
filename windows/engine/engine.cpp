@@ -107,6 +107,21 @@ struct Commit {
             throw invalid("invalid UI personal commit envelope");
     }
 };
+// 「忘記」 and 「復原」 (windows/docs/personal-memory-manager-spec.md §8): a right click on a 「記憶」 candidate, and another on the
+// same row.  restore names the forget it undoes by its event_id.  Answered with "done": whether it is so in the file now.
+const char* forget_schema = "aquatype-ui-personal-forget/v1";
+struct Forget {
+    std::string op, client_id, event_id, raw_keys, raw_identity, text;
+    static Forget parse(const json& j) {
+        Forget f; f.op = j.at("op").get<std::string>(); f.client_id = j.at("client_id").get<std::string>(); f.event_id = j.at("event_id").get<std::string>();
+        if (f.op == "forget") { f.raw_keys = j.at("raw_keys").get<std::string>(); f.raw_identity = j.at("raw_identity").get<std::string>(); f.text = j.at("selected_text").get<std::string>(); }
+        return f;
+    }
+    void validate() const {
+        const bool forget = op == "forget" && printable_keys(raw_keys) && raw_identity == identity(raw_keys) && !text.empty() && text.size() <= 256;
+        if (!printable_id(client_id) || !printable_id(event_id) || !(forget || op == "restore")) throw invalid("invalid UI personal forget envelope");
+    }
+};
 struct Candidate { std::string text; std::vector<std::string> provenance; std::optional<int> consumed; };
 }  // namespace contract
 
@@ -748,8 +763,24 @@ struct Engine {
         json sorted = json::array(); for (auto& [s, i] : order) sorted.push_back(rows[i]); rows = std::move(sorted);
     }
 
+    // What a right click took out of the memory, for the next one to put back: here only, never in a file, the last few,
+    // and gone once that client sends something.
+    struct Forgotten { std::string client_id, event_id; PersonalMemoryStore::Taken rows; };
+    std::deque<Forgotten> forgotten; static constexpr size_t forgotten_kept = 16;
+    ojson forget(const contract::Forget& f) {
+        bool done = false;
+        const auto it = std::find_if(forgotten.begin(), forgotten.end(), [&](const Forgotten& o) { return o.client_id == f.client_id && o.event_id == f.event_id; });
+        if (memory && f.op == "forget" && it == forgotten.end()) {
+            Forgotten o{f.client_id, f.event_id, {}}; done = memory->forget(f.raw_keys, f.text, &o.rows);
+            if (!o.rows.empty()) { forgotten.push_back(std::move(o)); if (forgotten.size() > forgotten_kept) forgotten.pop_front(); }
+        } else if (memory && f.op == "restore" && it != forgotten.end()) { done = memory->restore(it->rows); if (done) forgotten.erase(it); }
+        ojson a; a["schema"] = contract::forget_schema; a["op"] = f.op; a["client_id"] = f.client_id; a["event_id"] = f.event_id; a["done"] = done;
+        return a;
+    }
+
     ojson commit(const contract::Commit& ev) {
         double effective = 0;
+        forgotten.erase(std::remove_if(forgotten.begin(), forgotten.end(), [&](const Forgotten& o) { return o.client_id == ev.client_id; }), forgotten.end());
         if (decoder) {
             remember_commit(ev); decoder->note_commit(ev.client_id, ev.text); decoder->end_sentence(); check_power();
             effective = memory ? memory->count(ev.raw_keys, ev.text) : 0;
@@ -790,6 +821,7 @@ static std::optional<ojson> handle_line(Engine& engine, const std::string& line)
         const std::string schema = j.at("schema").get<std::string>();
         if (schema == contract::request_schema) { auto r = contract::Request::parse(j); r.validate(); return engine.respond(r); }
         if (schema == contract::commit_schema) { auto c = contract::Commit::parse(j); c.validate(); return engine.commit(c); }
+        if (schema == contract::forget_schema) { auto f = contract::Forget::parse(j); f.validate(); return engine.forget(f); }
         log("[engine] unknown message schema"); return std::nullopt;
     } catch (const std::exception& ex) {
         log(std::string("[engine] request failed: ") + ex.what());
