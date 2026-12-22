@@ -4,6 +4,7 @@
 // shows where the engine runs the syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
 #include "compute.h"
 #include "settings.h"
+#include "tsf/modemenu.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -499,14 +500,14 @@ std::vector<std::pair<std::wstring, std::wstring>> open_programs() {
     return out;
 }
 void add_program() {
-    const auto open = open_programs(); std::vector<std::wstring> list = apps_shown(); HMENU menu = CreatePopupMenu(); int n = 0;
+    const auto open = open_programs(); std::vector<std::wstring> list = apps_shown(), text(open.size()); std::vector<aqtsf::MenuEntry> menu;
     for (size_t i = 0; i < open.size(); i++) if (std::none_of(list.begin(), list.end(), [&](auto& o) { return _wcsicmp(o.c_str(), open[i].first.c_str()) == 0; })) {
-        std::wstring t = open[i].first + L"（" + open[i].second + L"）"; for (size_t p = 0; (p = t.find(L'&', p)) != std::wstring::npos; p += 2) t.insert(p, 1, L'&');
-        AppendMenuW(menu, MF_STRING, i + 1, t.c_str()); n++; }
-    if (!n) AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, L"開著的程式都已經在清單裡");
+        text[i] = open[i].first + L"（" + open[i].second + L"）"; menu.push_back({(UINT)i + 1, text[i].c_str()}); }
+    const UINT none = (UINT)open.size() + 1; if (menu.empty()) menu.push_back({none, L"開著的程式都已經在清單裡"});
     RECT r; GetWindowRect(GetDlgItem(g_apps, kAppsAdd), &r);
-    const int i = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, g_apps, nullptr); DestroyMenu(menu);
-    if (i > 0) { list.push_back(open[i - 1].first); SetDlgItemTextW(g_apps, kAppsText, app_text(list).c_str()); HWND e = GetDlgItem(g_apps, kAppsText); SendMessageW(e, EM_SETSEL, GetWindowTextLengthW(e), -1); SendMessageW(e, EM_SCROLLCARET, 0, 0); }
+    const UINT i = aqtsf::show_mode_menu(menu, POINT{r.left, r.bottom}, TPM_LEFTALIGN | TPM_TOPALIGN, g_dark);   // the taskbar indicator's menu, light or dark as this window
+    SetForegroundWindow(g_apps); SetFocus(GetDlgItem(g_apps, kAppsAdd));
+    if (i && i != none) { list.push_back(open[i - 1].first); SetDlgItemTextW(g_apps, kAppsText, app_text(list).c_str()); HWND e = GetDlgItem(g_apps, kAppsText); SendMessageW(e, EM_SETSEL, GetWindowTextLengthW(e), -1); SendMessageW(e, EM_SCROLLCARET, 0, 0); }
 }
 LRESULT CALLBACK apps_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {

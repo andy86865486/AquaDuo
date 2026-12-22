@@ -18,8 +18,10 @@ fits.  A word whose base word has no count either goes by its SCOWL size.
 Left out:
   - SCOWL above size 60 (its spell checker size).  The UK Advanced Cryptics Dictionary's words are all in size 85, and
     Australian spellings and words are skipped, so neither of those notices applies (SCOWL's Copyright file says when).
-  - words too short to be offered: the engine offers a word after three letters and only if it saves two, or saves one
-    and puts the capitals right (windows/docs/punctuation-composition-spec.md, 9.1)
+  - words of one or two letters.  Those of three and four are never offered - the engine offers a word after three
+    letters and only if it saves two, or saves one and puts the capitals right (windows/docs/
+    punctuation-composition-spec.md, 9.1) - but have to be known: nothing is offered for hav, since have is more used than
+    having, and port is not learned as a word the lists do not have
   - all but the MAX_WORDS most used
   - packaging/english_words_blocked.txt: slurs, profanity and the like, which must never be suggested
 Added: packaging/english_words_names.txt, a hand-made list of modern names with their own capitals.
@@ -63,7 +65,7 @@ FILES = {
     "google-books-top/1grams_english.csv": "f7f63aa08f0bb2f7f654cddff3a7ced4968b27887b2c0e7cd4b4d108221e197d",
 }
 MAX_SIZE = 60
-MAX_WORDS = 40000
+MAX_WORDS = 43500                                             # with 40,000 of five letters or more
 SIZE_PER_MILLION = {35: 0.5, 40: 0.3, 50: 0.1, 60: 0.02}     # for a word no count is known for
 FORM_SHARE = {"est": 0.01, "er": 0.015, "ing": 0.15, "ed": 0.25, "s": 0.3, "": 0.25}   # ... or this part of its base word's
 NAME_PER_MILLION = 20.0                                       # the hand-made names: about the 4,000th word
@@ -131,13 +133,15 @@ def form(word: str, base: str) -> str:
 def first_guess(typed: str, words: list[str]) -> str:
     """What the engine offers for `typed`, small letters, with nothing learned (windows/engine/english.cpp, find)."""
     n = len(typed)
-    return next((w for w in words if w.lower().startswith(typed) and (len(w) >= n + 2 or (len(w) == n + 1 and w[:n] != typed))), "")
+    w = next((w for w in words if w.lower().startswith(typed) and len(w) > n), "")
+    return w if len(w) >= n + 2 or w[:n] != typed else ""     # the most used one is a letter away: nothing
 
 
 # What the list must get right, checked before it is written: beginnings whose first guess was once a form nobody uses
-# (haves, justest, lefter), and new words in books' blind spot that must still be there.
-FIRST_GUESSES = {"hav": "having", "jus": "justice", "lef": "leftist", "las": "laser", "mus": "music", "wil": "William",
-                 "ove": "overall", "wha": "whatever", "yes": "yesterday", "bad": "badly", "websit": "websites"}
+# (haves, justest, lefter), or a longer word when a much more used one was a letter away ("": have, just, website), and new
+# words in books' blind spot that must still be there.
+FIRST_GUESSES = {"hav": "", "havi": "having", "jus": "", "justi": "justice", "lef": "", "mus": "", "musi": "", "wil": "", "wha": "", "whate": "whatever",
+                 "yes": "yesterday", "bad": "badly", "websi": "website", "websit": "", "infor": "information", "informatio": "", "peopl": ""}
 MUST_HAVE = ("websites", "passwords", "servers", "downloads", "smartphones", "screenshots")
 MEASURED_FIRST = 5000                                         # the first this many all have a count of their own
 
@@ -269,7 +273,7 @@ def main() -> None:
         value = used(low, min(sizes[w] for w in written))
         if low in exact or low.startswith(stems):
             left_out["blocked"] += 1
-        elif len(word) < (4 if word != low else 5):
+        elif len(word) < 3:
             left_out["short"] += 1
         else:
             score[word] = value

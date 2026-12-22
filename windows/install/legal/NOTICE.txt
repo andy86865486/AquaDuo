@@ -95,7 +95,7 @@ non-commercial licence.  It adds no restriction to any other part.
      CC BY 3.0: google-books-ngram-frequency by orgtre
      (https://github.com/orgtre/google-books-ngram-frequency) and gwordlist by
      hackerb9 (https://github.com/hackerb9/gwordlist).
-   Changed by AquaType: only the 40,000 most used words are kept, without their counts;
+   Changed by AquaType: only the 43,500 most used words are kept, without their counts;
    words that should not be suggested are left out, and modern names are added; the
    second file has only the beginnings of those words that are words or names themselves,
    with the syllables of Chinese names and abbreviations added.

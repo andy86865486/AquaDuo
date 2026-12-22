@@ -73,6 +73,7 @@ achromat
 acid
 acknowledge
 acoustic
+acoustical
 acquaint
 acquiesce
 acquire
@@ -157,6 +158,7 @@ affix
 afflict
 afford
 afforest
+affront
 afghan
 afghani
 afore
@@ -178,12 +180,14 @@ ago
 agon
 agra
 agree
+agricultural
 agro
 ah
 aha
 ai
 aid
 ail
+aile
 aim
 aimless
 air
@@ -249,6 +253,7 @@ alleged
 allegoric
 allen
 aller
+alley
 alloc
 allot
 allow
@@ -377,6 +382,7 @@ ant
 antagonist
 antarctic
 ante
+anted
 anth
 anthon
 anthropologic
@@ -526,6 +532,7 @@ asphalt
 ass
 assai
 assail
+assam
 assassin
 assault
 assay
@@ -669,11 +676,13 @@ babi
 baby
 babylon
 babylonia
+babysit
 bacca
 bach
 bache
 back
 backe
+backlash
 backlog
 backs
 backward
@@ -1192,6 +1201,7 @@ broads
 broc
 broca
 broch
+brog
 broil
 broke
 broker
@@ -1352,6 +1362,7 @@ caliph
 call
 calla
 calle
+callus
 calm
 calo
 calvin
@@ -1382,6 +1393,7 @@ cancel
 cancelli
 cancer
 cand
+candela
 candid
 candida
 candle
@@ -1394,6 +1406,7 @@ canna
 cannabis
 canne
 cannibal
+cannon
 cano
 canoe
 canon
@@ -1555,6 +1568,7 @@ certify
 cesar
 cesare
 cess
+cf
 cha
 chaf
 chai
@@ -1592,6 +1606,7 @@ chard
 chardon
 charge
 chari
+chariot
 charism
 charisma
 charles
@@ -1766,6 +1781,7 @@ circuit
 circular
 circumspect
 circumvent
+circus
 cis
 cisc
 cist
@@ -1930,6 +1946,7 @@ comin
 comint
 comma
 command
+commandeer
 comme
 commem
 commen
@@ -2037,6 +2054,8 @@ confound
 confront
 confrontation
 confucian
+confuse
+confused
 cong
 congeal
 congest
@@ -2134,6 +2153,7 @@ convey
 convict
 convincing
 convo
+convulsive
 coo
 cook
 cooke
@@ -2354,6 +2374,7 @@ cubi
 cubic
 cud
 cue
+cuff
 cui
 cull
 culm
@@ -2399,6 +2420,7 @@ cve
 cyan
 cyano
 cyclic
+cyclical
 cyclo
 cyclop
 cylindric
@@ -2412,6 +2434,7 @@ cz
 czech
 czechoslovak
 da
+dab
 dad
 dadd
 dag
@@ -2455,6 +2478,7 @@ dart
 darwin
 dash
 dashi
+dastard
 dat
 data
 daughter
@@ -2467,6 +2491,7 @@ dawn
 day
 daydream
 dc
+dd
 de
 dea
 deac
@@ -2553,6 +2578,7 @@ deft
 defy
 degener
 dei
+deific
 deign
 deject
 del
@@ -2600,6 +2626,7 @@ dense
 dent
 dentist
 deny
+deo
 depart
 department
 depend
@@ -2724,6 +2751,7 @@ dig
 digest
 digit
 digital
+digiti
 digress
 diligent
 dim
@@ -2737,6 +2765,7 @@ dinner
 dino
 dion
 diong
+dionysia
 dip
 diploma
 diplomat
@@ -2919,6 +2948,7 @@ doom
 dooms
 door
 doors
+doorstep
 dopa
 doria
 dorm
@@ -2929,6 +2959,7 @@ dos
 doss
 dost
 dot
+doti
 dou
 double
 double-cross
@@ -3103,10 +3134,12 @@ effortless
 egal
 egalitarian
 egg
+eggs
 ego
 egoist
 egotist
 egotistic
+egress
 egypt
 egyptian
 eh
@@ -3273,6 +3306,7 @@ entrench
 entrepreneur
 entrepreneurs
 enum
+enure
 envelop
 environ
 environment
@@ -3309,6 +3343,7 @@ erh
 eric
 erle
 erne
+ernest
 eros
 err
 erroneous
@@ -3338,6 +3373,7 @@ este
 esteem
 esth
 estonia
+estonian
 estop
 estrange
 et
@@ -3557,6 +3593,7 @@ faun
 faust
 favor
 favour
+fawn
 fax
 fay
 faye
@@ -3640,6 +3677,7 @@ fiend
 fier
 fierce
 fifteen
+fifth
 fig
 fight
 figura
@@ -3694,6 +3732,7 @@ fl
 fla
 flab
 flag
+flagrant
 flags
 flak
 flam
@@ -3834,6 +3873,7 @@ fortuna
 fortunate
 forward
 foss
+fossil
 foster
 fou
 foul
@@ -3970,6 +4010,7 @@ gainful
 gains
 gal
 gala
+galah
 galatia
 galatian
 galax
@@ -3985,6 +4026,7 @@ gals
 galva
 galvani
 galvano
+gamble
 game
 gan
 gand
@@ -4034,6 +4076,7 @@ gelatino
 geld
 gell
 gem
+gemini
 gen
 gender
 gene
@@ -4189,11 +4232,13 @@ gou
 gour
 gove
 govern
+governess
 government
 governor
 governors
 govt
 gown
+gp
 grab
 grace
 graceful
@@ -4275,6 +4320,7 @@ gross
 grosse
 grot
 grote
+grotesque
 ground
 group
 grout
@@ -4314,6 +4360,7 @@ gui
 guid
 guide
 guild
+guile
 guill
 guilt
 guin
@@ -4390,6 +4437,7 @@ hamburg
 hamilton
 hamm
 hammer
+hammers
 hamper
 hams
 han
@@ -4405,6 +4453,8 @@ hang
 hange
 hann
 hanover
+hans
+hanse
 hao
 hap
 haphazard
@@ -4490,6 +4540,7 @@ heb
 hebrew
 hect
 hedge
+hedonist
 heed
 heel
 hege
@@ -4644,6 +4695,7 @@ hod
 hoe
 hoff
 hog
+hogs
 hoist
 hold
 holde
@@ -4699,6 +4751,7 @@ hopeless
 hopi
 hoppe
 hora
+hord
 hori
 horizon
 horizontal
@@ -4718,9 +4771,11 @@ hostel
 hostess
 hot
 hote
+hoth
 hott
 hotte
 hou
+hound
 hour
 house
 household
@@ -4865,6 +4920,7 @@ idyl
 idyll
 ie
 igne
+ignorant
 ike
 il
 ilia
@@ -4945,6 +5001,7 @@ inclusive
 incog
 incomplete
 inconsequent
+inconsistent
 incorrect
 incorrupt
 increasing
@@ -5152,10 +5209,12 @@ ion
 iong
 ionia
 iono
+iou
 ip
 ipa
 ipad
 ipo
+iq
 ir
 ira
 iran
@@ -5180,6 +5239,8 @@ is
 isabel
 isch
 ische
+ishe
+isher
 isla
 islam
 islan
@@ -5242,6 +5303,7 @@ je
 jealous
 jean
 jeanne
+jeer
 jeff
 jeffers
 jefferson
@@ -5338,6 +5400,7 @@ judicious
 jue
 jug
 jui
+juke
 jul
 juli
 julia
@@ -5498,6 +5561,7 @@ ky
 la
 lab
 label
+labia
 labor
 laborious
 labour
@@ -5705,6 +5769,7 @@ liche
 licht
 lick
 lie
+lied
 lien
 lieu
 life
@@ -5896,9 +5961,11 @@ macedo
 macedon
 macedonia
 macedonian
+macer
 mach
 mache
 machiavel
+machiavelli
 machine
 mack
 mackintosh
@@ -5966,6 +6033,8 @@ malic
 malicious
 malign
 malin
+maling
+malinger
 mall
 malle
 malloc
@@ -6059,6 +6128,7 @@ marquess
 marquet
 marquis
 marr
+marriage
 marry
 mars
 marse
@@ -6132,6 +6202,7 @@ mba
 mc
 mcdonald
 mci
+md
 me
 mead
 mean
@@ -6252,6 +6323,7 @@ metter
 mex
 mexican
 mezza
+mf
 mi
 mia
 mian
@@ -6374,6 +6446,7 @@ mitt
 miu
 mix
 ml
+mm
 mn
 mo
 moan
@@ -6381,6 +6454,7 @@ mob
 mobil
 mock
 mocke
+mocking
 mod
 modal
 mode
@@ -6406,6 +6480,7 @@ mole
 moll
 mollusc
 molt
+molucca
 moly
 mom
 moment
@@ -6512,6 +6587,7 @@ move
 mow
 mowe
 mp
+mr
 mu
 mua
 muai
@@ -6684,6 +6760,7 @@ newcome
 newe
 newfound
 news
+newspaper
 newt
 newton
 next
@@ -6695,6 +6772,7 @@ niang
 niao
 nib
 nicaragua
+nicaraguan
 nice
 nich
 nick
@@ -6739,6 +6817,7 @@ nome
 nomen
 nominal
 non
+nona
 nonchalant
 noncom
 noncon
@@ -6790,6 +6869,8 @@ november
 novi
 now
 nox
+nr
+ns
 nu
 nua
 nuai
@@ -6840,6 +6921,7 @@ obscure
 observation
 observe
 obsess
+obsession
 obsolesce
 obstetric
 obstinate
@@ -6892,6 +6974,7 @@ olde
 olden
 ole
 oleo
+oligarch
 oligo
 olive
 olla
@@ -6993,6 +7076,7 @@ ostrich
 ot
 othe
 other
+otherworld
 otte
 otto
 ou
@@ -7028,6 +7112,7 @@ over
 overbear
 overburden
 overdo
+overeat
 overflow
 overgrow
 overhaul
@@ -7040,6 +7125,7 @@ overly
 overpower
 overs
 oversee
+overshadow
 overstate
 overt
 overthrow
@@ -7067,6 +7153,7 @@ pacific
 pacifica
 pack
 pad
+paddock
 pagan
 page
 pageant
@@ -7104,6 +7191,7 @@ palm
 palmy
 palp
 palpi
+pals
 pam
 pame
 pamper
@@ -7381,6 +7469,7 @@ philo
 philosophe
 philosophic
 philosophical
+phlegm
 phoenicia
 phoenix
 phon
@@ -7449,6 +7538,7 @@ ping
 pink
 pinker
 pinna
+pinpoint
 pint
 pinter
 pion
@@ -7477,6 +7567,7 @@ pix
 place
 placemen
 placent
+placid
 plain
 plaint
 plait
@@ -7552,6 +7643,7 @@ poet
 poetic
 poetical
 poi
+poignant
 poin
 point
 pointed
@@ -7794,6 +7886,7 @@ prolog
 prolong
 prom
 prominent
+promiscuous
 promo
 promote
 promotion
@@ -8007,6 +8100,7 @@ quilt
 quin
 quint
 quinte
+quinto
 quip
 quit
 quitt
@@ -8078,11 +8172,13 @@ rank
 rankin
 ransack
 ransom
+rant
 rao
 rap
 rape
 rapes
 rapid
+rapide
 rapport
 rapt
 rare
@@ -8090,6 +8186,7 @@ rash
 rasp
 rat
 ratch
+rate
 ratify
 ratio
 ration
@@ -8107,6 +8204,7 @@ ray
 rayl
 rayle
 raze
+rb
 re
 rea
 reach
@@ -8122,6 +8220,8 @@ reaffirm
 real
 realist
 realistic
+ream
+rean
 reap
 reappear
 reappoint
@@ -8189,6 +8289,7 @@ redde
 redden
 rede
 redeem
+redeploy
 redesign
 redevelop
 redi
@@ -8252,6 +8353,7 @@ rehear
 rehears
 reheat
 rei
+reif
 reign
 reimburse
 rein
@@ -8404,6 +8506,7 @@ rev
 reva
 reveal
 revel
+revenge
 reverb
 revere
 reverent
@@ -8485,6 +8588,7 @@ rive
 river
 rivers
 rivet
+rn
 ro
 roach
 road
@@ -8587,6 +8691,8 @@ rueful
 ruff
 rug
 rugg
+rugge
+rugged
 rui
 ruin
 rule
@@ -8711,6 +8817,7 @@ satisfy
 saturday
 sauce
 saudi
+saue
 saunter
 saus
 savage
@@ -8723,6 +8830,7 @@ saxo
 saxon
 say
 sayer
+sb
 sc
 scab
 scaf
@@ -8839,6 +8947,7 @@ seco
 second
 secondar
 secret
+secretary
 sect
 sectarian
 section
@@ -8846,6 +8955,7 @@ secular
 secure
 sede
 sediment
+sedulous
 see
 seed
 seek
@@ -8856,6 +8966,7 @@ seep
 seet
 seeth
 segment
+sego
 segre
 sei
 sein
@@ -9044,6 +9155,7 @@ shoe
 shong
 shoo
 shoot
+shoote
 shop
 shoplift
 shore
@@ -9113,6 +9225,7 @@ side
 sider
 sidi
 sie
+sies
 sift
 sigh
 sight
@@ -9266,6 +9379,7 @@ snob
 snort
 snow
 snows
+snuff
 snug
 so
 soak
@@ -9394,8 +9508,10 @@ spens
 sper
 sperr
 spheric
+spherical
 sphero
 spheroid
+sphinx
 spic
 spie
 spiel
@@ -9412,6 +9528,8 @@ spit
 spite
 spits
 splash
+splat
+splatter
 splay
 splendid
 splint
@@ -9430,6 +9548,7 @@ spor
 sporadic
 sport
 sports
+sportsman
 spot
 spout
 sprain
@@ -9460,6 +9579,7 @@ squeal
 squint
 squirm
 squirrel
+ss
 ssu
 st
 stab
@@ -9560,6 +9680,7 @@ stew
 steward
 stewards
 stick
+stie
 stiff
 stiffen
 stig
@@ -9623,6 +9744,7 @@ strep
 strepto
 stress
 stretch
+stretcher
 strew
 stria
 strick
@@ -9634,6 +9756,7 @@ string
 strip
 stroll
 strong
+strop
 struct
 structural
 strut
@@ -9650,6 +9773,7 @@ studious
 study
 stuff
 stum
+stump
 stun
 stunt
 stupe
@@ -9783,6 +9907,7 @@ surreal
 surrender
 surreptitious
 surround
+surtax
 survey
 susa
 susan
@@ -9857,6 +9982,8 @@ syntactic
 syntactical
 synth
 synthesis
+synthetic
+synthetical
 syph
 syra
 syria
@@ -10022,6 +10149,7 @@ temps
 tempt
 ten
 tenacious
+tenant
 tend
 tender
 tene
@@ -10220,6 +10348,7 @@ titan
 tith
 titi
 tiu
+tn
 to
 toast
 toco
@@ -10494,6 +10623,7 @@ tusk
 tut
 tute
 tutor
+tuts
 tux
 tv
 tve
@@ -10531,6 +10661,7 @@ uber
 ue
 uganda
 ugli
+uh
 ui
 uk
 ukrainian
@@ -10598,6 +10729,7 @@ uneven
 unexpected
 unfair
 unfaith
+unfasten
 unfetter
 unfit
 unfold
@@ -10630,6 +10762,7 @@ unknow
 unknowing
 unlawful
 unlearn
+unlet
 unlike
 unload
 unlock
@@ -10657,6 +10790,7 @@ unself
 unselfish
 unset
 unsound
+unstop
 unsuccessful
 unsymmetric
 unto
@@ -10907,6 +11041,7 @@ wad
 wadd
 wadi
 waf
+waff
 waft
 wag
 wage
@@ -10990,6 +11125,7 @@ wealth
 wean
 weapon
 wear
+weare
 weather
 weave
 web
@@ -11052,6 +11188,7 @@ whin
 whip
 whir
 whirl
+whirr
 whisk
 whisper
 whist
@@ -11117,6 +11254,7 @@ winches
 winchester
 wind
 window
+windows
 winds
 wine
 wing

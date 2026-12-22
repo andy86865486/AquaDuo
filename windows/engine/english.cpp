@@ -58,6 +58,10 @@ void EnglishWords::load() {
     at_.shrink_to_fit(); order_.resize(at_.size());
     for (uint32_t i = 0; i < order_.size(); i++) order_[i] = i;
     std::sort(order_.begin(), order_.end(), [&](uint32_t a, uint32_t b) { const int c = compare(listed_word(a), listed_word(b)); return c ? c < 0 : a < b; });
+    try { whole_text_ = read_file(whole_path_); } catch (...) { log("[engine] English words: no table of whole words (" + narrow(whole_path_) + ")"); }
+    const std::string_view t = whole_text_;
+    for (size_t at = 0; at < t.size();) { size_t end = t.find('\n', at); if (end == t.npos) end = t.size(); size_t n = end - at; if (n && t[at + n - 1] == '\r') n--; if (n && t[at] != '#') whole_.push_back(t.substr(at, n)); at = end + 1; }
+    whole_.shrink_to_fit(); std::sort(whole_.begin(), whole_.end(), [](std::string_view a, std::string_view b) { return compare(a, b) < 0; });
     std::string own; try { own = read_file(own_path_); } catch (...) {}   // none yet
     for (size_t at = 0; at < own.size();) {
         size_t end = own.find('\n', at); if (end == std::string::npos) end = own.size();
@@ -74,9 +78,16 @@ bool EnglishWords::is_listed(std::string_view w) const {
     auto it = std::lower_bound(order_.begin(), order_.end(), w, [&](uint32_t r, std::string_view t) { return compare(listed_word(r), t) < 0; });
     return it != order_.end() && compare(listed_word(*it), w) == 0;
 }
-bool EnglishWords::is_whole(std::string_view w) const {
+bool EnglishWords::in_whole(std::string_view w) const {
     auto it = std::lower_bound(whole_.begin(), whole_.end(), w, [](std::string_view a, std::string_view b) { return compare(a, b) < 0; });
-    return (it != whole_.end() && compare(*it, w) == 0) || is_listed(w) || std::any_of(own_.begin(), own_.end(), [&](const auto& o) { return compare(o.first, w) == 0; });
+    return it != whole_.end() && compare(*it, w) == 0;
+}
+bool EnglishWords::is_whole(std::string_view w) const {
+    return in_whole(w) || is_listed(w) || std::any_of(own_.begin(), own_.end(), [&](const auto& o) { return compare(o.first, w) == 0 && o.second.count >= needed(w); });
+}
+bool EnglishWords::is_fragment(std::string_view w) const {
+    auto it = std::lower_bound(order_.begin(), order_.end(), w, [&](uint32_t r, std::string_view t) { return compare(listed_word(r), t) < 0; });
+    return it != order_.end() && begins(listed_word(*it), w) && listed_word(*it).size() > w.size() && !in_whole(w);
 }
 // As 「降低負載」 decides it (engine.cpp check_low_impact), looked at once a second at most, when a question comes.
 bool EnglishWords::full_screen() {
@@ -87,16 +98,17 @@ bool EnglishWords::full_screen() {
 
 std::string EnglishWords::find(const std::string& typed, bool typing, bool exact) const {
     if (typed.size() < own_letters || (typing && is_whole(typed))) return {};
-    auto worth = [&](std::string_view w, std::string_view t) { return aqw::worth(w, t) && (!exact || std::string_view(written(w, t)).substr(0, t.size()) == t); };
+    auto fits = [&](std::string_view w) { return begins(w, typed) && w.size() > typed.size() && (!exact || std::string_view(written(w, typed)).substr(0, typed.size()) == typed); };
+    auto offer = [&](std::string_view w) { return worth(w, typed) ? written(w, typed) : std::string(); };   // the likeliest is a letter away: nothing
     const std::string* best = nullptr; Own most;
     for (const auto& [w, o] : own_)
-        if (begins(w, typed) && worth(w, typed) && (!best || o.count > most.count || (o.count == most.count && (o.last > most.last || (o.last == most.last && w < *best))))) { best = &w; most = o; }
-    if (best) return written(*best, typed);
+        if (fits(w) && (typing ? o.count >= needed(w) : worth(w, typed) || !is_fragment(w)) && (!best || o.count > most.count || (o.count == most.count && (o.last > most.last || (o.last == most.last && w < *best))))) { best = &w; most = o; }
+    if (best) return offer(*best);
     if (typed.size() < (typing ? typing_letters : common_letters)) return {};
     uint32_t rank = UINT32_MAX;
     auto it = std::lower_bound(order_.begin(), order_.end(), typed, [&](uint32_t r, const std::string& t) { return compare(listed_word(r), t) < 0; });
-    for (; it != order_.end() && begins(listed_word(*it), typed); ++it) if (*it < rank && worth(listed_word(*it), typed)) rank = *it;
-    return rank == UINT32_MAX ? std::string() : written(listed_word(rank), typed);
+    for (; it != order_.end() && begins(listed_word(*it), typed); ++it) if (*it < rank && fits(listed_word(*it))) rank = *it;
+    return rank == UINT32_MAX ? std::string() : offer(listed_word(rank));
 }
 
 // Digits right before a word (3iPh: the numeric keypad's, 「3 iPhones」 without the space) are part of it only if a word
@@ -104,12 +116,6 @@ std::string EnglishWords::find(const std::string& typed, bool typing, bool exact
 std::string EnglishWords::complete(const std::string& typed, bool typing, bool exact) {
     if (typed.size() > max_word || std::none_of(typed.begin(), typed.end(), letter)) return {};
     std::lock_guard<std::mutex> g(m_); load();
-    if (typing && !whole_loaded_) {
-        whole_loaded_ = true; try { whole_text_ = read_file(whole_path_); } catch (...) { log("[engine] English words: no table of whole words (" + narrow(whole_path_) + ")"); }
-        const std::string_view t = whole_text_;
-        for (size_t at = 0; at < t.size();) { size_t end = t.find('\n', at); if (end == t.npos) end = t.size(); size_t n = end - at; if (n && t[at + n - 1] == '\r') n--; if (n && t[at] != '#') whole_.push_back(t.substr(at, n)); at = end + 1; }
-        whole_.shrink_to_fit(); std::sort(whole_.begin(), whole_.end(), [](std::string_view a, std::string_view b) { return compare(a, b) < 0; });
-    }
     if (typing && full_screen()) return {};
     std::string w = find(typed, typing, exact); if (!w.empty() || !digit(typed[0])) return w;
     size_t n = 0; while (n < typed.size() && digit(typed[n])) n++;
@@ -122,10 +128,10 @@ void EnglishWords::learn(const std::vector<std::string>& words, int64_t now, boo
         if (typing && (is_listed(w) || (w.find('@') == std::string::npos && !std::all_of(w.begin(), w.end(), letter)))) continue;
         if (auto it = own_.find(w); it != own_.end()) { it->second.count = std::min(it->second.count + 1, 1000000); it->second.last = now; changed = true; continue; }
         Once& o = once_[w]; o.order = ++learned_;
-        if (++o.count >= own_times) { own_[w] = {o.count, now}; once_.erase(w); changed = added = true; }
+        if (++o.count >= (typing ? needed(w) : own_times)) { own_[w] = {o.count, now}; once_.erase(w); changed = added = true; }
         else if (once_.size() > max_once) once_.erase(std::min_element(once_.begin(), once_.end(), [](const auto& a, const auto& b) { return a.second.order < b.second.order; }));
     }
-    if (!changed || (typing && !added && ++unsaved_ < unsaved_most)) return;   // typed once so far: nothing is written
+    if (!changed || (typing && !added && ++unsaved_ < unsaved_most)) return;   // not often enough yet: nothing is written
     unsaved_ = 0;
     while (own_.size() > max_own)                                     // full: the least typed goes, the longest ago first
         own_.erase(std::min_element(own_.begin(), own_.end(), [](const auto& a, const auto& b) { return a.second.count != b.second.count ? a.second.count < b.second.count : a.second.last < b.second.last; }));

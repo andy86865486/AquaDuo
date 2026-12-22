@@ -3,6 +3,9 @@
 // letters on once they were typed twice - then the common words (data/english_words.txt, the most used first), from
 // three letters on.  No model, no words around it.
 //
+// The most used word that begins so is what counts: when it is only one letter away (informatio, information) nothing is
+// suggested, rather than the next one (informational).
+//
 // The engine keeps it because every app has to share what is learned, and a packaged app (Windows 11's Notepad) sees a
 // private copy of HKCU.  Learned words are in english_words.tsv in the state folder (word, times, last time; plain text).
 // A word typed once is only in memory, forgotten when the engine ends; the second time writes it to the file.
@@ -11,7 +14,9 @@
 // typing (英文模式也補, §9.2): the letters go straight into the app, and the key that takes the word has work of its own there
 // (Tab the next field, Space a space).  So nothing is suggested for what is already a word - the common ones, the person's
 // own, and data/english_whole.txt's names and abbreviations - nor while a full-screen program is in front; a common word
-// comes from four letters on; and only what the list does not have is learned, letters alone or an address.  The file is
+// comes from four letters on; and only what the list does not have is learned, letters alone or an address.  What is no
+// word but begins one (infor, typed on past the suggestion) has to come five times, or two such would end the suggestion of
+// information; names and abbreviations are in english_whole.txt, so they are none of these.  The file is
 // written when there is a new word in it, not each time an old one is typed again (their counts go with it, or 20 together).
 //
 // The messages (aquatype-ui-english/v1) are answered on the connection's own thread, never behind a decode and without
@@ -36,6 +41,7 @@ public:
     static constexpr const char* schema = "aquatype-ui-english/v1";
     static constexpr size_t own_letters = 2, common_letters = 3, typing_letters = 4, min_word = 3, max_word = 64, max_own = 5000, max_once = 1000, unsaved_most = 20;
     static constexpr int own_times = 2;                               // typed this often, a word is offered, and written to the file
+    static constexpr int fragment_times = 5;                          // typing: ... but this often one that only begins a listed word (infor)
 
     // whole: english_whole.txt, beside the list
     EnglishWords(std::wstring list, const std::wstring& state_dir) : list_(std::move(list)), whole_path_(list_.substr(0, list_.find_last_of(L"\\/") + 1) + L"english_whole.txt"), own_path_(state_dir + L"\\english_words.tsv") {}
@@ -53,10 +59,13 @@ private:
     static bool valid(const std::string& w);
     std::string find(const std::string& typed, bool typing, bool exact) const;
     bool is_listed(std::string_view w) const;
+    bool in_whole(std::string_view w) const;                          // english_whole.txt has it
     bool is_whole(std::string_view w) const;                          // typing: a word, a name or an abbreviation as it is
+    bool is_fragment(std::string_view w) const;                       // no word, name or abbreviation, but a listed word begins so
+    int needed(std::string_view w) const { return is_fragment(w) ? fragment_times : own_times; }   // typing: times until it is the person's own
     bool full_screen();
     std::string_view listed_word(uint32_t rank) const { return {text_.data() + at_[rank].from, at_[rank].size}; }
-    std::wstring list_, whole_path_, own_path_; std::mutex m_; bool loaded_ = false, whole_loaded_ = false;
+    std::wstring list_, whole_path_, own_path_; std::mutex m_; bool loaded_ = false;
     std::string whole_text_; std::vector<std::string_view> whole_;     // in order
     bool full_screen_ = false; uint64_t screen_at_ = 0;
     std::string text_; std::vector<Span> at_;                         // the common words, by how much they are used
