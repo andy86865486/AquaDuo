@@ -29,12 +29,12 @@ namespace {
 using aqtip::Settings;
 
 enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme,
-          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect, kEnglish, kClearEnglish, kAccept, kApps, kMemory,
+          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect, kEnglish, kClearEnglish, kAccept, kApps, kMixed, kMemory,
           kComputeDesc = 300, kComputeStatus, kMeasureHint, kEnglishNote, kAppsText, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
 // The controls 整句直出 does not use (spec §6: it keeps its own punctuation and Space, and its list is always picked
 // from with the digits): greyed out while it is ticked, their labels with them (label_greyed).
-const int kNotInSentence[] = {kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kNumpadSelect};
+const int kNotInSentence[] = {kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kNumpadSelect, kMixed};
 
 struct Item { int id; const wchar_t* text; bool Settings::*field; };
 // A drop-down list and its label; the list's index is the setting.
@@ -63,7 +63,8 @@ const std::vector<Section> kSections = {
     {L"英文", {{kEnglish, 207, L"英文補完", {L"關（預設）", L"只在中文組字裡", L"英文模式也補"},
                [](const Settings& s) { return s.english_completion; }, [](Settings& s, int i) { s.english_completion = i; }},
               {kAccept, 209, L"英文模式的接受鍵", {L"Tab（預設）", L"空白鍵", L"只用 →"},
-               [](const Settings& s) { return s.english_accept; }, [](Settings& s, int i) { s.english_accept = i; }}}, {}, 0, false, kEnglishNote, L""},
+               [](const Settings& s) { return s.english_accept; }, [](Settings& s, int i) { s.english_accept = i; }}},
+              {{kMixed, L"中英混打（中文模式直接打英文，打完按空白鍵；↓ 改回中文）", &Settings::mixed_typing}}, 0, false, kEnglishNote, L""},
     {L"發音容錯與選字", {}, {{kEnEng, L"ㄣ／ㄥ 不分（因該 → 應該）", &Settings::fuzzy_en_eng},
                             {kAnAng, L"ㄢ／ㄤ 不分", &Settings::fuzzy_an_ang},
                             {kRetroflex, L"捲舌不分（ㄓㄗ、ㄔㄘ、ㄕㄙ）", &Settings::fuzzy_retroflex},

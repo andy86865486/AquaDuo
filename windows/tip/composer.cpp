@@ -145,7 +145,7 @@ bool Composer::wants(const Key& k) const {
 }
 
 Result Composer::key(const Key& k) {
-    const Result r = key_inner(k); update_suggestion(); return r;
+    const Result r = key_inner(k); ask_mixed(); update_suggestion(); return r;
 }
 Result Composer::key_inner(const Key& k) {
     pump();
@@ -414,6 +414,11 @@ void Composer::handle_line(const std::string& line) {
         asking_ascii_ = false;
         return;
     }
+    if (schema == kEnglishSchema && j.value("op", std::string()) == "mixed") {   // 中英混打: true of these letters whenever it comes
+        const std::string kind = j.value("kind", std::string());
+        mixed_[j.value("typed", std::string())] = {widen(j.value("word", std::string())), kind == "word" ? MixedAnswer::Word : kind == "offer" ? MixedAnswer::Offer : kind == "begins" ? MixedAnswer::Begins : kind == "split" ? MixedAnswer::Split : MixedAnswer::None, j.value("length", (size_t)0), j.value("free", false)};
+        mixed_news_ = true; return;
+    }
     if (schema == kEnglishSchema) {                                       // 英文補完: for the word as it is now, or it is too late
         if (j.value("op", std::string()) != "word" || j.value("seq", (uint64_t)0) != ask_seq_ || asked_.empty()) return;
         const std::wstring w = widen(j.value("word", std::string()));
@@ -456,6 +461,17 @@ void Composer::handle_line(const std::string& line) {
             Candidate b; b.wtext = bopomofo_text(rraw); b.text = narrow(b.wtext); b.provenance = {"BOPOMOFO"}; b.group = 3;
             if (!b.wtext.empty()) cs.push_back(std::move(b));
         }
+        if (mixed() && !rraw.empty()) {
+            if (is_tone(rraw.back())) { whole_raw_ = rraw; whole_ctx_ = context_; whole_cands_ = cs; }
+            if (rraw.back() == ' ') {                                     // letters and Space: the English they spell, second in the list
+                const Run r = run_of(rraw.substr(0, rraw.size() - 1)); const MixedAnswer* a = mixed_answer(r);
+                const bool word = a && (a->kind == MixedAnswer::Offer || a->kind == MixedAnswer::Word);
+                if (r.letters() && (word || r.typed().size() >= 4)) {   // (four letters are no syllable: they are offered even when no list has them)
+                    Candidate e; e.wtext = word ? a->word : widen(r.typed()); e.text = narrow(e.wtext); e.provenance = {"ENGLISH"}; e.english = true;
+                    cs.insert(cs.begin() + std::min<size_t>(1, cs.size()), std::move(e));
+                }
+            }
+        }
         if (!cs.empty()) {
             cands_ = std::move(cs); panel_raw_ = rraw; highlighted_ = 0; if (current) published_seq_ = seq_; panel_version_++;
             if (current && !rehighlight_.empty()) {                       // a clause back in focus: its earlier pick highlighted again
@@ -479,6 +495,7 @@ bool Composer::pump() {
     if (up) ask_shared_state();                                         // it was not there when the input method came on
     const size_t before = cands_.size(); const std::string praw = panel_raw_; const uint64_t pub = published_seq_, pv = panel_version_; std::string line; bool any = false;
     while (engine_.next_line(&line, 0)) { handle_line(line); any = true; }
+    if (mixed_news_) { mixed_news_ = false; if (preedit_stale()) panel_version_++; update_suggestion(); }
     return any && (cands_.size() != before || panel_raw_ != praw || published_seq_ != pub || panel_version_ != pv);
 }
 
@@ -502,13 +519,14 @@ void Composer::wait_for_answer(uint32_t ms) {
 bool Composer::commit_highlighted() {
     if (cands_.empty() || panel_raw_ != raw_ || highlighted_ < 0 || highlighted_ >= (int)cands_.size()) return false;
     const Candidate& c = cands_[highlighted_];
+    if (c.english) { const std::wstring t = c.wtext + L" "; to_english(run_of(raw_.substr(0, raw_.size() - 1)), t); return true; }
     if (c.consumed && *c.consumed > 0 && *c.consumed < (int)raw_.size()) { fix_piece(); return true; }
     commit_all(true); return true;
 }
 
 void Composer::commit_whole(bool remember) {
     if (!composing()) return;
-    if (!sentence_mode()) { commit_all(remember); return; }               // each clause as picked, the separators between
+    if (!sentence_mode()) { settle_letters(); commit_all(remember); return; }               // each clause as picked, the separators between
     if (waiting_for_current()) wait_for_answer(commit_wait_ms(raw_.size()));
     const std::wstring t = sentence(); commit_text(t, raw_, remember && all_han(t));   // what is shown, picks included; bopomofo in it is not learned
 }
@@ -555,11 +573,12 @@ void Composer::memory_changed(const std::string& id, bool forget, bool done) {
     auto in = [&](std::vector<Candidate>& list) { for (int i = 0; i < (int)list.size(); i++) if (list[i].forget_id == id) { set(list[i]); return i; } return -1; };
     for (Seg& s : segs_) in(s.cands);                                      // the focus moved to another clause meanwhile
     const int i = in(cands_); if (i < 0) return;
+    if (whole_raw_ == panel_raw_) for (Candidate& c : whole_cands_) if (c.text == cands_[i].text && c.consumed == cands_[i].consumed) { c = cands_[i]; break; }
     if (!done) return;
     // Enter must not send, and so remember again, what was just forgotten: the highlight goes to the first other row of
     // the page (so the list stays where it is), and back when it is undone.
     if (!forget) highlighted_ = i;
-    else if (highlighted_ == i) for (int r : panel().rows) if (!cands_[r].forgotten && cands_[r].group != 3) { highlighted_ = r; break; }
+    else if (highlighted_ == i) for (int r : panel().rows) if (!cands_[r].forgotten && !cands_[r].english && cands_[r].group != 3) { highlighted_ = r; break; }
     panel_version_++;
 }
 
@@ -676,8 +695,12 @@ bool Composer::target_span(int* offset, int* length) const {
             const size_t at = word_start(segs_[focus_ - 1].text);
             *offset = o + (int)at; *length = (int)(segs_[focus_ - 1].text.size() - at); return true;
         }
+        if (letters_shown()) {                                            // 中英混打: the letters
+            const Run r = run_of(raw_); int o = 0; for (int i = 0; i < focus_; i++) o += (int)segs_[i].text.size();
+            *offset = o + (int)(clause_text().size() - r.keys.size() - r.stem.size()); *length = (int)(r.keys.size() + r.stem.size()); return true;
+        }
         int o = 0; for (int i = 0; i < focus_; i++) o += (int)segs_[i].text.size();
-        const int n = segs_[focus_].kind == Seg::Clause ? (int)(pieces_text(pieces_) + echo(raw_)).size() : (int)segs_[focus_].text.size();
+        const int n = segs_[focus_].kind == Seg::Clause ? (int)clause_text().size() : (int)segs_[focus_].text.size();
         if (n <= 0) return false;
         *offset = o; *length = n; return true;
     }
@@ -688,12 +711,13 @@ bool Composer::target_span(int* offset, int* length) const {
 }
 void Composer::refresh_preedit() {
     if (!composing()) return;
+    if (on_clause()) drawn_ = clause_text(); else drawn_.clear();
     if (!sentence_mode()) {                                               // the clause in focus as bopomofo, every other part as it reads
         std::wstring t; int caret = -1, mark = -1, mark_len = 0;
         for (int i = 0; i < (int)segs_.size(); i++) {
             const int start = (int)t.size();
             if (i != focus_) { t += segs_[i].text; continue; }
-            if (segs_[i].kind == Seg::Clause) { t += pieces_text(pieces_) + echo(raw_); if (i + 1 < (int)segs_.size()) caret = (int)t.size(); }
+            if (segs_[i].kind == Seg::Clause) { t += clause_text(); if (i + 1 < (int)segs_.size()) caret = (int)t.size(); }
             else { t += segs_[i].text; caret = start; mark = start; mark_len = (int)segs_[i].text.size(); }   // a mark in focus: the caret before it, the mark shown as chosen
         }
         if (segs_.empty()) t = echo(raw_);
@@ -831,7 +855,7 @@ std::string Composer::clause_context() const {
 
 int Composer::whole_pick() const {
     if (raw_.empty() || panel_raw_ != raw_ || cands_.empty()) return -1;
-    auto whole = [&](int i) { return !cands_[i].consumed || *cands_[i].consumed >= (int)raw_.size(); };
+    auto whole = [&](int i) { return !cands_[i].english && (!cands_[i].consumed || *cands_[i].consumed >= (int)raw_.size()); };
     if (highlighted_ >= 0 && highlighted_ < (int)cands_.size() && whole(highlighted_)) return highlighted_;
     for (int i = 0; i < (int)cands_.size(); i++) if (whole(i)) return i;
     return -1;
@@ -839,9 +863,10 @@ int Composer::whole_pick() const {
 
 void Composer::drop_clause_state() {
     raw_.clear(); pieces_.clear(); cands_.clear(); panel_raw_.clear(); highlighted_ = 0; queued_raw_.reset(); rehighlight_.clear();
-    begin_seq(); clause_floor_ = seq_; panel_version_++;
+    begin_seq(); clause_floor_ = seq_; panel_version_++; chinese_from_.reset();
 }
 void Composer::reset_all() {
+    mixed_.clear(); undo_.part = 0; chinese_from_.reset(); whole_raw_.clear(); whole_cands_.clear();
     raw_.clear(); panel_raw_.clear(); cands_.clear(); highlighted_ = 0; pieces_.clear(); queued_raw_.reset(); begin_seq(); clause_floor_ = seq_;
     drop_suggestion(); asked_.clear(); closed_part_ = 0;
     caret_ = -1; locks_.clear(); close_pick(); segs_.clear(); focus_ = -1; punct_cands_.clear(); punct_hi_ = 0; rehighlight_.clear(); panel_version_++;
@@ -893,6 +918,7 @@ int Composer::total_chars() const {
 }
 
 void Composer::insert_part(Seg s) {
+    settle_letters();
     if (segs_.empty()) { segs_.push_back(std::move(s)); start_clause(); return; }
     if (on_empty_clause()) { segs_.insert(segs_.begin() + focus_, std::move(s)); focus_++; refresh_preedit(); return; }   // before the empty clause, which keeps the focus
     const uint64_t id = segs_[focus_].id; leave_focus();
@@ -901,6 +927,7 @@ void Composer::insert_part(Seg s) {
 }
 
 void Composer::type_english(wchar_t ch) {
+    settle_letters();
     if (total_chars() >= kMaxChars) { host_.beep(); return; }
     if (on_empty_clause() && focus_ > 0 && segs_[focus_ - 1].kind == Seg::English) { segs_[focus_ - 1].text += ch; refresh_preedit(); return; }
     Seg e = new_seg(Seg::English); e.text = std::wstring(1, ch); insert_part(std::move(e));
@@ -944,6 +971,8 @@ void Composer::update_suggestion() {
     std::wstring word; uint64_t part = 0; size_t at = 0;
     if (settings_.english_completion && at_english_end() && !host_.secret_input()) {        // a password field: never
         const Seg& e = segs_[focus_ - 1]; at = word_start(e.text); word = e.text.substr(at); part = e.id;
+    } else if (settings_.english_completion && letters_shown() && run_of(raw_).letters()) {                           // 中英混打: the letters typed so far
+        const Run r = run_of(raw_); word = widen(r.typed()); part = segs_[focus_].id; at = r.from;
     }
     if (word.empty()) { drop_suggestion(); asked_.clear(); if (part == closed_part_ && at == closed_at_) closed_part_ = 0; return; }   // (deleted: another word begins here)
     if (word == asked_ && part == asked_part_ && at == asked_at_) return;                   // this key changed nothing here
@@ -961,12 +990,107 @@ void Composer::close_suggestion() {
     drop_suggestion(); ask_seq_++; closed_part_ = asked_part_; closed_at_ = asked_at_;      // (an answer on its way is not for anything)
 }
 void Composer::take_suggestion() {
+    if (suggesting() && letters_shown() && run_of(raw_).letters()) {                                // 中英混打: English from here on
+        const std::wstring w = suggestion_[0].wtext; drop_suggestion(); to_english(run_of(raw_), w);
+        const Seg& e = segs_[focus_ - 1]; ask_seq_++; asked_ = w; asked_part_ = e.id; asked_at_ = word_start(e.text); return;
+    }
     if (!suggesting() || !at_english_end()) return;
     Seg& e = segs_[focus_ - 1]; const size_t at = word_start(e.text); const std::wstring w = suggestion_[0].wtext;
     if (total_chars() + (int)(w.size() - (e.text.size() - at)) > kMaxChars) { host_.beep(); return; }
     e.text = e.text.substr(0, at) + w;
     drop_suggestion(); ask_seq_++; asked_ = w; asked_part_ = e.id; asked_at_ = at;          // the word is whole: nothing more until it changes
     refresh_preedit();
+}
+
+// ---- 中英混打 (spec §9.3): English typed on the bopomofo keys.  The letters since the last tone are asked about after each
+// key, and the answer comes long before the next one.  Space after an exact word: the clause ends before the letters, they
+// become English (the Space too, as typed), and the next keys go after them.  The decoder never knows: it goes on
+// answering the keys as Chinese, and that answer is what ↓ brings back.
+std::string Composer::Run::typed() const { return narrow(stem) + keys; }
+bool Composer::Run::letters() const { return !keys.empty() && std::all_of(keys.begin(), keys.end(), [](char c) { return c >= 'a' && c <= 'z'; }); }
+Composer::Run Composer::run_of(const std::string& raw) const {
+    Run r; size_t i = raw.size(); while (i > 0 && !is_tone(raw[i - 1])) i--;
+    r.from = i; r.keys = raw.substr(i);
+    if (r.keys.size() > 64 || (!r.keys.empty() && !(r.keys[0] >= 'a' && r.keys[0] <= 'z'))) r.keys.clear();
+    if (r.keys.empty()) return r;
+    if (i == 0 && pieces_.empty() && focus_ > 0 && focus_ < (int)segs_.size() && segs_[focus_ - 1].kind == Seg::English) {   // Taipei: T with Shift, then the rest
+        const std::wstring& t = segs_[focus_ - 1].text; size_t s = t.size(); while (s > 0 && ascii_letter(t[s - 1])) s--;
+        if (t.size() - s <= 32) r.stem = t.substr(s);
+    }
+    return r;
+}
+size_t Composer::shown_letters() const {
+    if (!mixed() || !on_clause() || raw_.empty()) return 0;
+    const Run r = run_of(raw_); if (r.keys.empty() || (chinese_from_ && *chinese_from_ == r.from)) return 0;
+    auto letters = [&](const Run& x) -> size_t {
+        const MixedAnswer* a = mixed_answer(x); if (!a || !a->free) return 0;
+        if (a->kind == MixedAnswer::Split) return a->length >= 3 && a->length > r.stem.size() ? a->length - r.stem.size() : 0;
+        return a->kind == MixedAnswer::Word || a->kind == MixedAnswer::Begins ? x.keys.size() : 0;
+    };
+    if (mixed_answer(r)) return letters(r);
+    Run before = r; before.keys.pop_back(); if (before.keys.empty()) return 0;   // the answer is on its way: as it was a key ago, not bopomofo for a moment
+    const size_t n = letters(before); return n && n == before.keys.size() && r.letters() ? n + 1 : n;
+}
+std::wstring Composer::clause_text() const {
+    const std::wstring p = pieces_text(pieces_);
+    if (!letters_shown()) return p + echo(raw_);
+    const Run r = run_of(raw_); const std::wstring b = echo(raw_.substr(0, r.from));
+    const size_t n = shown_letters();
+    return p + b + (b.empty() ? L"" : L" ") + widen(r.keys.substr(0, n)) + (n < r.keys.size() ? L" " + echo(r.keys.substr(n)) : L"");
+}
+void Composer::ask_mixed() {
+    if (!mixed() || !on_clause() || raw_.empty()) return;
+    const Run r = run_of(raw_); const std::string t = r.typed();
+    if (r.keys.empty() || t.size() < 2 || mixed_answer(r)) return;
+    engine_.send(json({{"schema", kEnglishSchema}, {"op", "mixed"}, {"client_id", client_id_}, {"typed", t}}).dump() + "\n");
+}
+const Composer::MixedAnswer* Composer::wait_mixed(const Run& r) {
+    if (r.keys.empty() || r.typed().size() < 2) return nullptr;
+    if (!mixed_answer(r)) engine_.send(json({{"schema", kEnglishSchema}, {"op", "mixed"}, {"client_id", client_id_}, {"typed", r.typed()}}).dump() + "\n");
+    const uint64_t until = GetTickCount64() + 60; std::string line;       // it takes a fraction of a millisecond, the first one 30 (the lists are read)
+    while (!mixed_answer(r) && !engine_unavailable_) {
+        const uint64_t now = GetTickCount64(); if (now >= until) break;
+        if (engine_.next_line(&line, (uint32_t)(until - now))) handle_line(line);
+    }
+    return mixed_answer(r);
+}
+void Composer::to_english(const Run& r, const std::wstring& text, bool space) {   // space: made by the Space just typed, not in the keys yet
+    const std::string raw = space ? raw_ + " " : raw_, before = raw_.substr(0, r.from); int i = focus_; uint64_t clause = 0;
+    chinese_from_.reset();
+    if (!before.empty() || !pieces_.empty()) {                            // the Chinese before the letters: a clause of its own, as it was answered
+        clause = segs_[i].id; raw_ = before; rehighlight_.clear(); highlighted_ = 0; begin_seq(); clause_floor_ = seq_;
+        if (!before.empty() && whole_raw_ == before && whole_ctx_ == context_) { cands_ = whole_cands_; panel_raw_ = before; context_seq_ = seq_; published_seq_ = seq_; }
+        else { cands_.clear(); panel_raw_.clear(); if (!before.empty()) request(before); }
+        leave_focus();
+    } else { drop_clause_state(); segs_.erase(segs_.begin() + i); focus_ = -1; i--; }
+    size_t at = 0;
+    if (i >= 0 && segs_[i].kind == Seg::English) { std::wstring& t = segs_[i].text; t.erase(t.size() - r.stem.size()); at = t.size(); t += text; }
+    else { Seg e = new_seg(Seg::English); e.text = text; i++; segs_.insert(segs_.begin() + i, std::move(e)); }
+    undo_.part = segs_[i].id; undo_.before = clause; undo_.at = at; undo_.end = at + text.size(); undo_.from = r.from; undo_.raw = raw; undo_.stem = r.stem;
+    segs_.insert(segs_.begin() + i + 1, new_seg(Seg::Clause)); enter(i + 1); panel_version_++;
+}
+void Composer::split_letters(const Run& r, const MixedAnswer& a) {
+    const size_t n = a.length - r.stem.size(); const std::string rest = r.keys.substr(n); const std::wstring word = a.word;
+    Run w = r; w.keys = r.keys.substr(0, n); to_english(w, word);
+    set_raw(rest);
+}
+void Composer::settle_letters() {
+    if (!mixed() || !on_clause() || raw_.empty()) return;
+    const Run r = run_of(raw_); wait_mixed(r);                            // (typed faster than the answers come)
+    const MixedAnswer* a = mixed_answer(r); if (!a || !letters_shown()) return;
+    if (a->kind == MixedAnswer::Split) { split_letters(r, *a); return; }
+    to_english(r, a->kind == MixedAnswer::Word ? a->word : widen(r.typed()));
+}
+bool Composer::back_to_chinese() {
+    if (letters_shown()) { chinese_from_ = run_of(raw_).from; panel_version_++; refresh_preedit(); return true; }
+    const int e = focus_ - 1;
+    if (!on_empty_clause() || e < 0 || !undo_.part || segs_[e].id != undo_.part || segs_[e].text.size() != undo_.end) return false;
+    segs_[e].text = segs_[e].text.substr(0, undo_.at) + undo_.stem;
+    int i = undo_.before ? index_of(undo_.before) : e + 1; if (i < 0) return false;
+    Seg& s = segs_[i]; s.raw = undo_.raw; s.chosen.clear(); s.cands.clear(); s.cands_raw.clear(); s.han = false;
+    if (undo_.before) segs_.erase(segs_.begin() + focus_);                 // (the empty clause; the keys go back to the one before the English)
+    if (segs_[e].text.empty()) { segs_.erase(segs_.begin() + e); if (i > e) i--; }
+    undo_.part = 0; focus_ = -1; enter(i); chinese_from_ = undo_.from; refresh_preedit(); return true;
 }
 
 void Composer::open_punct_list() {
@@ -1113,7 +1237,7 @@ void Composer::commit_parts(int n, bool remember) {
             }
         }
     std::vector<std::string> english;                                     // 英文補完 learns the English words (spec §9.1)
-    if (remember && settings_.english_completion && !host_.secure_input() && !host_.secret_input())
+    if (remember && (settings_.english_completion || settings_.mixed_typing) && !host_.secure_input() && !host_.secret_input())
         for (int i = 0; i < n; i++) if (segs_[i].kind == Seg::English) for (auto& w : english_words(segs_[i].text)) english.push_back(w);
     if (settings_.remember_punctuation)
         for (int i = 0; i < n; i++) if (segs_[i].kind == Seg::Punct && segs_[i].picked && !segs_[i].key.empty()) punct.push_back({segs_[i].key, segs_[i].text});
@@ -1141,6 +1265,7 @@ Result Composer::clause_key(const Key& k) {
         if (!comp) return Result::Pass;
         if (k.alt && !k.ctrl && k.vk == VK_BACK) { clear_composition(); return Result::Eaten; }
         if (k.ctrl && !k.alt && (k.vk == VK_BACK || k.vk == 'H')) { clause_backspace(); return Result::Eaten; }
+        if (k.ctrl && !k.alt && (k.vk == VK_HOME || k.vk == VK_END)) settle_letters();
         if (k.ctrl && !k.alt && k.vk == VK_HOME) { go_to(stops().front()); return Result::Eaten; }   // before everything
         if (k.ctrl && !k.alt && k.vk == VK_END) { go_to(stops().back()); return Result::Eaten; }     // the last clause, or after everything
         commit_whole(/*remember=*/false); return Result::Pass;                 // a shortcut ends the composition; what it committed is not learned
@@ -1178,6 +1303,13 @@ Result Composer::clause_key(const Key& k) {
         if (!comp && k.vk == VK_RETURN && !k.shift && pressed_while_waiting(k)) { waited_to_ = 0; return Result::Eaten; }   // a repeated Enter (see key())
         if (k.caps && settings_.caps_english && c && c != ' ') { if (comp) commit_whole(); return Result::Pass; }
     }
+    if (comp && mixed() && !raw_.empty()) switch (k.vk) { case VK_DOWN: case VK_TAB: case VK_LEFT: case VK_RIGHT: case VK_RETURN: wait_mixed(run_of(raw_)); break; default: break; }
+    if (comp && letters_shown()) switch (k.vk) {                                // 中英混打: letters show, and no list
+        case VK_DOWN: back_to_chinese(); return Result::Eaten;
+        case VK_TAB: case VK_UP: case VK_NEXT: case VK_PRIOR: case VK_HOME: case VK_END: return Result::Eaten;
+        case VK_LEFT: case VK_RIGHT: case VK_RETURN: settle_letters(); break;
+        default: break;
+    }
     if (comp) switch (k.vk) {
         case VK_BACK: clause_backspace(); return Result::Eaten;
         case VK_DELETE: clause_delete(); return Result::Eaten;
@@ -1192,6 +1324,7 @@ Result Composer::clause_key(const Key& k) {
                      return Result::Eaten;
         case VK_DOWN:
             if (on_empty_clause() && focus_ > 0 && segs_[focus_ - 1].kind == Seg::Punct) { focus_on(segs_[focus_ - 1].id); return Result::Eaten; }   // the mark just typed: its list
+            if (back_to_chinese()) return Result::Eaten;                        // English just made of the keys: Chinese again, with its list
             if (on_punct()) replace_punct(punct_hi_ + 1); else if (panel_raw_ == raw_ && !raw_.empty()) move(highlighted_ + 1);
             return Result::Eaten;
         case VK_UP: if (on_punct()) replace_punct(punct_hi_ - 1); else if (panel_raw_ == raw_ && !raw_.empty()) move(highlighted_ - 1); return Result::Eaten;
@@ -1221,6 +1354,19 @@ Result Composer::clause_key(const Key& k) {
             if (on_punct()) { if (settings_.space_paging) page(true); return Result::Eaten; }
             if (raw_.empty()) return Result::Eaten;                             // nothing to give a tone to
         }
+        if (is_tone(c) && mixed() && on_clause()) {                             // 中英混打: letters that are a word, and Space; or a word and a whole syllable
+            Run r = run_of(raw_);
+            if (!r.keys.empty() && !(chinese_from_ && *chinese_from_ == r.from)) {
+                if (c == ' ' && r.letters()) {
+                    const MixedAnswer* a = wait_mixed(r);
+                    if (a && a->kind == MixedAnswer::Word && total_chars() + (int)a->word.size() < kMaxChars) { const std::wstring t = a->word + L" "; to_english(r, t, true); return Result::Eaten; }
+                }
+                if (r.typed().size() >= 4) {                                    // (a syllable has three keys at most before its tone)
+                    Run whole = r; whole.keys += c; const MixedAnswer* a = wait_mixed(whole);
+                    if (a && a->kind == MixedAnswer::Split && a->length > r.stem.size() && a->length < r.typed().size()) split_letters(r, *a);   // the tone goes on below, to the syllable
+                }
+            }
+        }
         if (!comp) start_clause();
         else if (on_punct()) {                                                  // a new clause after the mark
             const uint64_t id = segs_[focus_].id; leave_focus(); const int at = index_of(id) + 1;
@@ -1248,6 +1394,7 @@ Result Composer::clause_key(const Key& k) {
 
 // ---------------------------------------------------------------- modes and focus
 void Composer::shift_tapped() {
+    settle_letters();
     if (ascii_mode()) { close_suggestion(); ascii_global_ = false; ascii_session_ = false; return; }   // back to 中: the English word is done
     if (composing() && !sentence_mode()) { ascii_global_ = true; return; }    // 中/英 switches, the composition stays (spec §1)
     if (composing()) {

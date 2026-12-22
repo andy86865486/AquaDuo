@@ -595,7 +595,7 @@ void TextService::on_engine() {
     bool changed = false; guard([&] { changed = composer_->pump(); });
     if (const auto a = composer_->take_shared_ascii()) guard([&] { on_shared_ascii(*a); });
     if (const auto a = composer_->take_typed(); a && typing_) guard([&] { typing_->answer(a->first, a->second); });
-    if (changed && composer_->sentence_mode() && composer_->composing() && comp_ctx_) {   // the sentence itself changed: rewrite the composition
+    if (changed && ((composer_->sentence_mode() && composer_->composing()) || composer_->preedit_stale()) && comp_ctx_) {   // the sentence itself changed (中英混打: letters for bopomofo): rewrite the composition
         ITfContext* c = comp_ctx_; c->AddRef();
         run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->refresh_preedit(); after_edit(ec, c); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
         c->Release(); return;

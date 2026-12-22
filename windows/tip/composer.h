@@ -33,6 +33,7 @@ struct Candidate {
     bool forgotten = false;          // right-clicked: no longer remembered; grey, with 「已忘記」, still there to be picked (and remembered again)
     std::string forget_id;           // the forget sent for it, which another right click undoes
     bool forget_pending = false;     // ... not answered yet: nothing shows until the engine has done it
+    bool english = false;            // 中英混打: the letters at the end of the keys as English (the Chinese before them stays as it was)
 };
 
 struct PanelView {                   // what the candidate window shows
@@ -149,8 +150,15 @@ public:
     PanelView panel() const;
     const std::string& panel_raw() const { return panel_raw_; }   // the keys the shown candidates answer
     bool panel_visible() const {
-        return composing() && (sentence_mode() ? choosing_ : on_punct() ? !punct_cands_.empty() : !raw_.empty() || suggesting());
+        return composing() && (sentence_mode() ? choosing_ : on_punct() ? !punct_cands_.empty() : (!raw_.empty() && !letters_shown()) || suggesting());
     }
+    // 中英混打 (spec §9.3): the keys since the last tone are an English word (or four letters or more that begin one) and
+    // show as letters, those of a syllable after it as bopomofo.  Only letters that no syllable has, so Chinese typed right
+    // never does.  What shows is what Enter sends.
+    bool letters_shown() const { return shown_letters() > 0; }
+    size_t shown_letters() const;                                    // how many of the keys since the last tone
+    // An answer changed whether they do while no key was being handled: the composition has to be shown again
+    bool preedit_stale() const { return composing() && !sentence_mode() && on_clause() && mixed() && !raw_.empty() && clause_text() != drawn_; }
     // 英文補完 (spec §9.1): a word is suggested for the English being typed in the composition.  It is only ever in the
     // panel, never in the composition; Tab, → (at the end) or a click takes it.
     bool suggesting() const { return !suggestion_.empty(); }
@@ -165,6 +173,7 @@ public:
     const std::vector<Seg>& parts() const { return segs_; }
     int focus() const { return focus_; }
     const std::string& raw_for_test() const { return raw_; }
+    bool on_empty_clause_for_test() const { return on_empty_clause(); }
     bool on_punct() const { return !sentence_mode() && focus_ >= 0 && focus_ < (int)segs_.size() && segs_[focus_].kind == Seg::Punct; }
     // 打標點時自動送出: the punctuation that ends a sentence and sends the composition (，。？！；‧ and , . ? ! ;)
     static bool sentence_end(const std::wstring& sym);
@@ -271,6 +280,19 @@ private:
     void drop_suggestion() { if (suggesting()) panel_version_++; suggestion_.clear(); }
     void close_suggestion();                                         // Esc, 中/英: none for this word any more
     void take_suggestion();
+    // 中英混打
+    struct Run { size_t from = 0; std::string keys; std::wstring stem; std::string typed() const; bool letters() const; };   // the keys since the last tone; stem: capitals (Shift) typed right before them
+    struct MixedAnswer { std::wstring word; enum Kind { None, Begins, Offer, Word, Split } kind = None; size_t length = 0; bool free = false; };   // as the engine's EnglishWords::MixedAnswer
+    bool mixed() const { return settings_.mixed_typing && !sentence_mode() && !host_.secret_input(); }
+    Run run_of(const std::string& raw) const;
+    const MixedAnswer* mixed_answer(const Run& r) const { auto it = mixed_.find(r.typed()); return it == mixed_.end() ? nullptr : &it->second; }
+    std::wstring clause_text() const;                                // the clause in focus as it shows
+    void ask_mixed();                                                // after each key: what the letters are as English
+    const MixedAnswer* wait_mixed(const Run& r);                     // for Space, when the answer has not come yet
+    void to_english(const Run& r, const std::wstring& text, bool space = false);         // the clause in focus ends before the letters; English follows, then the next keys
+    void split_letters(const Run& r, const MixedAnswer& a);          // a word and then a syllable's keys: the keys go to a clause after the English
+    void settle_letters();                                           // the letters shown become English as they are (a key that ends them)
+    bool back_to_chinese();                                          // ↓ right after: the keys are Chinese again
     int whole_pick() const;                                          // the candidate the clause in focus commits as: the highlighted one if it covers every key
     int total_chars() const;
     void commit_all(bool remember);
@@ -313,6 +335,12 @@ private:
     std::vector<Candidate> suggestion_; mutable bool suggestion_shown_ = false;   // shown: the panel was given it
     std::wstring asked_; uint64_t ask_seq_ = 0;
     uint64_t asked_part_ = 0, closed_part_ = 0; size_t asked_at_ = 0, closed_at_ = 0;
+    // 中英混打: what the engine said of the letters typed in this composition; the last keys made English (↓ undoes it); the
+    // letters ↓ chose to read as Chinese; the answer for the keys up to the last tone, kept for when what follows is English
+    std::map<std::string, MixedAnswer> mixed_; bool mixed_news_ = false; std::wstring drawn_;   // drawn_: the clause in focus as last shown
+    struct { uint64_t part = 0, before = 0; size_t at = 0, end = 0, from = 0; std::string raw; std::wstring stem; } undo_;
+    std::optional<size_t> chinese_from_;
+    std::string whole_raw_, whole_ctx_; std::vector<Candidate> whole_cands_;
     bool sentence_latched_ = false;                                  // 整句直出 as it was when the composition began
 };
 

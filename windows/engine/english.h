@@ -25,12 +25,15 @@
 //   {"op":"learn","client_id":C,"words":["iPhone","a@b.tw"]}   (no answer)
 //   both with "typing":true for 英文模式也補; "exact":true: only a word that goes on from the letters exactly as typed (an app
 //   where they cannot be replaced)
+//   {"op":"mixed","client_id":C,"typed":"iphone"} -> {"op":"mixed","client_id":C,"typed":"iphone","word":"iPhone","kind":"word","length":6,"free":true}
+//   中英混打 (§9.3): what letters typed in 中 are as English, exactly as typed but for the capitals (kind: see Mixed)
 #pragma once
 #include <cstdint>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <nlohmann/json.hpp>
 
@@ -50,6 +53,16 @@ public:
     // What `typed` is completed to, written as it will stand ("" for none).
     std::string complete(const std::string& typed, bool typing = false, bool exact = false);
     void learn(const std::vector<std::string>& words, int64_t now, bool typing = false);
+    // 中英混打: letters typed on the bopomofo keys.  Word: Space makes them English.  Offer: a word, but Chinese typed with a
+    // slip spells it too often (or it is a syllable itself: up is ㄧㄣ), so it is only among the candidates.  Begins: no word
+    // yet, but one goes on so (four letters on: no syllable is that long).  The numbers: spec §9.3.
+    // Split: a word and then (part of) a syllable, no Space between: pythonvu,3 is Python and ㄒㄧㄝˇ; length: the word's letters.
+    // free: Chinese typed right never has these letters in a row, even while a syllable is being typed.
+    enum class Mixed { None, Begins, Offer, Word, Split };
+    struct MixedAnswer { Mixed kind = Mixed::None; std::string word; size_t length = 0; bool free = false; };
+    void set_syllables(const std::vector<std::string>& keys);         // every syllable's keys, the tone key last (the first tone: with or without its Space); before the first question
+    static constexpr uint32_t short_rank = 10000;                     // a three-letter word is one of the most used, this many
+    MixedAnswer mixed(const std::string& typed);
     size_t listed() { std::lock_guard<std::mutex> g(m_); load(); return at_.size(); }
 private:
     struct Own { int count = 0; int64_t last = 0; };
@@ -62,6 +75,10 @@ private:
     bool in_whole(std::string_view w) const;                          // english_whole.txt has it
     bool is_whole(std::string_view w) const;                          // typing: a word, a name or an abbreviation as it is
     bool is_fragment(std::string_view w) const;                       // no word, name or abbreviation, but a listed word begins so
+    std::string as_written(const std::string& typed, uint32_t* rank) const;   // mixed: the word these letters are, with its capitals ("" none)
+    Mixed as_word(const std::string& typed, std::string* word, uint32_t* rank = nullptr) const;   // Word, Offer or None
+    bool free(const std::string& letters) const;                        // no syllable's keys begin so
+    std::unordered_set<std::string> syllables_, begins_syllable_;       // the first tone's without its Space; each beginning of them, tones aside
     int needed(std::string_view w) const { return is_fragment(w) ? fragment_times : own_times; }   // typing: times until it is the person's own
     bool full_screen();
     std::string_view listed_word(uint32_t rank) const { return {text_.data() + at_[rank].from, at_[rank].size}; }

@@ -1,6 +1,6 @@
 // composer_test: the composition state machine against the real engine (serve-pipe), with a host that records what the
 // text service would do.  Each case types keys and checks the text committed.
-//   composer_test <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|clauses|sentence|english|typing]
+//   composer_test <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|clauses|sentence|english|mixed|typing]
 // english_words.txt: the common words for 英文補完's cases (by default the one beside char_to_keys.json).  The last: one part
 // of the cases, all of them without it.  Each run has an engine and a state folder of its own, so the parts can run at
 // once, in a third of the time.
@@ -112,14 +112,14 @@ int main(int argc, char** argv) {
         Settings s; s.shift_left = false; s.shift_right = true;
         const bool ok = !s.shift_toggles(ShiftSide::Left) && s.shift_toggles(ShiftSide::Right) && s.shift_toggles(ShiftSide::Either)
             && (s.shift_right = false, !s.shift_toggles(ShiftSide::Either)) && Settings{}.shift_toggles(ShiftSide::Left) && !Settings{}.start_english
-            && !Settings{}.numpad_select && Settings{}.english_completion == 0 && Settings{}.english_accept == 0 && !Settings{}.english_skip
+            && !Settings{}.numpad_select && Settings{}.english_completion == 0 && !Settings{}.mixed_typing && Settings{}.english_accept == 0 && !Settings{}.english_skip
             && Settings{}.skips(L"code.exe") && Settings{}.skips(L"EXCEL.EXE") && Settings{}.skips(L"Antigravity IDE.exe") && !Settings{}.skips(L"notepad.exe") && !Settings{}.skips(L"Obsidian.exe")
             && (s.english_skip = std::vector<std::wstring>{L"notepad.exe"}, s.skips(L"Notepad.exe") && !s.skips(L"Code.exe"));
         std::printf("%s Shift sides and defaults\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
     }
     {   // the settings kept and read again, in a key of this run's own: the programs left alone - none stored (the default list), some, an empty list
         const std::wstring name = L"Software\\AquaDuoComposerTest-" + std::to_wstring(GetCurrentProcessId()); HKEY mine = nullptr; RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &mine, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, mine);
-        Settings s; s.english_completion = 2; s.english_accept = 1; bool ok = s.save() && Settings::load() == s && !Settings::load().english_skip;
+        Settings s; s.english_completion = 2; s.english_accept = 1; s.mixed_typing = true; bool ok = s.save() && Settings::load() == s && !Settings::load().english_skip;
         s.english_skip = std::vector<std::wstring>{L"Antigravity IDE.exe", L"\u7a0b\u5f0f.exe"}; ok = ok && s.save() && Settings::load() == s; s.english_skip = std::vector<std::wstring>{}; ok = ok && s.save() && Settings::load() == s && !Settings::load().skips(L"Code.exe");
         s.english_skip.reset(); ok = ok && s.save() && Settings::load() == s && Settings::load().skips(L"Code.exe");
         RegOverridePredefKey(HKEY_CURRENT_USER, nullptr); RegCloseKey(mine); RegDeleteTreeW(HKEY_CURRENT_USER, name.c_str()); std::printf("%s settings kept and read again\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;
@@ -550,6 +550,62 @@ int main(int argc, char** argv) {
         const bool ok = idle >= 0 && idle < 5 && busy >= 0 && busy < 20 && host.committed.size() >= 14; failed += !ok;
         std::printf("%s %-34s committed \"%s\"\n", ok ? "ok  " : "FAIL", "補完: beside a decode", u8(host.committed).c_str());
     }
+    // Lines of keys from a file, typed at full speed with 中英混打 on and sent with Enter (capitals: Shift): one line each with
+    // what was sent, how many English parts it had, and the English offered in the list for the last keys.  For scoring sets of
+    // mixed typing, which are not kept here.
+    if (part == "keysfile" && argc > 7) {
+        FILE* in = _wfopen(w(argv[6]).c_str(), L"rb"); FILE* out = _wfopen(w(argv[7]).c_str(), L"wb"); if (!in || !out) return 2;
+        PipeEngine e(pipe, EngineLaunch{}); static char line[8192]; const bool off = argc > 8;
+        while (std::fgets(line, sizeof line, in)) {
+            std::string keys = line; while (!keys.empty() && (keys.back() == '\n' || keys.back() == '\r')) keys.pop_back();
+            RecordingHost h; Composer c(h, e); Settings s; s.mixed_typing = !off; c.set_settings(s);
+            for (char ch : keys) { Key k; const bool cap = ch >= 'A' && ch <= 'Z'; const char* sh = std::strchr("<,>.?/:;\"'{[}]!1@2(9)0_-+=", ch); k.shift = cap; k.vk = cap ? (uint32_t)ch : 0;
+                if (!cap) { const size_t at = sh ? sh - "<,>.?/:;\"'{[}]!1@2(9)0_-+=" : 1; if (sh && at % 2 == 0) { k.shift = true; k.vk = vk_of(sh[1]); } else k.vk = vk_of(ch); } c.key(k); }
+            std::string offer; int english = 0;
+            if (c.composing() && !c.on_empty_clause_for_test()) { for (int i = 0; i < 400 && c.panel_raw() != c.raw_for_test(); i++) { Sleep(2); c.pump(); } const PanelView v = c.panel(); if (v.cands) for (auto& x : *v.cands) if (x.english) offer = x.text; }
+            if (c.preedit_stale()) c.refresh_preedit();
+            for (auto& p : c.parts()) english += p.kind == Seg::English; english += c.letters_shown();
+            for (int i = 0; i < 9 && c.composing(); i++) press(c, VK_RETURN);
+            std::fprintf(out, "%s\t%d\t%s\n", u8(h.committed).c_str(), english, offer.c_str());
+        }
+        std::fclose(in); std::fclose(out); TerminateProcess(pi.hProcess, 0); return 0;
+    }
+
+    // 中英混打 (spec §9.3)
+    now = "mixed";
+    auto mix = [](Composer& c) { Settings s; s.mixed_typing = true; c.set_settings(s); };
+    // the letters as the composition shows them, once the engine has said what they are
+    auto shows = [](Composer& c, RecordingHost& h, const std::wstring& want) { for (int i = 0; i < 200; i++) { c.pump(); if (c.preedit_stale()) c.refresh_preedit(); if (h.preedit == want) return true; Sleep(5); } return false; };
+    check("混打 off: nothing changes", [&](Composer& c, RecordingHost& h) { type(c, "iphone "); for (auto& p : c.parts()) if (p.kind == Seg::English) throw 1; if (h.preedit.find(L'i') != std::wstring::npos) throw 2; press(c, VK_ESCAPE); }, L"");
+    check("混打: a word in a sentence", [&](Composer& c, RecordingHost&) { mix(c); type(c, "ji3m/4iphone q9 5l4"); press(c, VK_RETURN); }, L"我用iPhone 拍照");
+    check("混打: typed slowly", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3m/4"); settle(c); type(c, "iph"); settle(c); if (h.preedit.find(L"iph") != std::wstring::npos) throw 1;
+        type(c, "o"); if (!shows(c, h, L"ㄨㄛˇ ㄩㄥˋ ipho") || c.panel_visible()) throw 2; int o = 0, n = 0; if (!c.target_span(&o, &n) || o != 8 || n != 4) throw 3;
+        type(c, "ne "); if (h.preedit != L"我用iPhone ") throw 4; type(c, "q9 5l4"); press(c, VK_RETURN); }, L"我用iPhone 拍照");
+    check("混打: Enter sends the letters shown", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3m/4meeting"); if (!shows(c, h, L"ㄨㄛˇ ㄩㄥˋ meeting")) throw 1; press(c, VK_RETURN); }, L"我用meeting");
+    check("混打: a full stop after the letters", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3m/4github"); if (!shows(c, h, L"ㄨㄛˇ ㄩㄥˋ github")) throw 1; press(c, VK_OEM_PERIOD, true); }, L"我用GitHub。");
+    check("混打: words one after another", [&](Composer& c, RecordingHost&) { mix(c); type(c, "good morning cl3"); press(c, VK_RETURN); }, L"good morning 好");
+    check("混打: ↓ brings the Chinese back", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3cup "); if (h.preedit != L"我cup ") throw 1; press(c, VK_DOWN); if (h.preedit != L"ㄨㄛˇ ㄏㄧㄣˉ" || !c.panel_visible() || c.parts().size() != 1) throw 2;
+        settle(c); const PanelView v = c.panel(); if (!v.cands || v.cands->size() < 2 || !(*v.cands)[1].english || (*v.cands)[1].wtext != L"cup") throw 3;
+        press(c, VK_DOWN); press(c, VK_RETURN); if (h.preedit != L"我cup ") throw 4; press(c, VK_RETURN); }, L"我cup ");
+    check("混打: ↓ on the letters shown", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "meet"); if (!shows(c, h, L"meet")) throw 1; press(c, VK_DOWN); if (h.preedit != L"ㄩㄍㄍㄔ") throw 2; if (!c.panel_visible()) throw 3; press(c, VK_ESCAPE); if (c.composing()) throw 4; }, L"");
+    check("混打: 因 stays first, up is offered", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "up "); settle(c); if (h.preedit != L"ㄧㄣˉ") throw 1; const PanelView v = c.panel(); if (!v.cands || (*v.cands)[0].english || !(*v.cands)[1].english) throw 2;
+        press(c, VK_DOWN); press(c, VK_RETURN); if (h.preedit != L"up ") throw 3; press(c, VK_RETURN); }, L"up ");
+    check("混打: ok needs no choice", [&](Composer& c, RecordingHost&) { mix(c); type(c, "ok rup wu0 "); press(c, VK_RETURN); }, L"ok 今天");
+    check("混打: a word no list has is offered", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3zqvexil "); settle(c); const PanelView v = c.panel(); if (!v.cands || v.cands->size() < 2 || !(*v.cands)[1].english) throw 1;
+        press(c, VK_DOWN); press(c, VK_RETURN); if (h.preedit != L"我zqvexil ") throw 2; press(c, VK_RETURN); }, L"我zqvexil ");
+    check("混打: ... and known after two times", [&](Composer& c, RecordingHost&) { mix(c); type(c, "zqvexil "); settle(c); press(c, VK_DOWN); press(c, VK_RETURN); press(c, VK_RETURN); Sleep(50); type(c, "zqvexil "); press(c, VK_RETURN); }, L"zqvexil zqvexil ");
+    check("混打: a capital first", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3"); Key k; k.vk = 'T'; k.shift = true; c.key(k); type(c, "aipei "); if (h.preedit != L"我Taipei ") throw 1; press(c, VK_DOWN); if (h.preedit.find(L"我T") != 0 || h.preedit.find(L"aipei") != std::wstring::npos) throw 2; press(c, VK_ESCAPE); press(c, VK_RETURN); }, L"我T");
+    check("混打: Backspace takes the space", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3m/4iphone "); press(c, VK_BACK); if (h.preedit != L"我用iPhone") throw 1; type(c, "q9 5l4"); press(c, VK_RETURN); }, L"我用iPhone拍照");
+    check("混打: ← and Shift+a letter after the letters", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3meeting"); if (!shows(c, h, L"ㄨㄛˇ meeting")) throw 1; press(c, VK_LEFT); if (h.preedit != L"ㄨㄛˇmeeting") throw 2; press(c, VK_RIGHT); Key k; k.vk = 'A'; k.shift = true; c.key(k); if (h.preedit != L"我meetingA") throw 3; press(c, VK_RETURN); }, L"我meetingA");
+    check("混打: 補完 takes the letters", [&](Composer& c, RecordingHost& h) { Settings s; s.mixed_typing = true; s.english_completion = 1; c.set_settings(s); type(c, "ji3info"); if (!shows(c, h, L"ㄨㄛˇ info")) throw 1; if (suggestion(c) != L"information") throw 2; press(c, VK_TAB); if (h.preedit != L"我information") throw 3; press(c, VK_RETURN); }, L"我information");
+    check("混打: Chinese right after a word", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3y94m/4pythonvu"); if (!shows(c, h, L"ㄨㄛˇ ㄗㄞˋ ㄩㄥˋ python ㄒㄧ")) throw 1; type(c, ",3t/6g4"); if (h.preedit.find(L"我在用Python") != 0) throw 2; press(c, VK_RETURN); }, L"我在用Python寫程式");
+    check("混打: ... with the first tone, short words", [&](Composer& c, RecordingHost&) { mix(c); type(c, "1; ji3checku vu84"); press(c, VK_RETURN); press(c, VK_RETURN); type(c, "5k4u;4oka87"); press(c, VK_RETURN); }, L"幫我check一下這樣ok嗎");
+    check("混打: ... Backspace, ↓: Chinese again", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ji3m/4pythonvu,3"); press(c, VK_BACK); if (h.preedit != L"我用Python") throw 1; press(c, VK_DOWN); if (h.preedit.find(L"ython") != std::wstring::npos) throw 2; press(c, VK_ESCAPE); press(c, VK_ESCAPE); }, L"");
+    check("混打: ok shows, and a full stop", [&](Composer& c, RecordingHost& h) { mix(c); type(c, "ok"); if (!shows(c, h, L"ok")) throw 1; press(c, VK_OEM_PERIOD, true); }, L"ok。");
+    check("混打: cut at the commoner word, acronyms", [&](Composer& c, RecordingHost&) { mix(c); type(c, "y94officeru8 10 "); press(c, VK_RETURN); press(c, VK_RETURN); type(c, "2k7cpucp3dj94"); press(c, VK_RETURN); }, L"在office加班的CPU很快");
+    check("混打: a password field has none", [&](Composer& c, RecordingHost& h) { h.secure = true; mix(c); type(c, "meeting "); for (auto& p : c.parts()) if (p.kind == Seg::English) throw 1; press(c, VK_ESCAPE); }, L"");
+    check("混打: 整句直出 has none", [&](Composer& c, RecordingHost&) { Settings s; s.sentence_preedit = true; s.mixed_typing = true; c.set_settings(s); type(c, "ok "); press(c, VK_ESCAPE); }, L"");
+    check("混打: plain Chinese as before", [&](Composer& c, RecordingHost&) { mix(c); type(c, "rup wu0 wu0 fu4cp3cl3"); press(c, VK_RETURN); }, L"今天天氣很好");
     // 英文模式也補 (spec §9.2): English typed straight into an app.  The document is a TextBox; the engine is the real one.
     now = "typing";
     auto box = [&](const char* name, int accept, const std::function<void(TextBox&)>& body, const std::wstring& want, bool can_replace = true) {

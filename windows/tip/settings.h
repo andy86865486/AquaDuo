@@ -46,6 +46,8 @@ struct Settings {
     int english_completion = 0;
     // In 英 mode → always takes the word; so does 0 Tab, 1 Space (which puts a space after it), 2 nothing else
     int english_accept = 0;
+    // 中英混打 (spec §9.3): English typed in 中 without switching, spelt exactly; Space after it makes it English
+    bool mixed_typing = false;
     // The programs where 英 mode suggests and learns nothing: file names (Code.exe).  None stored: skip_apps_default(), so a
     // later version's list reaches whoever never changed theirs.
     std::optional<std::vector<std::wstring>> english_skip;
@@ -63,7 +65,7 @@ struct Settings {
             && candidate_size == o.candidate_size && candidate_theme == o.candidate_theme && punctuation_style == o.punctuation_style
             && punctuation_commit == o.punctuation_commit && space_paging == o.space_paging && remember_punctuation == o.remember_punctuation
             && compute_device == o.compute_device && numpad_select == o.numpad_select && english_completion == o.english_completion
-            && english_accept == o.english_accept && english_skip == o.english_skip;
+            && english_accept == o.english_accept && english_skip == o.english_skip && mixed_typing == o.mixed_typing;
     }
     static Settings load();
     bool save() const;

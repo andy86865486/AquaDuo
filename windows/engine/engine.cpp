@@ -985,6 +985,7 @@ static void make_engine(Engine& e, const Args& a) {
     std::wstring words = a.get("--english-words") ? widen(a.get("--english-words")) : std::wstring();
     if (words.empty() && a.get("--char-to-keys")) { const std::wstring c = widen(a.get("--char-to-keys")); const size_t slash = c.find_last_of(L"\\/"); words = (slash == std::wstring::npos ? L"" : c.substr(0, slash + 1)) + L"english_words.txt"; }
     e.english = std::make_unique<EnglishWords>(words, widen(state));     // read at the first question
+    if (e.decoder) e.english->set_syllables(e.decoder->syllable_keys);
     e.english->follow_screen = e.installed;
     log("[engine] personal memory rows=" + std::to_string(e.memory->rows().size()));
 }
