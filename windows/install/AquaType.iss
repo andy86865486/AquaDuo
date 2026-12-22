@@ -108,7 +108,10 @@ Type: filesandordirs; Name: "{app}\webgpu\D3D12"
 ; uninsrestartdelete, for the same reason: the other programs are stopped, and set aside like it if still held.
 Source: "{#Staged}\AquaTypeTSF.dll"; DestDir: "{app}"; Flags: ignoreversion {#RegFlags} uninsneveruninstall
 Source: "{#Staged}\x86\AquaTypeTSF.dll"; DestDir: "{app}\x86"; Flags: ignoreversion {#RegFlags32} uninsneveruninstall
-Source: "{#Staged}\*"; Excludes: "\AquaTypeTSF.dll,\x86\AquaTypeTSF.dll,\install.ps1,\uninstall.ps1"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Staged}\*"; Excludes: "\AquaTypeTSF.dll,\x86\AquaTypeTSF.dll,\AquaTypeEngine.exe,\install.ps1,\uninstall.ps1"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The engine's program last of all: once it is there, an open app that has the text service loaded starts it, and it holds
+; the dictionary and the model.  Until then there is nothing to start (CloseEngine; installer-spec §6.2).
+Source: "{#Staged}\AquaTypeEngine.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 #ifndef Preview
 [Icons]
@@ -250,15 +253,15 @@ begin
   Result := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE ' + Where);
 end;
 
-procedure StopInstalled(const ExeName: String);
+{ whether any was running }
+function StopInstalled(const ExeName: String): Boolean;
 var
   Procs, P: Variant;
   I: Integer;
   Dir, Path: String;
-  Stopped: Boolean;
 begin
   Dir := AddBackslash(ExpandConstant('{app}'));
-  Stopped := False;
+  Result := False;
   try
     Procs := WmiProcesses('Name = ''' + ExeName + '''');
     for I := 0 to Procs.Count - 1 do begin
@@ -269,13 +272,13 @@ begin
       if CompareText(Copy(Path, 1, Length(Dir)), Dir) = 0 then begin
         Log('stopping ' + Path + ' (process ' + IntToStr(P.ProcessId) + ')');
         P.Terminate(0);
-        Stopped := True;
+        Result := True;
       end;
     end;
   except
     Log('could not stop ' + ExeName + ': ' + GetExceptionMessage);
   end;
-  if Stopped then
+  if Result then
     Sleep(500);                  { its files are let go of }
 end;
 
@@ -322,6 +325,21 @@ begin
     Log('in use, renamed aside: ' + F + ' -> ' + Aside)
   else
     Log('in use and could not be renamed: ' + F);
+end;
+
+{ The engine, before its files are replaced or removed.  Stopping it is not enough: every open app that has the text
+  service loaded starts it again as soon as it is asked for (engine_link.cpp, prestart and connect), and it holds the
+  dictionary and the model, which can be neither replaced nor renamed then.  So its program goes first - with nothing
+  under its name there is nothing to start - and then the engines that run are stopped.  They are found by the name they
+  were started with, renamed or not.  Again until none is found: one may have been starting at that moment. }
+procedure CloseEngine(ToRoot: Boolean);
+var
+  I: Integer;
+begin
+  SetAside('AquaTypeEngine.exe', NowStamp, ToRoot);
+  for I := 1 to 5 do
+    if not StopInstalled('AquaTypeEngine.exe') then
+      Break;
 end;
 
 { the files a running program or app can have loaded }
@@ -604,7 +622,8 @@ var
   S: String;
 begin
   if CurStep = ssInstall then begin
-    StopInstalled('AquaTypeEngine.exe');
+    { no engine from here until the new one is in place, the last file of all ([Files]) }
+    CloseEngine(False);
     { loaded files renamed aside for the new ones; old renamed copies go once nothing holds them }
     SetAsideLoaded(False);
     DeleteOld(ExpandConstant('{app}'));
@@ -700,7 +719,7 @@ begin
         '個人記憶是 AquaType 記住的選字（使用者資料夾中的 .aquatype），設定包括運算方式的量測（登錄檔的 HKEY_CURRENT_USER\Software\AquaType），記錄檔是 %LOCALAPPDATA%\AquaType 裡的 engine.log。' + #13#10#13#10 +
         '保留的話，之後重新安裝 AquaType 會沿用。刪除後無法復原。', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
     StopInstalled('AquaTypeSettings.exe');
-    StopInstalled('AquaTypeEngine.exe');
+    CloseEngine(True);           { for good: nothing starts it again, to hold files or write back a deleted memory }
     { This user's part.  The uninstaller cannot run things as the user who started it (ExecAsOriginalUser is Setup's
       only), so this runs as the account that approved UAC - the same one, unless another account's password was typed. }
     Args := ' -File "' + AppPath('user.ps1') + '" -Uninstall';
@@ -715,13 +734,12 @@ begin
       Log('user.ps1 -Uninstall could not be run: ' + SysErrorMessage(Code));
 #endif
     { The text service (uninsneveruninstall, [Files]): unregistered - no app loads it any more - then deleted, or renamed
-      aside when an app still has it loaded.  So is anything else still held: a text service may have started the
-      engine again meanwhile.  The uninstaller then finds those files gone and removes the rest. }
+      aside when an app still has it loaded.  So is anything else still held.  The uninstaller then finds those
+      files gone and removes the rest. }
 #ifndef Preview
     Unregister('{sys}\regsvr32.exe', 'AquaTypeTSF.dll');
     Unregister('{syswow64}\regsvr32.exe', 'x86\AquaTypeTSF.dll');
 #endif
-    StopInstalled('AquaTypeEngine.exe');
     SetAsideLoaded(True);
   end else if CurUninstallStep = usPostUninstall then
     ClearInstallFolder;
