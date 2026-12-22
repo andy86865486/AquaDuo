@@ -40,6 +40,8 @@ public:
     // Whether some installed font has every character of `text` (what DirectWrite's fallback could draw).
     static bool drawable(const std::wstring& text);
     // Draws the window into a PNG instead of on screen (for checking the look without a window on the desktop).
+    // Or into pixels (the settings window's preview): 32-bit, the top row first, no border.
+    bool picture(const aqtip::PanelView& view, UINT dpi, bool dark, std::vector<UINT32>* px, UINT* w, UINT* h);
     bool render_png(const aqtip::PanelView& view, const wchar_t* path, UINT dpi, bool dark, int hover = -1);
 private:
     struct Row { int index; float top, height; IDWriteTextLayout* text = nullptr; };

@@ -1,20 +1,26 @@
 // AquaDuoSettings.exe: the settings window.  Opened from the taskbar's 中/英 indicator (right click, 「設定…」) or from
-// Windows Settings' 「選項」 for the keyboard.  Saves to HKCU\Software\AquaDuo (windows/tip/settings.h), tells the
-// running text services to reread, and restarts the engine when a setting it reads at start has changed.  「效能」 also
-// shows where the engine runs the syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
+// Windows Settings' 「選項」 for the keyboard.  Eight pages by what one wants to do; a change is saved to
+// HKCU\Software\AquaDuo (windows/tip/settings.h) and in use at once: the running text services are told to reread, and
+// the engine is restarted when a setting it reads at start has changed.  「效能」 also shows where the engine runs the
+// syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
+//
+// Every switch, choice and button is one of Windows' own buttons, only drawn here (draw_control, look.h), so the keyboard
+// and screen readers work as in any window.  What is not a control - titles, labels, notes - the window paints itself.
 #include "compute.h"
 #include "identity.h"
+#include "look.h"
 #include "memory_file.h"
 #include "memory_window.h"
 #include "settings.h"
+#include "tsf/candwin.h"
 #include "tsf/modemenu.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <windowsx.h>
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <uxtheme.h>
-#include <vssym32.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <tlhelp32.h>
@@ -25,77 +31,94 @@
 #include <thread>
 #include <vector>
 
+namespace aqtsf { HINSTANCE g_module = nullptr; }   // the candidate list's drawing, for 「外觀」's preview
+
 namespace {
 using aqtip::Settings;
 
-enum Id { kSentence = 99, kShiftLeft = 100, kCaps, kInitial, kBopomofo, kEnEng, kAnAng, kRetroflex, kLexicon, kSize, kClear, kOk, kCancel, kApply, kStartMode, kShiftRight, kTheme,
-          kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kModeMemory, kCompute, kMeasure, kNumpadSelect, kEnglish, kClearEnglish, kAccept, kApps, kMixed, kMemory,
-          kComputeDesc = 300, kComputeStatus, kMeasureHint, kEnglishNote, kAppsText, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
+// A choice's buttons are its id and the ones after it.
+enum Id { kNav = 100, kStartMode = 200, kModeMemory = 210, kPunctStyle = 220, kEnglish = 230, kAccept = 240, kSize = 250, kTheme = 260, kCompute = 270,
+          kShiftLeft = 300, kShiftRight, kCaps, kSentence, kLexicon, kSpacePaging, kNumpadSelect, kEnEng, kAnAng, kRetroflex, kInitial, kBopomofo, kPunctCommit, kRememberPunct, kMixed,
+          kApps = 400, kMemory, kClear, kClearEnglish, kMeasure, kAppsText = 500, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
-// The controls 整句直出 does not use (spec §6: it keeps its own punctuation and Space, and its list is always picked
-// from with the digits): greyed out while it is ticked, their labels with them (label_greyed).
-const int kNotInSentence[] = {kPunctStyle, kPunctCommit, kSpacePaging, kRememberPunct, kNumpadSelect, kMixed};
+enum Timer { kRefreshTimer = 1, kEngineTimer };
 
-struct Item { int id; const wchar_t* text; bool Settings::*field; };
-// A drop-down list and its label; the list's index is the setting.
-struct Choice { int id, label_id; const wchar_t* label; std::vector<const wchar_t*> options; int (*get)(const Settings&); void (*set)(Settings&, int); };
-// note: a line under the choices.  column: 0 left, 1 right.  compute: 「效能」, with the description, the status and 「重新量測」 under its list.
-struct Section { const wchar_t* title; std::vector<Choice> choices; std::vector<Item> items; int column = 0; bool compute = false; int note_id = 0; const wchar_t* note = nullptr; };
-const std::vector<Section> kSections = {
-    {L"輸入方式", {{kStartMode, 202, L"預設輸入模式", {L"中文", L"英文"},
-                   [](const Settings& s) { return s.start_english ? 1 : 0; }, [](Settings& s, int i) { s.start_english = i == 1; }},
-                  // 中英模式記憶 (windows/docs/input-mode-memory.md): Microsoft Bopomofo's way first, as the default
-                  {kModeMemory, 205, L"中英模式記憶", {L"每個程式各自記住", L"全部程式共用"},
-                   [](const Settings& s) { return s.mode_memory; }, [](Settings& s, int i) { s.mode_memory = i; }}},
-                 {{kSentence, L"整句直出（直接顯示整句；← → 回到某個字，↓ 改選）", &Settings::sentence_preedit}}},
-    {L"標點符號", {{kPunctStyle, 204, L"標點符號習慣", {L"Mac", L"Windows（微軟注音）"},
-                    [](const Settings& s) { return s.punctuation_style; }, [](Settings& s, int i) { s.punctuation_style = i; }}},
-                 {{kPunctCommit, L"打標點時自動送出（只有，。？！；送出，其他標點留在組字裡）", &Settings::punctuation_commit},
-                  {kRememberPunct, L"記住上次選的標點（從清單選過的，下次按同一個鍵直接打出）", &Settings::remember_punctuation}}},
-    {L"按鍵", {}, {{kShiftLeft, L"單按左 Shift 切換中／英", &Settings::shift_left},
-                   {kShiftRight, L"單按右 Shift 切換中／英", &Settings::shift_right},
-                   {kCaps, L"CapsLock 開著時打英文（不勾：CapsLock 不影響注音）", &Settings::caps_english},
-                   {kSpacePaging, L"空白鍵翻頁（打完音調後按空白鍵換下一頁）", &Settings::space_paging},
-                   {kNumpadSelect, L"用數字小鍵盤選字（按 1～9 選候選；不勾：數字接在組字裡）", &Settings::numpad_select}}},
-    {L"注音", {}, {{kInitial, L"聲母加空白鍵直接打出注音符號（ㄅ 空白 → ㄅ）", &Settings::initial_symbol},
-                   {kBopomofo, L"候選字最後附上注音本身（「注」）", &Settings::bopomofo_candidate}}},
-    // 英文補完 (spec §9); under it what is only for 英文模式也補 (english_note, refresh_english), with 「不補的程式…」
-    {L"英文", {{kEnglish, 207, L"英文補完", {L"關（預設）", L"只在中文組字裡", L"英文模式也補"},
-               [](const Settings& s) { return s.english_completion; }, [](Settings& s, int i) { s.english_completion = i; }},
-              {kAccept, 209, L"英文模式的接受鍵", {L"Tab（預設）", L"空白鍵", L"只用 →"},
-               [](const Settings& s) { return s.english_accept; }, [](Settings& s, int i) { s.english_accept = i; }}},
-              {{kMixed, L"中英混打（中文模式直接打英文，打完按空白鍵；↓ 改回中文）", &Settings::mixed_typing}}, 0, false, kEnglishNote, L""},
-    {L"發音容錯與選字", {}, {{kEnEng, L"ㄣ／ㄥ 不分（因該 → 應該）", &Settings::fuzzy_en_eng},
-                            {kAnAng, L"ㄢ／ㄤ 不分", &Settings::fuzzy_an_ang},
-                            {kRetroflex, L"捲舌不分（ㄓㄗ、ㄔㄘ、ㄕㄙ）", &Settings::fuzzy_retroflex},
-                            {kLexicon, L"常用詞優先", &Settings::lexicon_priority}}, 1},
-    {L"外觀", {{kSize, 200, L"候選字大小", {L"小", L"中（預設）", L"大"},
-               [](const Settings& s) { return s.candidate_size; }, [](Settings& s, int i) { s.candidate_size = i; }},
-              {kTheme, 203, L"候選字配色", {L"淺色（預設）", L"深色", L"跟隨系統"},
-               [](const Settings& s) { return s.candidate_theme; }, [](Settings& s, int i) { s.candidate_theme = i; }}}, {}, 1},
-    {L"效能", {{kCompute, 206, L"運算方式", {L"自動（建議）", L"CPU", L"顯示卡（GPU）"},
-               [](const Settings& s) { return s.compute_device; }, [](Settings& s, int i) { s.compute_device = i; }}}, {}, 1, true},
+enum class Kind { Heading, Switch, Choice, Button, Devices, Preview };
+// What a row needs to do anything: 整句直出 keeps its own punctuation, Space and digits, and has no 中英混打 in it (spec §6,
+// §9.3); two rows are only for 英文模式也補.  Without it the row is grey, and its note, which is not, says why.
+enum class Needs { Nothing, NotSentence, EnglishMode };
+struct Row {
+    Kind kind; int id = 0; const wchar_t* text = L""; const wchar_t* note = L""; Needs needs = Needs::Nothing;
+    bool Settings::*field = nullptr;                                  // Switch
+    const wchar_t* keys = nullptr;                                    // Switch: two symbols, drawn as keys that overlap while they count as one
+    std::vector<const wchar_t*> options;                              // Choice, Devices
+    int Settings::*value = nullptr;                                   // ... the index; none: 預設輸入模式, which is a bool
+    const wchar_t* button = nullptr;                                  // Button
 };
+struct Page { const wchar_t* name; std::vector<Row> rows; };
+Row heading(const wchar_t* t) { return {Kind::Heading, 0, t}; }
+Row toggle(int id, bool Settings::*f, const wchar_t* t, const wchar_t* note = L"", Needs n = Needs::Nothing, const wchar_t* keys = nullptr) { return {Kind::Switch, id, t, note, n, f, keys}; }
+Row choice(int id, int Settings::*v, const wchar_t* t, std::vector<const wchar_t*> o, const wchar_t* note = L"", Needs n = Needs::Nothing) { return {Kind::Choice, id, t, note, n, nullptr, nullptr, std::move(o), v}; }
+Row button(int id, const wchar_t* t, const wchar_t* b, const wchar_t* note = L"", Needs n = Needs::Nothing) { return {Kind::Button, id, t, note, n, nullptr, nullptr, {}, nullptr, b}; }
+const std::vector<Page> kPages = {
+    {L"中英切換", {choice(kStartMode, nullptr, L"剛開始打字時", {L"中文", L"英文"}),
+                   // 中英模式記憶 (windows/docs/input-mode-memory.md): Microsoft Bopomofo's way first, as the default
+                   choice(kModeMemory, &Settings::mode_memory, L"切換後記住", {L"每個程式各自", L"全部共用"}),
+                   toggle(kShiftLeft, &Settings::shift_left, L"單按左 Shift 切換"),
+                   toggle(kShiftRight, &Settings::shift_right, L"單按右 Shift 切換"),
+                   toggle(kCaps, &Settings::caps_english, L"CapsLock 亮著時打英文", L"關掉的話，CapsLock 不影響注音")}},
+    {L"選字", {toggle(kSentence, &Settings::sentence_preedit, L"整句直出", L"直接顯示整句；← → 回到某個字，↓ 改選"),
+               toggle(kLexicon, &Settings::lexicon_priority, L"常用詞優先", L"兩到四個字時，字典裡的詞排在模型猜的前面"),
+               toggle(kSpacePaging, &Settings::space_paging, L"空白鍵翻頁", L"打完音調後按空白鍵，換下一頁", Needs::NotSentence),
+               toggle(kNumpadSelect, &Settings::numpad_select, L"用數字小鍵盤選字", L"按 1～9 選候選；關掉的話，數字接在組字裡", Needs::NotSentence)}},
+    {L"注音", {heading(L"唸起來分不清的音"),
+               toggle(kEnEng, &Settings::fuzzy_en_eng, L"ㄣ、ㄥ 不分", L"打「因該」也會出現「應該」", Needs::Nothing, L"ㄣㄥ"),
+               toggle(kAnAng, &Settings::fuzzy_an_ang, L"ㄢ、ㄤ 不分", L"", Needs::Nothing, L"ㄢㄤ"),
+               toggle(kRetroflex, &Settings::fuzzy_retroflex, L"捲舌不分", L"ㄓㄗ、ㄔㄘ、ㄕㄙ", Needs::Nothing, L"ㄓㄗ"),
+               heading(L"打出注音符號"),
+               toggle(kInitial, &Settings::initial_symbol, L"聲母加空白鍵，直接打出符號", L"按ㄅ再按空白鍵，就是ㄅ"),
+               toggle(kBopomofo, &Settings::bopomofo_candidate, L"候選字最後附上注音", L"打完音後按 End 再按 Enter，就是注音本身")}},
+    {L"標點符號", {choice(kPunctStyle, &Settings::punctuation_style, L"符號打法", {L"Mac", L"Windows（微軟注音）"}, L"", Needs::NotSentence),
+                   toggle(kPunctCommit, &Settings::punctuation_commit, L"打標點時自動送出", L"只有，。？！；會送出，其他標點留在組字裡", Needs::NotSentence),
+                   toggle(kRememberPunct, &Settings::remember_punctuation, L"記住上次選的標點", L"從清單選過的，下次按同一個鍵直接打出", Needs::NotSentence)}},
+    // 英文補完 (spec §9); its note follows the choice (english_note)
+    {L"英文", {choice(kEnglish, &Settings::english_completion, L"補完英文單字", {L"關", L"中文組字裡", L"英文模式也補"}),
+               choice(kAccept, &Settings::english_accept, L"英文模式的接受鍵", {L"Tab", L"空白鍵", L"只用 →"}, L"按 → 一定可以接受", Needs::EnglishMode),
+               button(kApps, L"不補的程式", L"編輯…", L"在這些程式裡，英文模式不補也不學", Needs::EnglishMode),
+               toggle(kMixed, &Settings::mixed_typing, L"中英混打（實驗性）", L"中文模式直接打英文，拼對才會變成英文；↓ 改回中文", Needs::NotSentence)}},
+    {L"外觀", {choice(kSize, &Settings::candidate_size, L"候選字大小", {L"小", L"中", L"大"}),
+               choice(kTheme, &Settings::candidate_theme, L"候選字配色", {L"淺色", L"深色", L"跟隨 Windows"}),
+               {Kind::Preview}}},
+    {L"個人記憶", {button(kMemory, L"記住的選字", L"管理…", L"看記住了哪些字，刪掉不要的"),
+                   button(kClear, L"全部忘記", L"清除…", L"清除所有記住的選字，無法復原"),
+                   button(kClearEnglish, L"忘記學過的英文單字", L"清除…", L"包括名字和 email，無法復原")}},
+    {L"效能", {{Kind::Devices, kCompute, L"運算方式", L"", Needs::Nothing, nullptr, nullptr, {L"自動（建議）", L"CPU", L"顯示卡（GPU）"}, &Settings::compute_device},
+               button(kMeasure, L"", L"重新量測…")}},
+};
+int get(const Row& r, const Settings& s) { return r.value ? s.*r.value : s.start_english ? 1 : 0; }
+void set(const Row& r, Settings& s, int i) { if (r.value) s.*r.value = i; else s.start_english = i == 1; }
 
 // ---- 運算方式: what each choice means (spec §3.1), and what the engine does now (§3)
-const wchar_t* compute_description(int i) {
+// chosen: all of it, the good and the bad and whom it suits; the others in a line, to compare
+const wchar_t* compute_description(int i, bool chosen) {
     switch (i) {
         case aqtip::kComputeCpu:
-            return L"優點：近幾年的電腦上候選字最快；不佔用顯示卡。\n"
+            return !chosen ? L"近幾年的電腦最快，不佔用顯示卡。舊電腦會延遲。"
+                 : L"優點：近幾年的電腦上候選字最快；不佔用顯示卡。\n"
                    L"缺點：舊電腦（大約 2015 年以前，或沒有 AVX2 的 CPU）會明顯延遲；打字時會短暫用到幾個 CPU 核心。\n"
-                   L"適合：近幾年的桌機或筆電；或是顯示卡要全力給遊戲、繪圖、影片處理的時候。\n"
-                   L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
+                   L"適合：近幾年的桌機或筆電；或是顯示卡要全力給遊戲、繪圖、影片處理的時候。";
         case aqtip::kComputeGpu:
-            return L"優點：幾乎不佔 CPU，舊電腦也打得順；同樣的運算比較省電。\n"
+            return !chosen ? L"舊電腦也打得順。筆電會比較耗電，玩遊戲時要共用顯示卡。"
+                 : L"優點：幾乎不佔 CPU，舊電腦也打得順；同樣的運算比較省電。\n"
                    L"缺點：在新電腦上比 CPU 慢一點（每鍵約多 20～30 毫秒）；筆電每次打字都會叫醒獨立顯示卡，比較耗電；玩重度遊戲時要跟遊戲共用顯示卡。\n"
-                   L"適合：CPU 較舊、但有獨立顯示卡的桌機（例如 i5-3570 加 RX\u00A06500\u00A0XT）。\n"
-                   L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
+                   L"適合：CPU 較舊、但有獨立顯示卡的桌機（例如 i5-3570 加 RX\u00A06500\u00A0XT）。";
         default:
-            return L"照量測到的這台電腦速度決定。CPU 夠快就用 CPU，候選字最快；不夠快而且有顯示卡，就改用顯示卡。"
-                   L"筆電用電池時不會叫醒獨立顯示卡。換了電腦零件，可以按「重新量測」。不確定的話選這個。\n"
-                   L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
+            return !chosen ? L"照這台電腦量到的速度決定。不確定就選這個。"
+                 : L"照量測到的這台電腦速度決定。CPU 夠快就用 CPU，候選字最快；不夠快而且有顯示卡，就改用顯示卡。"
+                   L"筆電用電池時不會叫醒獨立顯示卡。換了電腦零件，可以按「重新量測」。不確定的話選這個。";
     }
 }
+const wchar_t kComputeAlways[] = L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
 std::wstring ms_text(int v) { return std::to_wstring(v) + L" 毫秒"; }
 std::wstring reason_text(aqtip::ComputeReason r, const aqtip::ComputeMeasure& m) {
     using R = aqtip::ComputeReason;
@@ -113,9 +136,7 @@ std::wstring reason_text(aqtip::ComputeReason r, const aqtip::ComputeMeasure& m)
     }
 }
 std::wstring device_text(bool gpu, const std::wstring& name) { return gpu ? L"顯示卡" + (name.empty() ? std::wstring() : L"（" + name + L"）") : L"CPU"; }
-// selected: the list's choice; saved: the stored one (what the engine started with)
-std::wstring compute_status(int selected, int saved) {
-    if (selected != saved) return L"按「套用」後生效。";
+std::wstring compute_status(int saved) {
     const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load(); const aqtip::ComputeState st = aqtip::ComputeState::load();
     if (st.valid && st.setting == saved) {                       // what the engine says it does
         if (st.reason == aqtip::ComputeReason::ManualGpuMissing) return L"找不到可用的顯示卡，目前用 CPU。";
@@ -127,172 +148,224 @@ std::wstring compute_status(int selected, int saved) {
     if (saved == aqtip::kComputeAuto) return L"目前：" + std::wstring(c.gpu ? L"顯示卡" : L"CPU") + L"（" + reason_text(c.reason, m) + L"）";
     return L"目前：" + device_text(c.gpu, L"");
 }
-std::wstring measure_hint() {
+std::wstring measure_hint(int saved) {
     const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load();
     if (!m.valid) return L"還沒量測過這台電腦。";
     if (m.hardware_changed()) return L"硬體變了，建議重新量測。";
+    if (saved == aqtip::kComputeAuto) return L"上次量測：" + m.date;     // its line has the numbers already
     return L"上次量測：" + m.date + L"（CPU 每鍵 " + ms_text(m.cpu_ms) + L"，" + (m.gpu_ms > 0 ? L"顯示卡 " + ms_text(m.gpu_ms) : std::wstring(L"顯示卡不能用")) + L"）";
 }
 
 const wchar_t* english_note(const Settings& s) {
-    if (s.english_completion == 2) return L"英文模式中，游標後面沒有字時才顯示；→ 一定可以接受";
+    if (s.english_completion == 2) return L"英文模式中，游標後面沒有字時才顯示；會記住常打的字";
     if (s.english_completion == 1 && s.sentence_preedit) return L"整句直出的組字裡沒有英文，只有「英文模式也補」有作用";
     return L"打幾個字母就顯示猜的單字，按 Tab 或 → 接受；會記住常打的字";
 }
 
-HWND g_wnd = nullptr; HFONT g_font = nullptr, g_head = nullptr; UINT g_dpi = 96;
-Settings g_saved;
-std::optional<std::vector<std::wstring>> g_skip; // 不補的程式, as the window has it now (none: the default list)
-std::vector<HWND> g_heads;
+HWND g_wnd = nullptr; HFONT g_font = nullptr; UINT g_dpi = 96;    // the font: for the windows of Windows' own controls (不補的程式)
+Settings g_saved;                                // as shown, saved and in use
+std::optional<std::vector<std::wstring>> g_skip; // 不補的程式, as its window left it (none: the default list)
+int g_page = 0;
 bool g_measuring = false;                        // 「重新量測」 is running: the window stays open until it is done
+bool g_engine_due = false;                       // a setting the engine reads at start has changed: it is restarted in a moment, once for several changes
+bool g_trial = false;                            // --bmp, --try: nothing outside this window is touched
+
+std::wstring compute_status() { return compute_status(g_saved.compute_device); }
+std::wstring measure_hint() { return measure_hint(g_saved.compute_device); }
 
 int S(int v) { return MulDiv(v, (int)g_dpi, 96); }
+int S(float v) { return (int)std::lround(v * g_dpi / 96); }
 
-// ---- light or dark, as Windows' mode for apps (and back when it changes).  Dark: the title bar from DWM, the window
-// and its text in dark colors, buttons and lists in Windows' own dark control styles (the ones Explorer's dark dialogs
-// use; an older Windows without them keeps the light controls), the check boxes drawn here, since a themed check box
-// ignores the text color it is given.
+// ---- light or dark, as Windows' mode for apps (and back when it changes)
 int g_force_theme = -1;                          // --bmp ... light|dark: drawn that way whatever Windows is set to
-bool g_dark = false; HBRUSH g_back = nullptr;
-constexpr COLORREF kDarkBack = RGB(0x20, 0x20, 0x20), kDarkText = RGB(0xFF, 0xFF, 0xFF), kDarkDisabled = RGB(0x78, 0x78, 0x78), kDarkList = RGB(0x2B, 0x2B, 0x2B);
-COLORREF back_color() { return g_dark ? kDarkBack : GetSysColor(COLOR_WINDOW); }
-COLORREF text_color() { return g_dark ? kDarkText : GetSysColor(COLOR_WINDOWTEXT); }
-bool is_checkbox(HWND h) {
-    wchar_t cls[16]; return GetClassNameW(h, cls, 16) && lstrcmpiW(cls, L"BUTTON") == 0 && (GetWindowLongW(h, GWL_STYLE) & BS_TYPEMASK) == BS_AUTOCHECKBOX;
-}
+bool g_dark = false; HBRUSH g_back = nullptr; look::Colors g_look;
+COLORREF back_color() { return g_look.back; }
+COLORREF text_color() { return g_look.text; }
+COLORREF field_color() { return g_look.well == g_look.back ? g_look.back : g_dark ? g_look.well : g_look.back; }   // behind text to edit, and lists
 void apply_theme() {
-    g_dark = g_force_theme >= 0 ? g_force_theme == 1 : aqtip::apps_dark_mode();
-    HBRUSH old = g_back; g_back = CreateSolidBrush(back_color());
-    SetClassLongPtrW(g_wnd, GCLP_HBRBACKGROUND, (LONG_PTR)g_back);   // what the window and the buttons' corners are painted with
-    if (old) DeleteObject(old);
+    g_dark = g_force_theme >= 0 ? g_force_theme == 1 : aqtip::apps_dark_mode(); g_look = look::colors(g_dark);
+    HBRUSH old = g_back; g_back = CreateSolidBrush(g_look.back); if (old) DeleteObject(old);
     const BOOL dark = g_dark; DwmSetWindowAttribute(g_wnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
-    EnumChildWindows(g_wnd, [](HWND c, LPARAM) -> BOOL {
-        wchar_t cls[16]; GetClassNameW(c, cls, 16);
-        if (lstrcmpiW(cls, L"COMBOBOX") == 0) SetWindowTheme(c, g_dark ? L"DarkMode_CFD" : nullptr, nullptr);
-        else if (lstrcmpiW(cls, L"BUTTON") == 0) SetWindowTheme(c, g_dark ? L"DarkMode_Explorer" : nullptr, nullptr);
-        return TRUE; }, 0);
+    // the title bar in the color of the list under it (Windows 11; before, Windows' own)
+    DwmSetWindowAttribute(g_wnd, 35 /* DWMWA_CAPTION_COLOR */, &g_look.side, sizeof(COLORREF)); DwmSetWindowAttribute(g_wnd, 36 /* DWMWA_TEXT_COLOR */, &g_look.text, sizeof(COLORREF));
     RedrawWindow(g_wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
-}
-// A check box in the dark: its box from the button's theme, its text in the dark text color.
-LRESULT draw_checkbox(const NMCUSTOMDRAW* cd) {
-    if (cd->dwDrawStage != CDDS_PREPAINT) return CDRF_DODEFAULT;
-    HWND h = cd->hdr.hwndFrom; HDC dc = cd->hdc; const RECT r = cd->rc;
-    FillRect(dc, &r, g_back);
-    const bool checked = SendMessageW(h, BM_GETCHECK, 0, 0) == BST_CHECKED, disabled = (cd->uItemState & CDIS_DISABLED) != 0,
-               pressed = (cd->uItemState & CDIS_SELECTED) != 0, hot = (cd->uItemState & CDIS_HOT) != 0;
-    const int state = checked ? (disabled ? CBS_CHECKEDDISABLED : pressed ? CBS_CHECKEDPRESSED : hot ? CBS_CHECKEDHOT : CBS_CHECKEDNORMAL)
-                              : (disabled ? CBS_UNCHECKEDDISABLED : pressed ? CBS_UNCHECKEDPRESSED : hot ? CBS_UNCHECKEDHOT : CBS_UNCHECKEDNORMAL);
-    SIZE box{S(13), S(13)}; HTHEME th = OpenThemeData(h, L"Button");
-    if (th) GetThemePartSize(th, dc, BP_CHECKBOX, state, nullptr, TS_DRAW, &box);
-    RECT br{r.left, r.top + (r.bottom - r.top - box.cy) / 2, r.left + box.cx, 0}; br.bottom = br.top + box.cy;
-    if (th) { DrawThemeBackground(th, dc, BP_CHECKBOX, state, &br, nullptr); CloseThemeData(th); }
-    else DrawFrameControl(dc, &br, DFC_BUTTON, DFCS_BUTTONCHECK | (checked ? DFCS_CHECKED : 0) | (disabled ? DFCS_INACTIVE : 0));
-    wchar_t text[256] = L""; GetWindowTextW(h, text, 256);
-    RECT tr = r; tr.left = br.right + S(4);
-    SetBkMode(dc, TRANSPARENT); SetTextColor(dc, disabled ? kDarkDisabled : kDarkText);
-    HGDIOBJ of = SelectObject(dc, (HFONT)SendMessageW(h, WM_GETFONT, 0, 0));
-    DrawTextW(dc, text, -1, &tr, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
-    if ((cd->uItemState & CDIS_FOCUS) && !(SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS)) {   // the keyboard's focus, as the box would show it
-        RECT fr = tr; DrawTextW(dc, text, -1, &fr, DT_SINGLELINE | DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
-        const int hgt = fr.bottom - fr.top; fr.top = r.top + (r.bottom - r.top - hgt) / 2; fr.bottom = fr.top + hgt; InflateRect(&fr, S(1), 0);
-        DrawFocusRect(dc, &fr);
-    }
-    SelectObject(dc, of);
-    return CDRF_SKIPDEFAULT;
 }
 
 std::wstring exe_dir() { wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH); std::wstring d = p; return d.substr(0, d.find_last_of(L'\\')); }
 
+// ---- what the controls say, and back
 Settings read_controls() {
     Settings s = g_saved;
-    for (auto& sec : kSections) {
-        for (auto& it : sec.items) s.*it.field = IsDlgButtonChecked(g_wnd, it.id) == BST_CHECKED;
-        for (auto& c : sec.choices) { const LRESULT i = SendDlgItemMessageW(g_wnd, c.id, CB_GETCURSEL, 0, 0); if (i >= 0 && i < (LRESULT)c.options.size()) c.set(s, (int)i); }
+    for (auto& p : kPages) for (auto& r : p.rows) {
+        if (r.kind == Kind::Switch) s.*r.field = IsDlgButtonChecked(g_wnd, r.id) == BST_CHECKED;
+        else for (size_t i = 0; i < r.options.size(); i++) if (IsDlgButtonChecked(g_wnd, r.id + (int)i) == BST_CHECKED) set(r, s, (int)i);
     }
     s.english_skip = g_skip;
     return s;
 }
 void write_controls(const Settings& s) {
-    for (auto& sec : kSections) {
-        for (auto& it : sec.items) CheckDlgButton(g_wnd, it.id, s.*it.field ? BST_CHECKED : BST_UNCHECKED);
-        for (auto& c : sec.choices) SendDlgItemMessageW(g_wnd, c.id, CB_SETCURSEL, c.get(s), 0);
+    for (auto& p : kPages) for (auto& r : p.rows) {
+        if (r.kind == Kind::Switch) CheckDlgButton(g_wnd, r.id, s.*r.field ? BST_CHECKED : BST_UNCHECKED);
+        else for (size_t i = 0; i < r.options.size(); i++) CheckDlgButton(g_wnd, r.id + (int)i, get(r, s) == (int)i ? BST_CHECKED : BST_UNCHECKED);
     }
 }
-// ---- 效能's texts are broken into lines here.  A static control breaks Chinese text anywhere, before a closing bracket
-// or a full stop too: 「）。」 stood alone on a line under 「…加 RX 6500 XT」.  Here a line is cut where it is full, then
-// moved back so that it never starts with closing punctuation, never ends with an opening bracket, and a run of Latin
-// letters and digits (CPU, i5-3570, 6500) stays whole.
-bool no_line_start(wchar_t c) { return c && std::wcschr(L"，。、；：！？）」』》〉】〕…～,.;:!?)]}%", c); }
-bool no_line_end(wchar_t c) { return c && std::wcschr(L"（「『《〈【〔([{", c); }
-bool word_char(wchar_t c) { return c < 0x2000 && c != L' ' && c != L'\t'; }   // a no-break space (U+00A0) joins a name: RX 6500 XT
-bool can_break(const std::wstring& p, size_t at) {        // between p[at - 1] and p[at]
-    const wchar_t a = p[at - 1], b = p[at];
-    return !no_line_start(b) && !no_line_end(a) && !(word_char(a) && word_char(b));
+bool usable(const Row& r) {
+    if (r.id == kMeasure) return !g_measuring;
+    return r.needs == Needs::Nothing || (r.needs == Needs::NotSentence ? !g_saved.sentence_preedit : g_saved.english_completion == 2);
 }
-std::wstring wrap_text(const std::wstring& text, int px) {
-    if (px <= 0) return text;
-    HDC dc = GetDC(g_wnd); HGDIOBJ of = SelectObject(dc, g_font);
-    std::wstring out;
-    for (size_t start = 0;;) {
-        const size_t nl = text.find(L'\n', start);
-        const std::wstring p = text.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
-        for (size_t i = 0; i < p.size();) {
-            int fit = 0; SIZE sz{};
-            GetTextExtentExPointW(dc, p.c_str() + i, (int)(p.size() - i), px, &fit, nullptr, &sz);
-            if ((size_t)fit >= p.size() - i) { out += p.substr(i); break; }
-            const size_t full = i + std::max(fit, 1); size_t at = full;
-            while (at > i + 1 && !can_break(p, at)) at--;
-            if (!can_break(p, at)) at = full;                  // nowhere on this line: cut where it is full
-            size_t end = at; while (end > i && p[end - 1] == L' ') end--;
-            out += p.substr(i, end - i); out += L'\n';
-            i = at; while (i < p.size() && p[i] == L' ') i++;
+std::wstring row_text(const Row& r) { return r.id == kMeasure ? g_measuring ? L"量測中，請稍候…" : compute_status() : r.text; }
+std::wstring row_note(const Row& r) {
+    if (r.id == kMeasure) return g_measuring ? L"" : measure_hint();
+    if (r.id == kEnglish) return english_note(g_saved);
+    if (!usable(r)) return r.needs == Needs::NotSentence ? L"開著「整句直出」時用不到" : L"選「英文模式也補」時才用得到";
+    return r.note;
+}
+
+// ---- layout, in DIPs scaled to the window's monitor.  On the left the pages, on the right the rows of the one shown.
+constexpr float kW = 720, kH = 490, kSide = 160, kLeft = kSide + 30, kRight = kW - 30, kWide = kRight - kLeft, kTop = 16, kRowMin = 52, kRowPad = 8,
+                kSwitchW = 42, kSwitchH = 24, kChoiceH = 34, kButtonTall = 34, kKeysW = 72, kPreviewH = 210, kCardPad = 12, kCardText = 45;
+constexpr int kButtonW = 88, kButtonH = 28;      // in the windows of Windows' own controls
+struct Placed { const Row* row; float y, h, control_x, control_w, note_y, note_w; };     // y, h: the row with the space around it
+std::vector<Placed> g_placed;
+std::wstring g_status, g_hint;                   // as painted: 「效能」's lines, which follow the engine
+
+HWND item(int id) { return GetDlgItem(g_wnd, id); }
+void place(int id, float x, float y, float w, float h) { const int l = S(x), t = S(y); SetWindowPos(item(id), nullptr, l, t, S(x + w) - l, S(y + h) - t, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS); }
+float option_width(const wchar_t* t) { return look::measure(look::Face::Choice, t).w + 28; }
+float card_height(const Row& r, int i) { return 2 * kCardPad + 21 + look::measure(look::Face::Note, compute_description(i, get(r, g_saved) == i), kWide - kCardText - 16).h; }
+void layout() {
+    g_placed.clear(); float y = kTop + 29 + 8;
+    for (auto& r : kPages[g_page].rows) {
+        Placed p{&r, y, kRowMin, kRight, 0, 0, 0}; const std::wstring note = row_note(r); const float line = 21;
+        switch (r.kind) {
+            case Kind::Heading: { const bool first = g_placed.empty(); p.y = y += first ? 2.f : 16.f; p.h = 22; break; }
+            case Kind::Preview: p.y = y += 14; p.h = kPreviewH; break;
+            case Kind::Devices: { p.h = 0;
+                for (int i = 0; i < 3; i++) { const float h = card_height(r, i); place(r.id + i, kLeft, y + p.h, kWide, h); p.h += h + 8; }
+                p.note_y = y + p.h + 2; p.h += 2 + look::measure(look::Face::Note, kComputeAlways, kWide).h + 6; break; }
+            case Kind::Switch: p.note_w = kWide - kSwitchW - 16 - (r.keys ? kKeysW : 0); if (!note.empty()) p.h = std::max(kRowMin, 2 * kRowPad + line + look::measure(look::Face::Note, note, p.note_w).h);
+                place(r.id, kLeft - 6, y, kWide + 12, p.h - 1); break;                                       // the whole row is the switch
+            case Kind::Choice: case Kind::Button: {
+                const float ch = r.kind == Kind::Choice ? kChoiceH : kButtonTall; float w = r.kind == Kind::Choice ? 6.f : look::measure(look::Face::Choice, r.button).w + 34;
+                for (auto* o : r.options) w += option_width(o);
+                p.control_w = w; p.control_x = kRight - w; p.note_w = kWide - w - 16; float cy;
+                if (note.empty()) cy = y + (p.h - ch) / 2;
+                else if (look::measure(look::Face::Note, note).w <= p.note_w) { p.h = std::max(kRowMin + 4, 2 * kRowPad + line + 18); cy = y + (p.h - ch) / 2; }
+                else { p.note_w = kWide; cy = y + kRowPad; p.note_y = cy + ch + 3; p.h = p.note_y - y + look::measure(look::Face::Note, note, kWide).h + kRowPad + 2; }   // under both
+                if (r.kind == Kind::Button) place(r.id, p.control_x, cy, w, ch);
+                else { float x = p.control_x + 3; for (size_t i = 0; i < r.options.size(); i++) { const float ow = option_width(r.options[i]); place(r.id + (int)i, x, cy + 3, ow, ch - 6); x += ow; } }
+                break; }
         }
-        if (nl == std::wstring::npos) break;
-        out += L'\n'; start = nl + 1;
-    }
-    SelectObject(dc, of); ReleaseDC(g_wnd, dc);
-    return out;
-}
-// Set a static control's text, broken into lines for its width; unchanged text is not set again (no flicker).
-void set_wrapped(int id, const std::wstring& t) {
-    HWND c = GetDlgItem(g_wnd, id); RECT r{}; GetClientRect(c, &r);
-    const std::wstring w = wrap_text(t, r.right - 1);
-    wchar_t old[1024] = L""; GetWindowTextW(c, old, 1024); if (w != old) SetWindowTextW(c, w.c_str());
-}
-// 「效能」's description follows the list; its status follows the engine (asked again every 2 s, for an engine that is
-// starting after 「套用」 or a measurement)
-void refresh_compute() {
-    const LRESULT i = SendDlgItemMessageW(g_wnd, kCompute, CB_GETCURSEL, 0, 0);
-    const int sel = i >= 0 && i <= 2 ? (int)i : g_saved.compute_device;
-    set_wrapped(kComputeDesc, compute_description(sel));
-    if (g_measuring) return;
-    set_wrapped(kComputeStatus, compute_status(sel, g_saved.compute_device));
-    set_wrapped(kMeasureHint, measure_hint());
-}
-// A list's label, or the note under it, is grey when the list is.  The label itself is never disabled: Windows draws a
-// disabled static control's text embossed, in the button colors (a white edge and a grey, no smoothing), whatever color
-// WM_CTLCOLORSTATIC gives it, which in the dark is a smear.
-bool label_greyed(HWND label) {
-    const int id = GetDlgCtrlID(label);
-    for (auto& sec : kSections) for (auto& c : sec.choices)
-        if (c.label_id == id || (sec.note && sec.note_id == id)) return !IsWindowEnabled(GetDlgItem(g_wnd, c.id));
-    return false;
-}
-void enable_control(int id, bool on) {
-    HWND h = GetDlgItem(g_wnd, id); if ((IsWindowEnabled(h) != FALSE) == on) return;
-    EnableWindow(h, on);
-    for (auto& sec : kSections) for (auto& c : sec.choices) if (c.id == id) {
-        InvalidateRect(GetDlgItem(g_wnd, c.label_id), nullptr, TRUE);
-        if (sec.note) InvalidateRect(GetDlgItem(g_wnd, sec.note_id), nullptr, TRUE);
+        y += p.h; g_placed.push_back(p);
     }
 }
-void update_apply() { const Settings s = read_controls();
-    const bool changed = !(s == g_saved);
-    EnableWindow(GetDlgItem(g_wnd, kApply), changed);
-    for (int id : kNotInSentence) enable_control(id, !s.sentence_preedit);
-    for (int id : {(int)kAccept, (int)kApps}) enable_control(id, s.english_completion == 2);
-    wchar_t note[128] = L""; GetDlgItemTextW(g_wnd, kEnglishNote, note, 128); if (wcscmp(note, english_note(s)) != 0) SetDlgItemTextW(g_wnd, kEnglishNote, english_note(s));
-    refresh_compute(); }
+void show_page() {
+    layout(); g_status = compute_status(); g_hint = measure_hint();
+    for (size_t i = 0; i < kPages.size(); i++) for (auto& r : kPages[i].rows) for (int k = 0; k < std::max(1, (int)r.options.size()); k++) if (HWND h = r.id ? item(r.id + k) : nullptr) {
+        EnableWindow(h, usable(r)); const bool on = (int)i == g_page; if (((GetWindowLongW(h, GWL_STYLE) & WS_VISIBLE) != 0) != on) ShowWindow(h, on ? SW_SHOWNA : SW_HIDE); }
+    RedrawWindow(g_wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+void go_to(int page) {
+    if (page == g_page) return;
+    g_page = page; CheckRadioButton(g_wnd, kNav, kNav + (int)kPages.size() - 1, kNav + page); show_page();
+}
+// 「效能」's status follows the engine: asked again every 2 s, for one that is starting after a change or a measurement
+void refresh_compute() { if (kPages[g_page].rows.back().id == kMeasure && (compute_status() != g_status || measure_hint() != g_hint)) show_page(); }
+
+// ---- 「外觀」's preview: the candidate list itself, as the text service draws it
+struct Preview { std::vector<UINT32> px; UINT w = 0, h = 0, dpi = 0; int size = -1; bool dark = false; } g_preview;
+const Preview& preview() {
+    const bool dark = g_saved.candidate_theme == 1 || (g_saved.candidate_theme == 2 && (g_force_theme >= 0 ? g_force_theme == 1 : aqtip::apps_dark_mode()));
+    if (g_preview.dpi == g_dpi && g_preview.size == g_saved.candidate_size && g_preview.dark == dark) return g_preview;
+    static const std::vector<aqtip::Candidate> list = [] { std::vector<aqtip::Candidate> v; for (const wchar_t* t : {L"今天天氣很好", L"今天天氣好好", L"今天天氣很冷", L"今天", L"金田"}) { aqtip::Candidate c; c.wtext = t; v.push_back(c); } v[1].memory = true; return v; }();
+    static aqtsf::CandidateWindow w; aqtip::PanelView v; v.cands = &list; v.rows = {0, 1, 2, 3, 4}; v.highlighted = 0;
+    g_preview.dpi = g_dpi; g_preview.size = g_saved.candidate_size; g_preview.dark = dark; w.set_text_size(g_saved.candidate_text_size());
+    if (!w.picture(v, g_dpi, dark, &g_preview.px, &g_preview.w, &g_preview.h)) g_preview.px.clear();
+    return g_preview;
+}
+
+// ---- painting
+using look::box; using look::Canvas; using look::Face;
+void paint(HDC dc) {
+    RECT rc; GetClientRect(g_wnd, &rc); Canvas c(dc, rc, g_dpi, g_look.back); const float H = rc.bottom * 96.f / g_dpi;
+    c.fill(box(0, 0, kSide, H), 0, g_look.side); if (g_look.side == g_look.back) c.fill(box(kSide - 1, 0, 1, H), 0, g_look.line);   // high contrast
+    c.text(Face::Note, L"改了馬上生效", box(24, H - 32, kSide - 30, 20), g_look.note);
+    c.text(Face::Title, kPages[g_page].name, box(kLeft, kTop, kWide, 30), g_look.text);
+    for (size_t i = 0; i < g_placed.size(); i++) {
+        const Placed& p = g_placed[i]; const Row& r = *p.row; const bool on = usable(r) || r.id == kMeasure; const COLORREF text = on ? g_look.text : g_look.disabled;
+        // a line under a row, but not under the last or above a heading
+        if (r.kind != Kind::Heading && r.kind != Kind::Preview && r.kind != Kind::Devices && i + 1 < g_placed.size() && g_placed[i + 1].row->kind != Kind::Heading) c.line(kLeft, kRight, p.y + p.h - 1, g_look.line);
+        if (r.kind == Kind::Heading) c.text(Face::Head, r.text, box(kLeft, p.y, kWide, 20), g_look.note);
+        else if (r.kind == Kind::Devices) c.text(Face::Note, kComputeAlways, box(kLeft, p.note_y, kWide, 40), g_look.note);
+        else if (r.kind == Kind::Preview) {
+            c.fill(box(kLeft, p.y, kWide, p.h), 8, g_look.well); if (g_look.well == g_look.back) c.stroke(box(kLeft, p.y, kWide, p.h), 8, g_look.line);
+            c.text(Face::Note, L"預覽", box(kLeft + 14, p.y + 9, 80, 20), g_look.note);
+            const Preview& v = preview(); const float s = 96.f / g_dpi, w = v.w * s, h = v.h * s, x = kLeft + (kWide - w) / 2, y = p.y + (p.h - h) / 2;
+            c.picture(v.px, v.w, v.h, D2D1::Point2F(x, y), 8); c.stroke(box(x, y, w, h), 8, v.dark ? RGB(0x48, 0x48, 0x4A) : RGB(0xD8, 0xD8, 0xDC));
+        } else if (r.kind == Kind::Choice || r.kind == Kind::Button) {
+            const std::wstring t = row_text(r), note = row_note(r); const float room = kWide - p.control_w - 16;
+            if (note.empty()) c.middle(Face::Body, t, box(kLeft, p.y, room, p.h - 1), text);
+            else if (p.note_y) { c.middle(Face::Body, t, box(kLeft, p.y + kRowPad, room, kChoiceH), text); c.text(Face::Note, note, box(kLeft, p.note_y, p.note_w, p.h), g_look.note); }
+            else { const float top = p.y + (p.h - 1 - 21 - 18) / 2; c.text(Face::Body, t, box(kLeft, top, room, 21), text); c.text(Face::Note, note, box(kLeft, top + 21, p.note_w, 18), g_look.note); }
+            if (r.kind == Kind::Choice) { const float y = p.note_y ? p.y + kRowPad : p.y + (p.h - kChoiceH) / 2;
+                c.fill(box(p.control_x, y, p.control_w, kChoiceH), 7, g_look.well); if (g_look.well == g_look.back) c.stroke(box(p.control_x, y, p.control_w, kChoiceH), 7, g_look.line); }
+        }
+    }
+}
+struct Drawn { bool checked, disabled, hot, pressed, focus; };
+void draw_switch(Canvas& c, const Row& r, float w, float h, Drawn d) {
+    const std::wstring note = row_note(r); const COLORREF text = d.disabled ? g_look.disabled : g_look.text; float x = 6;
+    if (r.keys) {                                                     // two keys, apart; one behind the other when they count as the same
+        const std::wstring a(1, r.keys[0]), b(1, r.keys[1]); const float y = (h - 34) / 2;
+        if (d.checked) { c.fill(box(x + 23, y, 31, 28), 6, g_look.behind); c.middle(Face::Key, b, box(x + 32, y, 21, 27), g_look.text, look::Align::Centre); if (g_look.behind == g_look.back) c.stroke(box(x + 23, y, 31, 28), 6, g_look.edge);
+                         c.fill(box(x + 1, y + 4, 32, 32), 8, g_look.back); c.fill(box(x + 3, y + 6, 28, 28), 6, g_look.accent); c.middle(Face::Key, a, box(x + 3, y + 6, 28, 27), g_look.on_accent, look::Align::Centre); }
+        else for (int i = 0; i < 2; i++) { const D2D1_RECT_F k = box(x + i * 31, y + 4, 26, 26); c.stroke(k, 6, g_look.edge == g_look.text ? g_look.edge : g_look.disabled); c.middle(Face::Key, i ? b : a, box(x + i * 31, y + 4, 26, 25), g_look.note, look::Align::Centre); }
+        x += kKeysW;
+    }
+    const float room = w - 6 - kSwitchW - 16 - x;
+    if (note.empty()) c.middle(Face::Body, r.text, box(x, 0, room, h), text);
+    else { const float nh = look::measure(Face::Note, note, room).h, top = (h - 21 - nh) / 2; c.text(Face::Body, r.text, box(x, top, room, 21), text); c.text(Face::Note, note, box(x, top + 21, room, nh), g_look.note); }
+    const float sx = w - 6 - kSwitchW, sy = std::floor((h - kSwitchH) / 2); const D2D1_RECT_F track = box(sx, sy, kSwitchW, kSwitchH);
+    if (d.checked) { c.fill(track, kSwitchH / 2, d.disabled ? g_look.disabled : g_look.accent); c.fill(box(sx + 21, sy + 3, 18, 18), 9, d.disabled ? g_look.back : g_look.on_accent); }
+    else { const COLORREF e = d.disabled ? g_look.disabled : g_look.edge; c.stroke(track, kSwitchH / 2, e, 1.5f); const float k = d.hot && !d.disabled ? 14.f : 12.f; c.fill(box(sx + 12 - k / 2, sy + 12 - k / 2, k, k), k / 2, e); }
+    if (d.focus) c.stroke(box(sx - 4, sy - 4, kSwitchW + 8, kSwitchH + 8), kSwitchH / 2 + 4, g_look.text, 2);
+}
+void draw_card(Canvas& c, const Row& r, int i, float w, float h, Drawn d) {
+    c.stroke(box(0, 0, w, h), 8, d.checked ? g_look.accent : d.hot ? g_look.edge : g_look.line, d.checked ? 1.5f : 1.f);
+    const D2D1_RECT_F dot = box(15, kCardPad + 2, 18, 18);
+    if (d.checked) { c.fill(dot, 9, g_look.accent); c.fill(box(21, kCardPad + 8, 6, 6), 3, g_look.on_accent); } else c.stroke(dot, 9, g_look.edge, 1.5f);
+    c.text(Face::Body, r.options[i], box(kCardText, kCardPad, w - kCardText - 16, 21), g_look.text);
+    c.text(Face::Note, compute_description(i, d.checked), box(kCardText, kCardPad + 21, w - kCardText - 16, h), g_look.note);
+    if (d.focus) c.stroke(box(3, 3, w - 6, h - 6), 6, g_look.text, 2);
+}
+LRESULT draw_control(const NMCUSTOMDRAW* cd) {
+    if (cd->dwDrawStage != CDDS_PREPAINT) return CDRF_DODEFAULT;
+    const HWND h = cd->hdr.hwndFrom; const int id = GetDlgCtrlID(h); RECT rc; GetClientRect(h, &rc); const float W = rc.right * 96.f / g_dpi, H = rc.bottom * 96.f / g_dpi;
+    const Drawn d{SendMessageW(h, BM_GETCHECK, 0, 0) == BST_CHECKED, (cd->uItemState & CDIS_DISABLED) != 0, (cd->uItemState & CDIS_HOT) != 0, (cd->uItemState & CDIS_SELECTED) != 0,
+                  (cd->uItemState & CDIS_FOCUS) != 0 && !(SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS)};    // the keyboard's focus shows once the keyboard is used
+    if (id >= kNav && id < kNav + (int)kPages.size()) {
+        Canvas c(cd->hdc, rc, g_dpi, g_look.side);
+        if (d.checked || d.hot) { c.fill(box(0, 0, W, H), 6, d.checked ? g_look.pick : g_look.line); }
+        c.middle(d.checked ? Face::BodyBold : Face::Body, kPages[id - kNav].name, box(14, 0, W - 20, H), d.checked ? g_look.pick_text : d.hot && g_look.line == g_look.text ? g_look.back : g_look.text);
+        if (d.focus) c.stroke(box(0, 0, W, H), 6, g_look.text, 2);
+        return CDRF_SKIPDEFAULT;
+    }
+    for (auto& r : kPages[g_page].rows) {
+        const int i = id - r.id; if (!r.id || i < 0 || i >= std::max(1, (int)r.options.size())) continue;
+        if (r.kind == Kind::Switch) { Canvas c(cd->hdc, rc, g_dpi, g_look.back); draw_switch(c, r, W, H, d); }
+        else if (r.kind == Kind::Devices) { Canvas c(cd->hdc, rc, g_dpi, g_look.back); draw_card(c, r, i, W, H, d); }
+        else if (r.kind == Kind::Choice) { Canvas c(cd->hdc, rc, g_dpi, g_look.well);
+            if (d.checked) c.fill(box(0, 0, W, H), 5, d.disabled ? g_look.disabled : g_look.accent); else if (d.hot) c.fill(box(0, 0, W, H), 5, g_look.well == g_look.back ? g_look.back : g_look.pick);
+            c.middle(Face::Choice, r.options[i], box(0, 0, W, H - 1), d.checked ? d.disabled ? g_look.back : g_look.on_accent : d.disabled ? g_look.disabled : g_look.text, look::Align::Centre);
+            if (d.focus) c.stroke(box(2, 2, W - 4, H - 4), 4, d.checked ? g_look.on_accent : g_look.text, 1.5f); }
+        else { Canvas c(cd->hdc, rc, g_dpi, g_look.back);
+            const bool high = g_look.well == g_look.back; if ((d.hot || d.pressed) && !d.disabled && !high) c.fill(box(0, 0, W, H), 6, d.pressed ? g_look.pick : g_look.well);
+            c.stroke(box(0, 0, W, H), 6, d.disabled ? g_look.disabled : g_look.edge); c.middle(Face::Choice, r.button, box(0, 0, W, H - 1), d.disabled ? g_look.disabled : g_look.text, look::Align::Centre);
+            if (d.focus) c.stroke(box(2, 2, W - 4, H - 4), 5, g_look.text, 2); }
+        return CDRF_SKIPDEFAULT;
+    }
+    return CDRF_DODEFAULT;
+}
 
 // ---- the engine: stopped (only the one installed next to this program) and started again with its logon command
 void stop_engine() {
@@ -318,15 +391,17 @@ void start_engine() {
     if (CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
 }
 
-bool apply() {
-    const Settings s = read_controls();
-    if (!s.save()) { MessageBoxW(g_wnd, L"設定沒有存成功。", L"AquaDuo 設定", MB_ICONWARNING); return false; }
+void restart_engine() { if (!g_engine_due) return; g_engine_due = false; KillTimer(g_wnd, kEngineTimer); if (!g_trial) { stop_engine(); start_engine(); } }
+// A control was used: saved, and every program told.  The engine waits a moment for the next change.
+void changed() {
+    const Settings s = read_controls(); if (s == g_saved) return;
+    if (!s.save()) { write_controls(g_saved); g_skip = g_saved.english_skip; MessageBoxW(g_wnd, L"設定沒有存成功。", L"AquaDuo 設定", MB_ICONWARNING); return; }
     const bool engine = s.fuzzy_en_eng != g_saved.fuzzy_en_eng || s.fuzzy_an_ang != g_saved.fuzzy_an_ang || s.fuzzy_retroflex != g_saved.fuzzy_retroflex || s.lexicon_priority != g_saved.lexicon_priority
                      || s.compute_device != g_saved.compute_device;
     g_saved = s;
-    DWORD_PTR r; SendMessageTimeoutW(HWND_BROADCAST, RegisterWindowMessageW(aqtip::kSettingsChangedMessage), 0, 0, SMTO_ABORTIFHUNG, 500, &r);
-    if (engine) { stop_engine(); start_engine(); }
-    update_apply(); return true;
+    if (!g_trial) SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(aqtip::kSettingsChangedMessage), 0, 0);   // not waited for: a program that hangs would hold up the switch
+    if (engine) { g_engine_due = true; SetTimer(g_wnd, kEngineTimer, 800, nullptr); }
+    show_page();
 }
 
 // file: in the state folder; asked first, then deleted with the engine stopped
@@ -342,7 +417,7 @@ void clear_learned(const wchar_t* name, const wchar_t* title, const wchar_t* que
 
 void clear_memory() { clear_learned(L"personal_memory.v2.tsv", L"清除個人記憶", L"清除後，AquaDuo 會忘記所有記住的選字，無法復原。\n確定要清除嗎？", L"個人記憶已清除。"); }
 // 「管理個人記憶」: the rows it takes out of the file are gone for the engine once it has read the file again
-void manage_memory() { open_memory_window({g_wnd, g_dark, back_color(), text_color(), g_dark ? kDarkList : GetSysColor(COLOR_WINDOW), aqtip::memory_file_path(), [] { stop_engine(); start_engine(); }}); }
+void manage_memory() { open_memory_window({g_wnd, g_dark, back_color(), text_color(), field_color(), aqtip::memory_file_path(), [] { stop_engine(); start_engine(); }}); }
 void clear_english() { clear_learned(L"english_words.tsv", L"清除英文單字", L"清除後，AquaDuo 會忘記學過的所有英文單字，\n包括名字和 email，無法復原。\n確定要清除嗎？", L"學過的英文單字已清除。"); }
 
 // ---- 「重新量測」 (spec §4.2): asks first, then stops the engine, runs AquaDuoEngine --command measure (it writes
@@ -355,8 +430,7 @@ std::wstring engine_log() {
 void measure() {
     if (MessageBoxW(g_wnd, L"量測約需一分鐘。\n\n請先關掉遊戲、影片和其他正在跑的程式，量的時候不要操作電腦，不然結果會不準。\n"
                            L"量測時 AquaDuo 會暫停，量完自動恢復。\n\n要開始量測嗎？", L"重新量測", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return;
-    g_measuring = true; EnableWindow(GetDlgItem(g_wnd, kMeasure), FALSE);
-    SetDlgItemTextW(g_wnd, kComputeStatus, L"量測中，請稍候…"); SetDlgItemTextW(g_wnd, kMeasureHint, L"");
+    g_measuring = true; show_page();
     std::thread([] {
         stop_engine();                                           // it would share the machine with the measurement
         const std::wstring dir = exe_dir(), log = engine_log();
@@ -372,7 +446,7 @@ void measure() {
     }).detach();
 }
 void measured(DWORD code) {
-    g_measuring = false; EnableWindow(GetDlgItem(g_wnd, kMeasure), TRUE); refresh_compute();
+    g_measuring = false; show_page();
     const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load();
     if (code != 0 || !m.valid) {
         MessageBoxW(g_wnd, (L"量測沒有完成（代碼 " + std::to_wstring(code) + L"）。\n詳細的記錄在 " + engine_log() + L"。").c_str(), L"重新量測", MB_ICONWARNING);
@@ -383,100 +457,6 @@ void measured(DWORD code) {
                    + (m.gpu_ms > 0 ? L"顯示卡 " + ms_text(m.gpu_ms) : std::wstring(L"找不到可用的顯示卡")) + L"）";
     if (g_saved.compute_device != aqtip::kComputeAuto) t += L"\n\n目前選的是「" + std::wstring(g_saved.compute_device == aqtip::kComputeGpu ? L"顯示卡（GPU）" : L"CPU") + L"」；要照量測結果，請改選「自動（建議）」。";
     MessageBoxW(g_wnd, t.c_str(), L"重新量測", MB_ICONINFORMATION);
-}
-
-// ---- layout, in DIPs scaled to the window's monitor
-void make_fonts() {
-    if (g_font) DeleteObject(g_font); if (g_head) DeleteObject(g_head);
-    g_font = CreateFontW(-MulDiv(9, g_dpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Microsoft JhengHei UI");
-    g_head = CreateFontW(-MulDiv(10, g_dpi, 72), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Microsoft JhengHei UI");
-}
-// Two columns of kColW: 輸入方式, 標點符號, 按鍵, 注音 and 英文 on the left; 發音容錯與選字, 外觀, 效能 and 個人記憶 on the right.
-constexpr int kColW = 440, kW = 2 * kColW, kMargin = 20, kRow = 26, kHeadGap = 10, kButtonW = 88, kButtonH = 28;
-// The description's height: the tallest of the three (broken into lines as set_wrapped does), so the window does not
-// change size with the choice.
-int compute_desc_height(int w) {
-    HDC dc = GetDC(g_wnd); HGDIOBJ of = SelectObject(dc, g_font); int h = 0;
-    for (int i = 0; i <= 2; i++) { const std::wstring t = wrap_text(compute_description(i), S(w) - 1); RECT r{0, 0, S(w), 0}; DrawTextW(dc, t.c_str(), -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX); h = std::max(h, (int)r.bottom); }
-    SelectObject(dc, of); ReleaseDC(g_wnd, dc);
-    return MulDiv(h, 96, (int)g_dpi) + 4;
-}
-int layout() {
-    int ys[2] = {kMargin, kMargin}; size_t h = 0;
-    for (auto& sec : kSections) {
-        const int x = sec.column * kColW; int& y = ys[sec.column];
-        MoveWindow(g_heads[h++], S(x + kMargin), S(y), S(kColW - 2 * kMargin), S(22), FALSE); y += 26;
-        for (auto& c : sec.choices) {
-            MoveWindow(GetDlgItem(g_wnd, c.label_id), S(x + kMargin + 8), S(y + 3), S(120), S(22), FALSE);
-            MoveWindow(GetDlgItem(g_wnd, c.id), S(x + kMargin + 132), S(y), S(160), S(200), FALSE); y += 30;
-        }
-        if (sec.note_id == kEnglishNote) MoveWindow(GetDlgItem(g_wnd, kApps), S(x + kMargin + 300), S(y - 32), S(kColW - 2 * kMargin - 300), S(kButtonH), FALSE);   // beside the last list
-        if (sec.note) { MoveWindow(GetDlgItem(g_wnd, sec.note_id), S(x + kMargin + 8), S(y), S(kColW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
-        for (auto& it : sec.items) { MoveWindow(GetDlgItem(g_wnd, it.id), S(x + kMargin + 8), S(y), S(kColW - 2 * kMargin - 8), S(22), FALSE); y += kRow; }
-        if (sec.compute) {
-            const int w = kColW - 2 * kMargin - 8, dh = compute_desc_height(w);
-            MoveWindow(GetDlgItem(g_wnd, kComputeDesc), S(x + kMargin + 8), S(y), S(w), S(dh), FALSE); y += dh + 6;
-            MoveWindow(GetDlgItem(g_wnd, kComputeStatus), S(x + kMargin + 8), S(y), S(w), S(36), FALSE); y += 40;
-            MoveWindow(GetDlgItem(g_wnd, kMeasure), S(x + kMargin + 8), S(y), S(110), S(kButtonH), FALSE);
-            MoveWindow(GetDlgItem(g_wnd, kMeasureHint), S(x + kMargin + 128), S(y), S(w - 120), S(36), FALSE); y += 40;
-        }
-        y += kHeadGap;
-    }
-    {   int& y = ys[1]; const int x = kColW;                    // 個人記憶, under 效能
-        MoveWindow(g_heads[h++], S(x + kMargin), S(y), S(kColW - 2 * kMargin), S(22), FALSE); y += 28;
-        MoveWindow(GetDlgItem(g_wnd, kMemory), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
-        MoveWindow(GetDlgItem(g_wnd, 210), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 8;
-        MoveWindow(GetDlgItem(g_wnd, kClear), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
-        MoveWindow(GetDlgItem(g_wnd, 201), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 8;
-        MoveWindow(GetDlgItem(g_wnd, kClearEnglish), S(x + kMargin + 8), S(y), S(140), S(kButtonH), FALSE);
-        MoveWindow(GetDlgItem(g_wnd, 208), S(x + kMargin + 158), S(y + 5), S(kColW - kMargin - 158 - kMargin), S(22), FALSE); y += kButtonH + 14;
-    }
-    int y = std::max(ys[0], ys[1]) + 6;
-    const int bx = kW - kMargin - 3 * kButtonW - 16;
-    MoveWindow(GetDlgItem(g_wnd, kOk), S(bx), S(y), S(kButtonW), S(kButtonH), FALSE);
-    MoveWindow(GetDlgItem(g_wnd, kCancel), S(bx + kButtonW + 8), S(y), S(kButtonW), S(kButtonH), FALSE);
-    MoveWindow(GetDlgItem(g_wnd, kApply), S(bx + 2 * kButtonW + 16), S(y), S(kButtonW), S(kButtonH), FALSE);
-    y += kButtonH + kMargin;
-    EnumChildWindows(g_wnd, [](HWND c, LPARAM) -> BOOL { const bool head = std::find(g_heads.begin(), g_heads.end(), c) != g_heads.end();
-        SendMessageW(c, WM_SETFONT, (WPARAM)(head ? g_head : g_font), FALSE); return TRUE; }, 0);
-    InvalidateRect(g_wnd, nullptr, TRUE);
-    return y;                                                    // the client height, in DIPs
-}
-void fit_window(int client_h, const RECT* suggested) {
-    RECT r{0, 0, S(kW), S(client_h)}; AdjustWindowRectExForDpi(&r, GetWindowLongW(g_wnd, GWL_STYLE), FALSE, GetWindowLongW(g_wnd, GWL_EXSTYLE), g_dpi);
-    if (suggested) SetWindowPos(g_wnd, nullptr, suggested->left, suggested->top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
-    else SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
-}
-
-void create_controls(HWND w) {
-    auto make = [&](const wchar_t* cls, const wchar_t* text, DWORD style, int id) { return CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, w, (HMENU)(INT_PTR)id, nullptr, nullptr); };
-    for (auto& sec : kSections) {
-        g_heads.push_back(make(L"STATIC", sec.title, SS_LEFT, -1));
-        for (auto& c : sec.choices) {
-            make(L"STATIC", c.label, SS_LEFT, c.label_id);
-            HWND cb = make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, c.id);
-            for (const wchar_t* t : c.options) SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t);
-        }
-        if (sec.note_id == kEnglishNote) make(L"BUTTON", L"不補的程式…", BS_PUSHBUTTON | WS_TABSTOP, kApps);
-        if (sec.note) make(L"STATIC", sec.note, SS_LEFT | SS_NOPREFIX, sec.note_id);
-        for (auto& it : sec.items) make(L"BUTTON", it.text, BS_AUTOCHECKBOX | WS_TABSTOP, it.id);
-        if (sec.compute) {
-            make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, kComputeDesc);
-            make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, kComputeStatus);
-            make(L"BUTTON", L"重新量測…", BS_PUSHBUTTON | WS_TABSTOP, kMeasure);
-            make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, kMeasureHint);
-        }
-    }
-    g_heads.push_back(make(L"STATIC", L"個人記憶", SS_LEFT, -1));
-    make(L"BUTTON", L"管理個人記憶…", BS_PUSHBUTTON | WS_TABSTOP, kMemory);
-    make(L"STATIC", L"看記住了哪些字，刪掉不要的", SS_LEFT, 210);
-    make(L"BUTTON", L"清除個人記憶…", BS_PUSHBUTTON | WS_TABSTOP, kClear);
-    make(L"STATIC", L"忘記輸入法記住的選字", SS_LEFT, 201);
-    make(L"BUTTON", L"清除英文單字…", BS_PUSHBUTTON | WS_TABSTOP, kClearEnglish);
-    make(L"STATIC", L"忘記英文補完學過的字", SS_LEFT, 208);
-    make(L"BUTTON", L"確定", BS_DEFPUSHBUTTON | WS_TABSTOP, kOk);
-    make(L"BUTTON", L"取消", BS_PUSHBUTTON | WS_TABSTOP, kCancel);
-    make(L"BUTTON", L"套用", BS_PUSHBUTTON | WS_TABSTOP, kApply);
 }
 
 // ---- 「不補的程式」: the list, one file name on a line, with the programs that are open to add from
@@ -525,7 +505,7 @@ void add_program() {
 LRESULT CALLBACK apps_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
         case WM_CTLCOLORSTATIC: case WM_CTLCOLORBTN: SetBkMode((HDC)wp, TRANSPARENT); SetTextColor((HDC)wp, text_color()); return (LRESULT)g_back;
-        case WM_CTLCOLOREDIT: if (g_dark) { static HBRUSH list = CreateSolidBrush(kDarkList); SetTextColor((HDC)wp, kDarkText); SetBkColor((HDC)wp, kDarkList); return (LRESULT)list; } break;
+        case WM_CTLCOLOREDIT: { static HBRUSH field = nullptr; if (field) DeleteObject(field); field = CreateSolidBrush(field_color()); SetTextColor((HDC)wp, text_color()); SetBkColor((HDC)wp, field_color()); return (LRESULT)field; }
         case WM_COMMAND:
             switch (LOWORD(wp)) {
                 case kAppsAdd: add_program(); return 0;
@@ -557,83 +537,120 @@ void open_apps(bool off_screen = false) {
     if (off_screen) { ShowWindow(g_apps, SW_SHOWNOACTIVATE); return; }
     EnableWindow(g_wnd, FALSE); ShowWindow(g_apps, SW_SHOW); SetFocus(e); SendMessageW(e, EM_SETSEL, 0, 0);
     MSG msg; while (g_apps && GetMessageW(&msg, nullptr, 0, 0)) if (!IsDialogMessageW(g_apps, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
-    update_apply();
+}
+
+// ---- the window
+void make_font() {
+    if (g_font) DeleteObject(g_font);
+    g_font = CreateFontW(-MulDiv(9, g_dpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Microsoft JhengHei UI");
+}
+// Each starts a group of its own, so that the arrow keys stay among the buttons of one choice.  Its text is what a screen
+// reader says: a choice's button names what it chooses for.
+void create_controls(HWND w) {
+    auto make = [&](const std::wstring& text, DWORD style, int id) { return CreateWindowExW(0, L"BUTTON", text.c_str(), WS_CHILD | style, 0, 0, 10, 10, w, (HMENU)(INT_PTR)id, nullptr, nullptr); };
+    for (size_t i = 0; i < kPages.size(); i++) { make(kPages[i].name, WS_VISIBLE | BS_AUTORADIOBUTTON | (i ? 0 : WS_GROUP | WS_TABSTOP), kNav + (int)i); place(kNav + (int)i, 10, 8 + 40.f * i, kSide - 20, 38); }
+    for (auto& p : kPages) for (auto& r : p.rows) {
+        if (r.kind == Kind::Switch) make(r.text, BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP, r.id);
+        else if (r.kind == Kind::Button) make(std::wstring(r.text) + (*r.text ? L" " : L"") + r.button, BS_PUSHBUTTON | WS_GROUP | WS_TABSTOP, r.id);
+        else for (size_t i = 0; i < r.options.size(); i++) make(std::wstring(r.text) + L" " + r.options[i], BS_AUTORADIOBUTTON | (i ? 0 : WS_GROUP), r.id + (int)i);
+    }
+}
+void place_window(const RECT* suggested) {
+    RECT r{0, 0, S(kW), S(kH)}; AdjustWindowRectExForDpi(&r, GetWindowLongW(g_wnd, GWL_STYLE), FALSE, GetWindowLongW(g_wnd, GWL_EXSTYLE), g_dpi);
+    if (suggested) SetWindowPos(g_wnd, nullptr, suggested->left, suggested->top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    else SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
+    for (size_t i = 0; i < kPages.size(); i++) place(kNav + (int)i, 10, 8 + 40.f * i, kSide - 20, 38);
 }
 
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
-        case WM_CREATE: g_wnd = w; g_dpi = GetDpiForWindow(w); make_fonts(); create_controls(w); apply_theme(); write_controls(g_saved); fit_window(layout(), nullptr); update_apply();
-            SetTimer(w, 1, 2000, nullptr); return 0;
-        case WM_TIMER: if (wp == 1) refresh_compute(); return 0;
+        case WM_CREATE: g_wnd = w; g_dpi = GetDpiForWindow(w); make_font(); create_controls(w); apply_theme(); write_controls(g_saved); CheckDlgButton(w, kNav + g_page, BST_CHECKED);
+            place_window(nullptr); show_page(); SetTimer(w, kRefreshTimer, 2000, nullptr); return 0;
+        case WM_TIMER: if (wp == kRefreshTimer) refresh_compute(); else if (wp == kEngineTimer && !g_measuring) restart_engine(); return 0;   // the measurement has stopped the engine: after it
         case kMeasuredMessage: measured((DWORD)wp); return 0;
-        case WM_DPICHANGED: g_dpi = HIWORD(wp); make_fonts(); fit_window(layout(), (RECT*)lp); refresh_compute(); return 0;
-        case WM_SETTINGCHANGE: if (lp && lstrcmpW((LPCWSTR)lp, L"ImmersiveColorSet") == 0 && g_force_theme < 0) apply_theme(); break;   // Windows' mode changed
-        case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; SetBkMode(dc, TRANSPARENT);   // a label whose list is greyed out (整句直出 ticked) in the disabled color
-            SetTextColor(dc, !label_greyed((HWND)lp) ? text_color() : g_dark ? kDarkDisabled : GetSysColor(COLOR_GRAYTEXT)); return (LRESULT)g_back; }
-        case WM_CTLCOLORBTN: return (LRESULT)g_back;
-        case WM_CTLCOLORLISTBOX: if (g_dark) {           // a list's drop-down
-            static HBRUSH list = CreateSolidBrush(kDarkList); HDC dc = (HDC)wp; SetTextColor(dc, kDarkText); SetBkColor(dc, kDarkList); return (LRESULT)list; }
-            break;
-        case WM_NOTIFY: if (g_dark && ((NMHDR*)lp)->code == NM_CUSTOMDRAW && is_checkbox(((NMHDR*)lp)->hwndFrom)) return draw_checkbox((NMCUSTOMDRAW*)lp);
-            break;
-        case WM_COMMAND:
-            switch (LOWORD(wp)) {
-                case kOk: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } if (apply()) DestroyWindow(w); return 0;
-                case kCancel: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } DestroyWindow(w); return 0;
-                case kApply: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } apply(); return 0;
-                case kMemory: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } manage_memory(); return 0;
-                case kClear: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_memory(); return 0;
-                case kClearEnglish: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } clear_english(); return 0;
-                case kMeasure: if (!g_measuring) measure(); return 0;
-                case kApps: open_apps(); return 0;
-                default: if (HIWORD(wp) == BN_CLICKED || HIWORD(wp) == CBN_SELCHANGE) update_apply(); return 0;   // a box ticked or a list changed
+        case WM_DPICHANGED: g_dpi = HIWORD(wp); make_font(); place_window((RECT*)lp); show_page(); return 0;
+        case WM_SETTINGCHANGE: if (g_force_theme < 0 && ((lp && lstrcmpW((LPCWSTR)lp, L"ImmersiveColorSet") == 0) || wp == SPI_SETHIGHCONTRAST)) apply_theme(); break;   // Windows' mode changed
+        case WM_SYSCOLORCHANGE: apply_theme(); break;
+        case WM_ACTIVATE: {                              // back from another window: the focus where it was
+            static HWND focus = nullptr; if (LOWORD(wp) == WA_INACTIVE) focus = GetFocus(); else if (focus && IsChild(w, focus) && IsWindowVisible(focus) && IsWindowEnabled(focus)) { SetFocus(focus); return 0; } break; }
+        case WM_ERASEBKGND: return 1;                    // WM_PAINT covers all of it
+        case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(w, &ps); paint(dc); EndPaint(w, &ps); return 0; }
+        case WM_CTLCOLORSTATIC: case WM_CTLCOLORBTN: SetBkMode((HDC)wp, TRANSPARENT); return (LRESULT)g_back;
+        case WM_NOTIFY: if (((NMHDR*)lp)->code == NM_CUSTOMDRAW) return draw_control((NMCUSTOMDRAW*)lp); break;
+        case WM_COMMAND: {
+            const int id = LOWORD(wp); if (id == IDCANCEL) { SendMessageW(w, WM_CLOSE, 0, 0); return 0; }
+            if (HIWORD(wp) != BN_CLICKED || id < kNav) return 0;
+            if (id < kNav + (int)kPages.size()) { go_to(id - kNav); return 0; }
+            if (id < kApps) { changed(); return 0; }
+            if (g_measuring || g_trial) { MessageBeep(MB_ICONWARNING); return 0; }
+            switch (id) {
+                case kApps: open_apps(); changed(); return 0;
+                case kMemory: manage_memory(); return 0;
+                case kClear: clear_memory(); return 0;
+                case kClearEnglish: clear_english(); return 0;
+                case kMeasure: measure(); return 0;
             }
-        case WM_CLOSE: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } DestroyWindow(w); return 0;
+            return 0; }
+        case WM_CLOSE: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } restart_engine(); DestroyWindow(w); return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(w, m, wp, lp);
 }
+// Ctrl+Tab and Ctrl+Page Down, Ctrl+Shift+Tab and Ctrl+Page Up: the next page, the one before
+bool page_key(const MSG& m) {
+    if (m.message != WM_KEYDOWN || GetKeyState(VK_CONTROL) >= 0 || (m.wParam != VK_TAB && m.wParam != VK_NEXT && m.wParam != VK_PRIOR)) return false;
+    const int n = (int)kPages.size(), step = m.wParam == VK_PRIOR || (m.wParam == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? n - 1 : 1;
+    go_to((g_page + step) % n); SetFocus(item(kNav + g_page)); return true;
+}
+void save_picture(HWND w, const wchar_t* path) {
+    RECT r; GetWindowRect(w, &r); const int W = r.right - r.left, H = r.bottom - r.top;
+    HDC sdc = GetDC(nullptr), dc = CreateCompatibleDC(sdc); HBITMAP bmp = CreateCompatibleBitmap(sdc, W, H); HGDIOBJ old = SelectObject(dc, bmp);
+    PrintWindow(w, dc, PW_RENDERFULLCONTENT);
+    BITMAPINFOHEADER bi{sizeof bi, W, -H, 1, 32, BI_RGB}; std::vector<BYTE> px((size_t)W * H * 4);
+    GetDIBits(dc, bmp, 0, H, px.data(), (BITMAPINFO*)&bi, DIB_RGB_COLORS);
+    BITMAPFILEHEADER fh{0x4D42, (DWORD)(sizeof fh + sizeof bi + px.size()), 0, 0, sizeof fh + sizeof bi};
+    FILE* f = nullptr; if (_wfopen_s(&f, path, L"wb") == 0) { fwrite(&fh, sizeof fh, 1, f); fwrite(&bi, sizeof bi, 1, f); fwrite(px.data(), 1, px.size(), f); fclose(f); }
+    SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); ReleaseDC(nullptr, sdc);
+}
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
-    // --bmp FILE [light|dark [sentence|typing|apps|memory [FILE]]]: draw the window into a bitmap, shown off screen without taking focus (checking
-    // the layout without a window on anyone's desktop), as Windows is set or in the mode given; sentence: with 整句直出
-    // ticked (nothing is saved), which greys what it does not use; typing: with 英文模式也補 chosen; apps: 不補的程式;
-    // memory: 管理個人記憶, of FILE instead of the user's own
+    // To check the window without one on anyone's desktop, and without touching the settings in use or the engine (g_trial):
+    // --bmp FILE light|dark [1-8 [sentence|off|on|focus|150]... | apps | memory [FILE]]: a picture of a page, drawn off screen; sentence:
+    //   with 整句直出 on, off: with 英文補完 off, on: with ㄣㄥ and 顯示卡 chosen, focus: as the keyboard's focus shows, 150: on a screen at 150%; apps: 不補的程式; memory:
+    //   管理個人記憶, of FILE instead of the user's own
+    // --try KEY: the window off screen, for a test to work it with messages; its settings are under HKCU\KEY
     int argc = 0; LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    const wchar_t* bmp_path = argc >= 3 && lstrcmpW(argv[1], L"--bmp") == 0 ? argv[2] : nullptr;
-    if (bmp_path && argc >= 4) g_force_theme = lstrcmpW(argv[3], L"dark") == 0 ? 1 : lstrcmpW(argv[3], L"light") == 0 ? 0 : -1;
+    const wchar_t* bmp_path = argc >= 4 && lstrcmpW(argv[1], L"--bmp") == 0 ? argv[2] : nullptr; const bool trying = argc >= 3 && lstrcmpW(argv[1], L"--try") == 0;
+    g_trial = bmp_path || trying; const wchar_t* what = bmp_path && argc >= 5 ? argv[4] : L"";
+    if (bmp_path) g_force_theme = lstrcmpW(argv[3], L"dark") == 0 ? 1 : 0;
+    if (trying) { HKEY k = nullptr; if (RegCreateKeyExW(HKEY_CURRENT_USER, argv[2], 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &k, nullptr) != ERROR_SUCCESS || RegOverridePredefKey(HKEY_CURRENT_USER, k) != ERROR_SUCCESS) return 2; }
     // one window: a second launch brings the first forward
-    HANDLE once = bmp_path ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\AquaDuoSettings");
+    HANDLE once = g_trial ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\AquaDuoSettings");
     if (once && GetLastError() == ERROR_ALREADY_EXISTS) { if (HWND h = FindWindowW(L"AquaDuoSettings", nullptr)) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); } return 0; }
-    INITCOMMONCONTROLSEX icc{sizeof icc, ICC_STANDARD_CLASSES}; InitCommonControlsEx(&icc);
+    INITCOMMONCONTROLSEX icc{sizeof icc, ICC_STANDARD_CLASSES}; InitCommonControlsEx(&icc); aqtsf::g_module = inst;
     g_saved = Settings::load(); g_skip = g_saved.english_skip;
-    WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"AquaDuoSettings";
-    wc.hCursor = LoadCursor(nullptr, IDC_ARROW); wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+    if (bmp_path) { if (*what >= L'1' && *what < L'1' + (int)kPages.size()) g_page = *what - L'1';
+        for (int i = 5; i < argc; i++) { if (lstrcmpW(argv[i], L"sentence") == 0) g_saved.sentence_preedit = true; if (lstrcmpW(argv[i], L"off") == 0) g_saved.english_completion = 0; if (lstrcmpW(argv[i], L"on") == 0) { g_saved.fuzzy_en_eng = true; g_saved.compute_device = aqtip::kComputeGpu; } } }
+    WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = g_trial ? L"AquaDuoSettingsTrial" : L"AquaDuoSettings"; wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); wc.hIconSm = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
     RegisterClassExW(&wc);
-    HWND w = CreateWindowExW(WS_EX_CONTROLPARENT | (bmp_path ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0), wc.lpszClassName, L"AquaDuo 設定", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-                             bmp_path ? -32000 : CW_USEDEFAULT, bmp_path ? -32000 : CW_USEDEFAULT, 400, 400, nullptr, nullptr, inst, nullptr);
+    HWND w = CreateWindowExW(WS_EX_CONTROLPARENT | (g_trial ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0), wc.lpszClassName, L"AquaDuo 設定", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN,
+                             g_trial ? -32000 : CW_USEDEFAULT, g_trial ? -32000 : CW_USEDEFAULT, 400, 400, nullptr, nullptr, inst, nullptr);
     if (!w) return 1;
     if (bmp_path) {
-        if (argc >= 5 && lstrcmpW(argv[4], L"sentence") == 0) { CheckDlgButton(w, kSentence, BST_CHECKED); update_apply(); }
-        if (argc >= 5 && lstrcmpW(argv[4], L"typing") == 0) { SendDlgItemMessageW(w, kEnglish, CB_SETCURSEL, 2, 0); update_apply(); }
+        for (int i = 5; i < argc; i++) if (lstrcmpW(argv[i], L"150") == 0) { const RECT at{-32000, -32000, -31000, -31000}; SendMessageW(w, WM_DPICHANGED, MAKEWPARAM(144, 144), (LPARAM)&at); }
+        for (int i = 5; i < argc; i++) if (lstrcmpW(argv[i], L"focus") == 0) for (auto& r : kPages[g_page].rows) if (r.id) { SendMessageW(w, WM_CHANGEUISTATE, MAKEWPARAM(UIS_CLEAR, UISF_HIDEFOCUS), 0); SetFocus(item(r.id + (r.options.empty() ? 0 : get(r, g_saved)))); break; }
         ShowWindow(w, SW_SHOWNOACTIVATE); UpdateWindow(w); HWND main = w;
-        if (argc >= 5 && lstrcmpW(argv[4], L"apps") == 0) { open_apps(true); w = g_apps; }
-        if (argc >= 5 && lstrcmpW(argv[4], L"memory") == 0) if (HWND h = open_memory_window({w, g_dark, back_color(), text_color(), g_dark ? kDarkList : GetSysColor(COLOR_WINDOW), argc >= 6 ? argv[5] : aqtip::memory_file_path(), nullptr}, true)) w = h;
+        if (lstrcmpW(what, L"apps") == 0) { open_apps(true); w = g_apps; }
+        if (lstrcmpW(what, L"memory") == 0) if (HWND h = open_memory_window({w, g_dark, back_color(), text_color(), field_color(), argc >= 6 ? argv[5] : aqtip::memory_file_path(), nullptr}, true)) w = h;
         MSG m; for (int i = 0; i < 20; i++) { while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(10); }
-        RECT r; GetWindowRect(w, &r); const int W = r.right - r.left, H = r.bottom - r.top;
-        HDC sdc = GetDC(nullptr), dc = CreateCompatibleDC(sdc); HBITMAP bmp = CreateCompatibleBitmap(sdc, W, H); HGDIOBJ old = SelectObject(dc, bmp);
-        PrintWindow(w, dc, PW_RENDERFULLCONTENT);
-        BITMAPINFOHEADER bi{sizeof bi, W, -H, 1, 32, BI_RGB}; std::vector<BYTE> px((size_t)W * H * 4);
-        GetDIBits(dc, bmp, 0, H, px.data(), (BITMAPINFO*)&bi, DIB_RGB_COLORS);
-        BITMAPFILEHEADER fh{0x4D42, (DWORD)(sizeof fh + sizeof bi + px.size()), 0, 0, sizeof fh + sizeof bi};
-        if (FILE* f = _wfopen(bmp_path, L"wb")) { fwrite(&fh, sizeof fh, 1, f); fwrite(&bi, sizeof bi, 1, f); fwrite(px.data(), 1, px.size(), f); fclose(f); }
-        SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); ReleaseDC(nullptr, sdc); DestroyWindow(main); return 0;
+        save_picture(w, bmp_path); DestroyWindow(main); return 0;
     }
-    ShowWindow(w, show); SetForegroundWindow(w);
+    if (trying) ShowWindow(w, SW_SHOWNOACTIVATE); else { ShowWindow(w, show); SetForegroundWindow(w); }
+    SetFocus(item(kNav));
     MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0)) { if (!IsDialogMessageW(w, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); } }
+    while (GetMessageW(&msg, nullptr, 0, 0)) { if (page_key(msg)) continue; if (!IsDialogMessageW(w, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); } }
     if (once) CloseHandle(once);
     return 0;
 }

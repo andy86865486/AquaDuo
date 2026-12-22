@@ -208,6 +208,20 @@ void CandidateWindow::draw(ID2D1RenderTarget* rt_) {
     if (rt_->EndDraw() == D2DERR_RECREATE_TARGET && rt_ == this->rt_) release(this->rt_);
 }
 
+bool CandidateWindow::picture(const aqtip::PanelView& v, UINT dpi, bool dark, std::vector<UINT32>* px, UINT* w, UINT* h) {
+    view_ = v; if (!view_.cands || view_.rows.empty() || !ensure_resources()) return false;
+    dpi_ = dpi; high_contrast_ = high_contrast(); dwm_border_ = true; dark_ = dark; text_max_w_ = 400; measure();
+    const float s = dpi / 96.f; const int W = (int)std::ceil(width_ * s), H = (int)std::ceil(height_ * s); const RECT all{0, 0, W, H};
+    BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, W, -H, 1, 32, BI_RGB}; void* bits = nullptr; bool ok = false;
+    HDC dc = CreateCompatibleDC(nullptr); HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); HGDIOBJ old = SelectObject(dc, bmp); ID2D1DCRenderTarget* rt = nullptr;
+    const auto how = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), (float)dpi, (float)dpi);
+    if (bmp && SUCCEEDED(d2d_->CreateDCRenderTarget(&how, &rt)) && SUCCEEDED(rt->BindDC(dc, &all))) {
+        draw(rt); GdiFlush(); px->assign((const UINT32*)bits, (const UINT32*)bits + (size_t)W * H); *w = (UINT)W; *h = (UINT)H; ok = true;
+    }
+    release(rt); SelectObject(dc, old); if (bmp) DeleteObject(bmp); DeleteDC(dc);
+    return ok;
+}
+
 bool CandidateWindow::render_png(const aqtip::PanelView& v, const wchar_t* path, UINT dpi, bool dark, int hover) {
     (void)hover;                                              // the highlight follows the pointer itself
     view_ = v; if (!view_.cands || view_.rows.empty() || !ensure_resources()) return false;
