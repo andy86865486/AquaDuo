@@ -5,6 +5,7 @@
 //
 // The engine keeps it because every app has to share what is learned, and a packaged app (Windows 11's Notepad) sees a
 // private copy of HKCU.  Learned words are in english_words.tsv in the state folder (word, times, last time; plain text).
+// A word typed once is only in memory, forgotten when the engine ends; the second time writes it to the file.
 // Nothing is read before the first question, which comes only when the setting is on; no thread, no timer.
 //
 // The messages (aquatype-ui-english/v1) are answered on the connection's own thread, never behind a decode and without
@@ -25,8 +26,8 @@ namespace aqw {
 class EnglishWords {
 public:
     static constexpr const char* schema = "aquatype-ui-english/v1";
-    static constexpr size_t own_letters = 2, common_letters = 3, min_word = 3, max_word = 64, max_own = 5000;
-    static constexpr int own_times = 2;                               // typed this often, a word is offered
+    static constexpr size_t own_letters = 2, common_letters = 3, min_word = 3, max_word = 64, max_own = 5000, max_once = 1000;
+    static constexpr int own_times = 2;                               // typed this often, a word is offered, and written to the file
 
     EnglishWords(std::wstring list, const std::wstring& state_dir) : list_(std::move(list)), own_path_(state_dir + L"\\english_words.tsv") {}
     std::optional<nlohmann::ordered_json> handle(const nlohmann::json& j);
@@ -45,7 +46,9 @@ private:
     std::wstring list_, own_path_; std::mutex m_; bool loaded_ = false;
     std::string text_; std::vector<Span> at_;                         // the common words, by how much they are used
     std::vector<uint32_t> order_;                                     // their places in at_, in alphabetical order (small letters)
-    std::unordered_map<std::string, Own> own_;                        // as the person wrote them
+    std::unordered_map<std::string, Own> own_;                        // as the person wrote them, typed own_times or more: what the file has
+    struct Once { int count = 0; uint64_t order = 0; };
+    std::unordered_map<std::string, Once> once_; uint64_t learned_ = 0;   // typed less often than that; the longest ago goes first
 };
 
 }  // namespace aqw

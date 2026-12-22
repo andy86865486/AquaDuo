@@ -63,7 +63,7 @@ void EnglishWords::load() {
         const std::string line = own.substr(at, end - at); at = end + 1;
         const size_t t1 = line.find('\t'), t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
         if (t2 == std::string::npos || !valid(line.substr(0, t1)) || own_.size() >= max_own) continue;
-        const int count = std::atoi(line.c_str() + t1 + 1); if (count > 0) own_[line.substr(0, t1)] = {std::min(count, 1000000), std::atoll(line.c_str() + t2 + 1)};
+        const int count = std::atoi(line.c_str() + t1 + 1); if (count >= own_times) own_[line.substr(0, t1)] = {std::min(count, 1000000), std::atoll(line.c_str() + t2 + 1)};
     }
     log("[engine] English words: " + std::to_string(at_.size()) + " listed, " + std::to_string(own_.size()) + " learned, read in "
         + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count()) + " ms");
@@ -73,7 +73,7 @@ std::string EnglishWords::find(const std::string& typed) const {
     if (typed.size() < own_letters) return {};
     const std::string* best = nullptr; Own most;
     for (const auto& [w, o] : own_)
-        if (o.count >= own_times && begins(w, typed) && worth(w, typed) && (!best || o.count > most.count || (o.count == most.count && (o.last > most.last || (o.last == most.last && w < *best))))) { best = &w; most = o; }
+        if (begins(w, typed) && worth(w, typed) && (!best || o.count > most.count || (o.count == most.count && (o.last > most.last || (o.last == most.last && w < *best))))) { best = &w; most = o; }
     if (best) return written(*best, typed);
     if (typed.size() < common_letters) return {};
     uint32_t rank = UINT32_MAX;
@@ -94,8 +94,13 @@ std::string EnglishWords::complete(const std::string& typed) {
 
 void EnglishWords::learn(const std::vector<std::string>& words, int64_t now) {
     std::lock_guard<std::mutex> g(m_); load(); bool changed = false;
-    for (const auto& w : words) if (valid(w)) { Own& o = own_[w]; o.count = std::min(o.count + 1, 1000000); o.last = now; changed = true; }
-    if (!changed) return;
+    for (const auto& w : words) if (valid(w)) {
+        if (auto it = own_.find(w); it != own_.end()) { it->second.count = std::min(it->second.count + 1, 1000000); it->second.last = now; changed = true; continue; }
+        Once& o = once_[w]; o.order = ++learned_;
+        if (++o.count >= own_times) { own_[w] = {o.count, now}; once_.erase(w); changed = true; }
+        else if (once_.size() > max_once) once_.erase(std::min_element(once_.begin(), once_.end(), [](const auto& a, const auto& b) { return a.second.order < b.second.order; }));
+    }
+    if (!changed) return;                                             // typed once so far: nothing is written
     while (own_.size() > max_own)                                     // full: the least typed goes, the longest ago first
         own_.erase(std::min_element(own_.begin(), own_.end(), [](const auto& a, const auto& b) { return a.second.count != b.second.count ? a.second.count < b.second.count : a.second.last < b.second.last; }));
     save();

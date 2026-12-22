@@ -386,6 +386,8 @@ int main(int argc, char** argv) {
     }
     // 英文補完 (spec §9.1).  今天, then 英 mode, unless a case says otherwise.
     now = "english";
+    const std::wstring own_file = state + L"\\english_words.tsv"; const std::string before_it = "Zwonce\t1\t5\nZwtwice\t2\t5\n";   // (an early build wrote words typed once, too)
+    if (!skipped()) if (FILE* f = _wfopen(own_file.c_str(), L"wb")) { std::fwrite(before_it.data(), 1, before_it.size(), f); std::fclose(f); }
     if (!skipped()) {   // what it adds to the engine's memory, once the list is read, and the CPU time of three idle seconds after
         auto memory = [&] { PROCESS_MEMORY_COUNTERS_EX m{}; m.cb = sizeof m; K32GetProcessMemoryInfo(pi.hProcess, (PROCESS_MEMORY_COUNTERS*)&m, sizeof m); return (double)m.PrivateUsage / 1048576; };
         auto cpu = [&] { FILETIME a, b, k, u; GetProcessTimes(pi.hProcess, &a, &b, &k, &u); auto t = [](FILETIME f) { return ((uint64_t)f.dwHighDateTime << 32 | f.dwLowDateTime) / 10000.0; }; return t(k) + t(u); };
@@ -396,7 +398,6 @@ int main(int argc, char** argv) {
         const bool ok = answered && after - before < 8 && used < 50; failed += !ok;
         std::printf("%s %-34s %.1f MB more (%.0f MB before), %.0f ms of CPU in 3 idle seconds\n", ok ? "ok  " : "FAIL", "補完: memory and idle CPU", after - before, before, used);
     }
-    const std::wstring own_file = state + L"\\english_words.tsv";
     auto own_words = [&] { std::string t; if (FILE* f = _wfopen(own_file.c_str(), L"rb")) { char b[65536]; t.assign(b, std::fread(b, 1, sizeof b, f)); std::fclose(f); } return t; };
     auto today = [](Composer& c) { completing(c); type(c, "rup wu0 "); c.shift_tapped(); };
     // another app: a connection of its own, the same engine
@@ -404,10 +405,11 @@ int main(int argc, char** argv) {
         completing(c2); type(c2, "rup wu0 "); c2.shift_tapped(); type_english(c2, english); press(c2, VK_RETURN); Sleep(80); return h2.committed; };
     auto offered = [&](const std::string& english, bool wanted = true) { RecordingHost h2; PipeEngine e2(pipe, EngineLaunch{}); Composer c2(h2, e2);
         completing(c2); type(c2, "rup wu0 "); c2.shift_tapped(); type_english(c2, english); const std::wstring s = suggestion(c2, wanted); press(c2, VK_ESCAPE); press(c2, VK_ESCAPE); return s; };
-    check("英文補完 off: nothing changes", [&](Composer& c, RecordingHost& h) { type(c, "rup wu0 "); c.shift_tapped(); type_english(c, "iph");
+    check("英文補完 off: nothing changes", [&](Composer& c, RecordingHost& h) { for (int i = 0; i < 2; i++) { c.set_ascii(false); type(c, "rup wu0 "); c.shift_tapped(); type_english(c, "iphq");
         if (!suggestion(c, false).empty() || c.panel_visible()) throw 1;
-        press(c, VK_TAB); press(c, VK_RIGHT); if (h.preedit != L"今天iph" || !c.composing()) throw 2;   // neither key does anything there
-        press(c, VK_RETURN); Sleep(80); if (GetFileAttributesW(own_file.c_str()) != INVALID_FILE_ATTRIBUTES) throw 3; }, L"今天iph");   // nor is anything learned
+        press(c, VK_TAB); press(c, VK_RIGHT); if (h.preedit != L"今天iphq" || !c.composing()) throw 2;   // neither key does anything there
+        press(c, VK_RETURN); Sleep(80); } if (own_words() != before_it) throw 3; }, L"今天iphq今天iphq");   // nor is anything learned, typed twice
+    check("補完: the file's words typed once are dropped", [&](Composer&, RecordingHost& h) { if (!offered("zwo", false).empty()) throw 1; h.committed = offered("zwt"); }, L"Zwtwice");
     check("補完: three letters for a common word", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "ip"); if (!suggestion(c, false).empty()) throw 1;
         type_english(c, "h"); const std::wstring s = suggestion(c); if (s != L"iPhone") { h.committed = L"suggested:" + s; return; }
         int o = 0, n = 0; if (h.preedit != L"今天iph" || !c.target_span(&o, &n) || o != 2 || n != 3) throw 2;   // only in the panel, which lines up with the word
@@ -428,16 +430,18 @@ int main(int argc, char** argv) {
         c.shift_tapped(); for (const char* t : {"Iph", "inf", "Inf", "tai", "Tai"}) { type_english(c, t); got += suggestion(c) + L" "; press(c, VK_ESCAPE); type_english(c, " "); }
         press(c, VK_ESCAPE); h.committed = got; }, L"iPhone INFORMATION iPhone information Information Taiwan Taiwan ");
     check("補完: one's own word, after two times", [&](Composer&, RecordingHost& h) { if (say("Zqorblax") != L"今天Zqorblax") throw 1; if (!offered("zqo", false).empty()) throw 2;
-        say("Zqorblax"); if (own_words().find("Zqorblax\t2\t") == std::string::npos) throw 3;
+        if (own_words().find("Zqorblax") != std::string::npos) throw 5;                                      // the first time: in memory only
+        say("Zqorblax"); if (own_words().find("Zqorblax\t2\t") == std::string::npos || own_words().find("Zwonce") != std::string::npos) throw 3;
         if (!offered("z", false).empty()) throw 4; h.committed = offered("zq"); }, L"Zqorblax");              // from another app, two letters
     check("補完: an address is one word", [&](Composer&, RecordingHost& h) { for (int i = 0; i < 2; i++) say("ming.w+x@example.tw."); if (own_words().find("ming.w+x@example.tw\t2\t") == std::string::npos) throw 1;
         h.committed = offered("mi") + L" " + offered("ming.w+x@e"); }, L"ming.w+x@example.tw ming.w+x@example.tw");
     check("補完: words followed by Chinese are learned", [&](Composer&, RecordingHost& h) {
         for (int i = 0; i < 2; i++) { RecordingHost h2; PipeEngine e2(pipe, EngineLaunch{}); Composer c2(h2, e2); completing(c2); type(c2, "rup wu0 "); c2.shift_tapped(); type_english(c2, "Quuxify and Quibbo"); c2.shift_tapped(); type(c2, "cl3"); press(c2, VK_RETURN); Sleep(80); if (h2.committed != L"今天Quuxify and Quibbo好") throw 1; }
         h.committed = offered("quu") + L" " + offered("qui"); }, L"Quuxify Quibbo");
-    check("補完: nothing in a password field", [&](Composer& c, RecordingHost& h) { for (int i = 0; i < 2; i++) say("Hunterpass", true); if (own_words().find("Hunterpass") != std::string::npos) throw 1;
+    check("補完: nothing in a password field", [&](Composer& c, RecordingHost& h) { for (int i = 0; i < 2; i++) say("Hunterpass", true); say("Hunterpass"); if (own_words().find("Hunterpass") != std::string::npos || !offered("hunterp", false).empty()) throw 1;   // elsewhere once: still its first time
         h.secure = true; today(c); type_english(c, "iph"); if (!suggestion(c, false).empty()) throw 2; press(c, VK_ESCAPE); }, L"");
-    check("補完: a shortcut's commit is not learned", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "Vexillar"); c.key(ctrl_key('A')); Sleep(80); if (own_words().find("Vexillar") != std::string::npos) throw 1; }, L"今天Vexillar");
+    check("補完: a shortcut's commit is not learned", [&](Composer& c, RecordingHost&) { for (int i = 0; i < 2; i++) { c.set_ascii(false); today(c); type_english(c, "Vexqillar"); c.key(ctrl_key('A')); Sleep(80); }
+        say("Vexqillar"); if (own_words().find("Vexqillar") != std::string::npos || !offered("vexq", false).empty()) throw 1; }, L"今天Vexqillar今天Vexqillar");
     check("補完: only the last word", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "my iph"); if (suggestion(c) != L"iPhone") throw 1; int o = 0, n = 0; if (!c.target_span(&o, &n) || o != 5 || n != 3) throw 2;
         press(c, VK_TAB); if (h.preedit != L"今天my iPhone") throw 3; type_english(c, " inf"); if (suggestion(c) != L"information") throw 4; press(c, VK_TAB); press(c, VK_RETURN); }, L"今天my iPhone information");
     check("補完: keypad digits, then a word", [&](Composer& c, RecordingHost& h) { completing(c); type(c, "rup wu0 "); press(c, VK_NUMPAD3); if (!suggestion(c, false).empty()) throw 1;
