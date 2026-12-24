@@ -79,8 +79,12 @@ endif()
 # AquaDuoSettings.exe: the settings window (right click on the taskbar's 中/英, or Windows Settings' 「選項」)
 if(NOT AQ_TIP_ONLY)
 add_executable(AquaDuoSettings WIN32 settings/settings_app.cpp settings/look.cpp settings/memory_window.cpp tip/memory_file.cpp tip/tsf/modemenu.cpp tip/tsf/candwin.cpp settings/settings_app.rc settings/settings_app.manifest tip/settings.cpp tip/compute.cpp tip/identity.cpp)
-target_include_directories(AquaDuoSettings PRIVATE tip)
+target_include_directories(AquaDuoSettings PRIVATE tip ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(AquaDuoSettings PRIVATE comctl32 advapi32 shell32 user32 gdi32 uxtheme dwmapi dxgi d2d1 dwrite windowscodecs ole32)
+# 「關於」's version, day and commit: build_info.h, brought up to date at every build
+add_custom_target(aq_build_info BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h
+  COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h -P ${CMAKE_CURRENT_SOURCE_DIR}/build_info.cmake VERBATIM)
+add_dependencies(AquaDuoSettings aq_build_info)
 if(MSVC)
   target_compile_options(AquaDuoSettings PRIVATE /O2 /utf-8 /EHsc /W3)
   set_property(TARGET AquaDuoSettings PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")

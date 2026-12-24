@@ -1,11 +1,13 @@
 // AquaDuoSettings.exe: the settings window.  Opened from the taskbar's 中/英 indicator (right click, 「設定…」) or from
-// Windows Settings' 「選項」 for the keyboard.  Eight pages by what one wants to do; a change is saved to
+// Windows Settings' 「選項」 for the keyboard.  Nine pages by what one wants to do; a change is saved to
 // HKCU\Software\AquaDuo (windows/tip/settings.h) and in use at once: the running text services are told to reread, and
 // the engine is restarted when a setting it reads at start has changed.  「效能」 also shows where the engine runs the
-// syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
+// syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).  「關於」 sets nothing: the
+// version, where AquaDuo comes from, and its licences.
 //
 // Every switch, choice and button is one of Windows' own buttons, only drawn here (draw_control, look.h), so the keyboard
 // and screen readers work as in any window.  What is not a control - titles, labels, notes - the window paints itself.
+#include "build_info.h"
 #include "compute.h"
 #include "identity.h"
 #include "look.h"
@@ -39,11 +41,11 @@ using aqtip::Settings;
 // A choice's buttons are its id and the ones after it.
 enum Id { kNav = 100, kStartMode = 200, kModeMemory = 210, kPunctStyle = 220, kEnglish = 230, kAccept = 240, kSize = 250, kTheme = 260, kCompute = 270, kWindowTheme = 280,
           kShiftLeft = 300, kShiftRight, kCaps, kSentence, kLexicon, kSpacePaging, kNumpadSelect, kEnEng, kAnAng, kRetroflex, kInitial, kBopomofo, kPunctCommit, kRememberPunct, kMixed,
-          kApps = 400, kMemory, kClear, kClearEnglish, kMeasure, kAppsText = 500, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
+          kApps = 400, kMemory, kClear, kClearEnglish, kMeasure, kLicenses, kProject, kAppsText = 500, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
 enum Timer { kRefreshTimer = 1, kEngineTimer };
 
-enum class Kind { Heading, Switch, Choice, Button, Devices, Preview };
+enum class Kind { Heading, Switch, Choice, Button, Devices, Preview, App, Info, Footer };   // the last three only paint
 // What a row needs to do anything: 整句直出 keeps its own punctuation, Space and digits, and has no 中英混打 in it (spec §6,
 // §9.3); two rows are only for 英文模式也補.  Without it the row is grey, and its note, which is not, says why.
 enum class Needs { Nothing, NotSentence, EnglishMode };
@@ -60,6 +62,8 @@ Row heading(const wchar_t* t) { return {Kind::Heading, 0, t}; }
 Row toggle(int id, bool Settings::*f, const wchar_t* t, const wchar_t* note = L"", Needs n = Needs::Nothing, const wchar_t* keys = nullptr) { return {Kind::Switch, id, t, note, n, f, keys}; }
 Row choice(int id, int Settings::*v, const wchar_t* t, std::vector<const wchar_t*> o, const wchar_t* note = L"", Needs n = Needs::Nothing) { return {Kind::Choice, id, t, note, n, nullptr, nullptr, std::move(o), v}; }
 Row button(int id, const wchar_t* t, const wchar_t* b, const wchar_t* note = L"", Needs n = Needs::Nothing) { return {Kind::Button, id, t, note, n, nullptr, nullptr, {}, nullptr, b}; }
+Row info(const wchar_t* t, const wchar_t* note) { return {Kind::Info, 0, t, note}; }
+Row footer(const wchar_t* t) { return {Kind::Footer, 0, t}; }
 const std::vector<Page> kPages = {
     {L"中英切換", {choice(kStartMode, nullptr, L"剛開始打字時", {L"中文", L"英文"}),
                    // 中英模式記憶 (windows/docs/input-mode-memory.md): Microsoft Bopomofo's way first, as the default
@@ -95,7 +99,17 @@ const std::vector<Page> kPages = {
                    button(kClearEnglish, L"忘記學過的英文單字", L"清除…", L"包括名字和 email，無法復原")}},
     {L"效能", {{Kind::Devices, kCompute, L"運算方式", L"", Needs::Nothing, nullptr, nullptr, {L"自動（建議）", L"CPU", L"顯示卡（GPU）"}, &Settings::compute_device},
                button(kMeasure, L"", L"重新量測…")}},
+    {L"關於", {{Kind::App},                                        // the icon, the version, who keeps it up
+               info(L"以 AquaType 為基礎修改，不是官方版本", L"AquaType 的作者是 Dio Hsieh；Windows 版最初由\n會意注音的作者 irisgameparadise 撰寫"),
+               button(kLicenses, L"授權聲明", L"查看…", L"語言模型僅限非商業用途，其他部分各有授權"),
+               button(kProject, L"專案網頁與回報問題", L"前往…", L"按下後用瀏覽器打開 GitHub"),
+               footer(L"AquaDuo 完全離線，不會傳送任何資料。")}},
 };
+// 「版本 0.1.0（2026-12-24 建置，416c5fc）」, from build_info.h; a + after the commit: built with changes that are not in it
+std::wstring version_text() {
+    const std::wstring commit = AQUADUO_COMMIT;
+    return std::wstring(L"版本 ") + AQUADUO_VERSION + L"（" + AQUADUO_BUILD_DATE + L" 建置" + (commit.empty() ? std::wstring() : L"，" + commit) + L"）";
+}
 int get(const Row& r, const Settings& s) { return r.value ? s.*r.value : s.start_english ? 1 : 0; }
 void set(const Row& r, Settings& s, int i) { if (r.value) s.*r.value = i; else s.start_english = i == 1; }
 
@@ -241,6 +255,9 @@ void layout() {
         switch (r.kind) {
             case Kind::Heading: { const bool first = g_placed.empty(); p.y = y += first ? 2.f : 16.f; p.h = 22; break; }
             case Kind::Preview: p.y = y += 14; p.h = kPreviewH; break;
+            case Kind::App: p.h = 94; break;                       // the icon and three lines beside it
+            case Kind::Info: p.h = 33 + look::measure(look::Face::Note, note, kWide).h + 10; break;
+            case Kind::Footer: p.y = y += 24; p.h = look::measure(look::Face::Note, r.text, kWide).h; break;
             case Kind::Devices: { p.h = 0;
                 for (int i = 0; i < 3; i++) { const float h = card_height(r, i); place(r.id + i, kLeft, y + p.h, kWide, h); p.h += h + 8; }
                 p.note_y = y + p.h + 2; p.h += 2 + look::measure(look::Face::Note, kComputeAlways, kWide).h + 6; break; }
@@ -285,6 +302,21 @@ const Preview& preview() {
     return g_preview;
 }
 
+// ---- 「關於」: the program's icon, `size` pixels square, on the page's color (Canvas::picture has no transparency)
+const std::vector<UINT32>& app_icon(int size) {
+    static std::vector<UINT32> px; static int had = 0; static COLORREF on = 0;
+    if (had == size && on == g_look.back && !px.empty()) return px;
+    px.clear(); had = size; on = g_look.back;
+    BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, size, -size, 1, 32, BI_RGB};
+    void* bits = nullptr; HDC dc = CreateCompatibleDC(nullptr); HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); HICON icon = nullptr;
+    if (bmp && SUCCEEDED(LoadIconWithScaleDown(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), size, size, &icon))) {
+        HGDIOBJ old = SelectObject(dc, bmp); const RECT r{0, 0, size, size}; FillRect(dc, &r, g_back); DrawIconEx(dc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL); GdiFlush();
+        px.assign((const UINT32*)bits, (const UINT32*)bits + (size_t)size * size); SelectObject(dc, old); DestroyIcon(icon);
+    }
+    if (bmp) DeleteObject(bmp); DeleteDC(dc);
+    return px;
+}
+
 // ---- painting
 using look::box; using look::Canvas; using look::Face;
 void paint(HDC dc) {
@@ -294,9 +326,20 @@ void paint(HDC dc) {
     c.text(Face::Title, kPages[g_page].name, box(kLeft, kTop, kWide, 30), g_look.text);
     for (size_t i = 0; i < g_placed.size(); i++) {
         const Placed& p = g_placed[i]; const Row& r = *p.row; const bool on = usable(r) || r.id == kMeasure; const COLORREF text = on ? g_look.text : g_look.disabled;
-        // a line under a row, but not under the last or above a heading
-        if (r.kind != Kind::Heading && r.kind != Kind::Preview && r.kind != Kind::Devices && i + 1 < g_placed.size() && g_placed[i + 1].row->kind != Kind::Heading) c.line(kLeft, kRight, p.y + p.h - 1, g_look.line);
+        // a line under a row, but not under the last or above a heading or the footer
+        if (r.kind != Kind::Heading && r.kind != Kind::Preview && r.kind != Kind::Devices && i + 1 < g_placed.size() && g_placed[i + 1].row->kind != Kind::Heading && g_placed[i + 1].row->kind != Kind::Footer) c.line(kLeft, kRight, p.y + p.h - 1, g_look.line);
         if (r.kind == Kind::Heading) c.text(Face::Head, r.text, box(kLeft, p.y, kWide, 20), g_look.note);
+        else if (r.kind == Kind::App) {
+            const int size = S(60); const std::vector<UINT32>& icon = app_icon(size);
+            if (!icon.empty()) c.picture(icon, size, size, D2D1::Point2F(kLeft, p.y + 13), 0);
+            const float x = kLeft + 74, w = kWide - 74;
+            c.text(Face::Name, L"AquaDuo", box(x, p.y + 9, w, 27), g_look.text);
+            c.text(Face::Note, version_text(), box(x, p.y + 39, w, 18), g_look.note);
+            c.text(Face::Note, L"修改與維護：andy86865486", box(x, p.y + 59, w, 18), g_look.note);
+        } else if (r.kind == Kind::Info) {
+            c.text(Face::Body, r.text, box(kLeft, p.y + 10, kWide, 21), text);
+            c.text(Face::Note, r.note, box(kLeft, p.y + 33, kWide, p.h - 33), g_look.note);
+        } else if (r.kind == Kind::Footer) c.text(Face::Note, r.text, box(kLeft, p.y, kWide, p.h), g_look.note);
         else if (r.kind == Kind::Devices) c.text(Face::Note, kComputeAlways, box(kLeft, p.note_y, kWide, 40), g_look.note);
         else if (r.kind == Kind::Preview) {
             c.fill(box(kLeft, p.y, kWide, p.h), 8, g_look.well); if (g_look.well == g_look.back) c.stroke(box(kLeft, p.y, kWide, p.h), 8, g_look.line);
@@ -460,6 +503,16 @@ void measured(DWORD code) {
     MessageBoxW(g_wnd, t.c_str(), L"重新量測", MB_ICONINFORMATION);
 }
 
+// ---- 「關於」's two buttons: the licences stage.ps1 puts beside the program, and the project's page.  Nothing else in
+// AquaDuo goes online, and this only when asked: in the person's own browser.
+void open_licenses() {
+    const std::wstring dir = exe_dir() + L"\\licenses";
+    const DWORD a = GetFileAttributesW(dir.c_str());
+    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) { MessageBoxW(g_wnd, (L"找不到授權聲明的資料夾：\n" + dir).c_str(), L"授權聲明", MB_ICONWARNING); return; }
+    ShellExecuteW(g_wnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+void open_project() { ShellExecuteW(g_wnd, L"open", L"https://github.com/andy86865486/AquaDuo", nullptr, nullptr, SW_SHOWNORMAL); }
+
 // ---- 「不補的程式」: the list, one file name on a line, with the programs that are open to add from
 HWND g_apps = nullptr;
 std::vector<std::wstring> app_lines(const std::wstring& t) {
@@ -590,6 +643,8 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
                 case kClear: clear_memory(); return 0;
                 case kClearEnglish: clear_english(); return 0;
                 case kMeasure: measure(); return 0;
+                case kLicenses: open_licenses(); return 0;
+                case kProject: open_project(); return 0;
             }
             return 0; }
         case WM_CLOSE: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } restart_engine(); DestroyWindow(w); return 0;
@@ -617,7 +672,7 @@ void save_picture(HWND w, const wchar_t* path) {
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     // To check the window without one on anyone's desktop, and without touching the settings in use or the engine (g_trial):
-    // --bmp FILE light|dark [1-8 [sentence|off|on|focus|150]... | apps | memory [FILE]]: a picture of a page, drawn off screen; sentence:
+    // --bmp FILE light|dark [1-9 [sentence|off|on|focus|150]... | apps | memory [FILE]]: a picture of a page, drawn off screen; sentence:
     //   with 整句直出 on, off: with 英文補完 off, on: with ㄣㄥ and 顯示卡 chosen, focus: as the keyboard's focus shows, 150: on a screen at 150%; apps: 不補的程式; memory:
     //   管理個人記憶, of FILE instead of the user's own
     // --try KEY: the window off screen, for a test to work it with messages; its settings are under HKCU\KEY
