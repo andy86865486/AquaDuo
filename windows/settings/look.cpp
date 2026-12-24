@@ -8,9 +8,9 @@ namespace look {
 namespace {
 constexpr COLORREF hex(UINT32 v) { return RGB((v >> 16) & 255, (v >> 8) & 255, v & 255); }
 constexpr Colors kLight = {hex(0xEEF2F4), hex(0xFFFFFF), hex(0x1F2B36), hex(0x5F6E7A), hex(0xA0ABB3), hex(0xE4E9EC), hex(0x7C8A95), hex(0x43586D), hex(0xFFFFFF),
-                           hex(0xD8E1E6), hex(0x1F2B36), hex(0xE9EEF1), hex(0xA9C3C7)};
-constexpr Colors kDark = {hex(0x1B2127), hex(0x232A31), hex(0xE8EDF0), hex(0x9DABB5), hex(0x66727C), hex(0x323B44), hex(0x8896A1), hex(0x8FB2B8), hex(0x17202A),
-                          hex(0x33404B), hex(0xE8EDF0), hex(0x1B2127), hex(0x4F6A72)};
+                           hex(0xD8E1E6), hex(0x1F2B36), hex(0xE9EEF1), hex(0xA9C1CC)};
+constexpr Colors kDark = {hex(0x1B2127), hex(0x232A31), hex(0xE8EDF0), hex(0x9DABB5), hex(0x66727C), hex(0x323B44), hex(0x8896A1), hex(0x8FAFBE), hex(0x17202A),
+                          hex(0x33404B), hex(0xE8EDF0), hex(0x1B2127), hex(0x4C6777)};
 
 struct Style { const wchar_t* family; float size, line; DWRITE_FONT_WEIGHT weight; };
 Style style(Face f) {

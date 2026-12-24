@@ -1,5 +1,5 @@
 // How the settings window looks: its colors and its drawing (Direct2D and DirectWrite, as the candidate window).  The
-// colors are the icon's, dark blue-grey and a pale blue-green, light or dark; under high contrast Windows' own.
+// colors are the icon's, dark blue-grey and a pale blue, light or dark; under high contrast Windows' own.
 #pragma once
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
