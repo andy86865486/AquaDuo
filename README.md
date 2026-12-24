@@ -6,7 +6,7 @@
 
 AquaDuo 是 Windows 10／11 的注音輸入法。即使按錯鍵，AquaDuo 也能判斷你想輸入的內容，列出正確的字詞。所有處理都在你的電腦上進行，不會連上網路。
 
-AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7153/AquaType) 為基礎，**不是 AquaType 官方版本**。**要找 Mac 版，請到 [dio7153/AquaType](https://github.com/dio7153/AquaType)。**
+AquaDuo 是 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7153/AquaType) 的**非官方修改版**。**要找 Mac 版，請到 [dio7153/AquaType](https://github.com/dio7153/AquaType)。**
 
 > AquaDuo is a Zhuyin (Bopomofo) input method for Windows, based on [AquaType](https://github.com/dio7153/AquaType) for Mac by Dio Hsieh. It is not an official AquaType release.
 
@@ -29,19 +29,19 @@ AquaDuo 以 Dio Hsieh 的 Mac 注音輸入法 [AquaType](https://github.com/dio7
 - **整句輸入：** 連續輸入整句注音，會一次列出完整的句子；也能按 Tab 分段選字。
 - **打對的字排在前面：** 候選先列模型認為最可能的兩個，接著就是跟你打的音完全相同的常用字詞，「對欸」「好耶」這類口語也打得出來。
 - **個人記憶：** 記住你選過的字詞，下次輸入時優先列出。
-- **CPU 或顯示卡都能跑：** 安裝時量測這台電腦用哪個快；沒在打字時不佔資源，全螢幕遊戲在前景時會自動降低負載。
-- **可以照微軟注音的習慣：** 標點符號、左右 Shift、中英模式和空白鍵翻頁都能調整。
+- **CPU 或顯示卡都能跑：** 安裝時量測這台電腦用哪個快；沒在打字時不佔資源，玩全螢幕遊戲時會自動少用資源。
+- **可改成微軟注音的操作習慣：** 標點符號、左右 Shift、中英模式和空白鍵翻頁都能調整。
 - **英文補完：** 打英文時提示單字（預設關）。
 
 ## 來源與致謝
 
 - **[AquaType](https://github.com/dio7153/AquaType)**，由 Dio Hsieh 開發。AquaDuo 的模型、詞庫和解碼方式都來自這個專案，這個 repo 也是從它 fork 出來的，保留了 Mac 版的原始碼。
-- **AquaType 的 Windows 版**最初由 [irisgameparadise](https://github.com/irisgameparadise) 撰寫，包括文字服務、設定視窗、C++ 引擎和 CPU 解碼器，2026 年 10 月[併入 AquaType](https://github.com/dio7153/AquaType/pull/3)。AquaDuo 從那裡接著開發，並參考了同一位作者的[會意注音 Huiyi](https://github.com/irisgameparadise/huiyi) 後來的安全性修正。
+- **AquaType 的 Windows 版**最初由 [irisgameparadise](https://github.com/irisgameparadise) 撰寫，包括文字服務、設定視窗、C++ 引擎和 CPU 解碼器，2026 年 10 月[併入 AquaType](https://github.com/dio7153/AquaType/pull/3)。AquaDuo 以此為基礎繼續開發，並參考了同一位作者的[會意注音 Huiyi](https://github.com/irisgameparadise/huiyi) 後來的安全性修正。
 - **[鼠鬚管（Squirrel）](https://github.com/rime/squirrel)** 與 [RIME](https://rime.im)，由佛振（Lotem）及貢獻者開發。
 - 詞庫、讀音、英文字表和執行元件的來源，請參閱 [windows/install/legal/NOTICE.txt](windows/install/legal/NOTICE.txt)。
 - [Claude Code](https://github.com/anthropics/claude-code)（Anthropic）協助撰寫程式碼與文件。
 
-AquaDuo 沒有經過上面各位作者背書。使用 AquaDuo 遇到的問題，請回報到[這裡的 Issues](https://github.com/andy86865486/AquaDuo/issues)，不要回報給他們。
+AquaDuo 未經上述作者認可。使用 AquaDuo 遇到的問題，請回報到[這裡的 Issues](https://github.com/andy86865486/AquaDuo/issues)，不要回報給他們。
 
 ## 授權
 

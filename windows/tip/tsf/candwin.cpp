@@ -129,7 +129,7 @@ void CandidateWindow::measure() {
         dw_->CreateTextLayout(C[idx].wtext.c_str(), (UINT32)C[idx].wtext.size(), text_fmt_, text_max_w_, 1000, &r.text);
         if (r.text) { DWRITE_TEXT_METRICS m{}; r.text->GetMetrics(&m); text_w_ = std::max(text_w_, std::min(text_max_w_, m.widthIncludingTrailingWhitespace)); r.height = std::max(row_min_h(), m.height + 2 * kRowPadV); }
         else r.height = row_min_h();
-        if (C[idx].memory || C[idx].forgotten) note_w_ = std::max(note_w_, C[idx].forgotten ? 36.f : 24.f);   // 「記憶」, 「已忘記」 at 12
+        if (C[idx].memory || C[idx].forgotten) note_w_ = std::max(note_w_, C[idx].forgotten ? 36.f : 24.f);   // 「記憶」, 「已刪除」 at 12
         if (view_.suggestion) { note_w_ = kTabW; IDWriteTextLayout* t = nullptr;   // the key's name: Tab, 空白鍵, →
             if (wcscmp(view_.key, L"Tab") != 0 && SUCCEEDED(dw_->CreateTextLayout(view_.key, (UINT32)wcslen(view_.key), note_fmt_, 200, 100, &t))) { DWRITE_TEXT_METRICS m{}; t->GetMetrics(&m); note_w_ = std::ceil(m.widthIncludingTrailingWhitespace); t->Release(); } }
         rows_.push_back(r);
@@ -202,7 +202,7 @@ void CandidateWindow::draw(ID2D1RenderTarget* rt_) {
         if (view_.suggestion) rt_->DrawText(view_.key, (UINT32)wcslen(view_.key), note_fmt_, D2D1::RectF(right - kWordPadR - note_w_, line_top, right - kWordPadR, line_top + line_h()), color(nc));
         else rt_->DrawText(num.c_str(), (UINT32)num.size(), num_fmt_, D2D1::RectF(num_l, line_top, num_l + kNumW, line_top + line_h()), color(nc));
         if (r.text) rt_->DrawTextLayout(D2D1::Point2F(text_l, line_top), r.text, color(tc));
-        if (const wchar_t* note = c.forgotten ? L"已忘記" : c.memory ? L"記憶" : nullptr) rt_->DrawText(note, (UINT32)wcslen(note), note_fmt_, D2D1::RectF(right - kRowPadR - note_w_, line_top, right - kRowPadR, line_top + line_h()), color(nc));
+        if (const wchar_t* note = c.forgotten ? L"已刪除" : c.memory ? L"記憶" : nullptr) rt_->DrawText(note, (UINT32)wcslen(note), note_fmt_, D2D1::RectF(right - kRowPadR - note_w_, line_top, right - kRowPadR, line_top + line_h()), color(nc));
     }
     b->Release();
     if (rt_->EndDraw() == D2DERR_RECREATE_TARGET && rt_ == this->rt_) release(this->rt_);

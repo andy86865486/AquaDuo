@@ -29,7 +29,7 @@ std::wstring search_text() {                     // as bopomofo is shown: no spa
 void show_count() {
     std::wstring t = L"共 " + std::to_wstring(g_rows.size()) + L" 筆";
     if (g_shown.size() != g_rows.size()) t = L"找到 " + std::to_wstring(g_shown.size()) + L" 筆，" + t;
-    if (!g_gone.empty()) t += L"；已刪 " + std::to_wstring(g_gone.size()) + L" 筆，按「確定」才生效";
+    if (!g_gone.empty()) t += L"；已刪除 " + std::to_wstring(g_gone.size()) + L" 筆，按「確定」後生效";
     SetDlgItemTextW(g_wnd, kCount, t.c_str());
     EnableWindow(item(kDelete), ListView_GetSelectedCount(item(kList)) > 0);
 }
@@ -62,7 +62,7 @@ void delete_selected() {
 }
 void accept() {
     if (!g_gone.empty()) {
-        if (!aqtip::remove_from_memory_file(g.file, g_gone)) { MessageBoxW(g_wnd, L"刪除沒有存成功：檔案正在使用中，請稍後再試。\n個人記憶沒有改變。", L"管理個人記憶", MB_ICONWARNING); return; }
+        if (!aqtip::remove_from_memory_file(g.file, g_gone)) { MessageBoxW(g_wnd, L"無法儲存刪除結果：檔案正在使用中，請稍後再試。\n個人記憶沒有改變。", L"管理個人記憶", MB_ICONWARNING); return; }
         if (g.written) g.written();
     }
     DestroyWindow(g_wnd);
@@ -100,7 +100,7 @@ void create(HWND w) {
     HWND e = make(L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, kSearch); SendMessageW(e, EM_SETCUEBANNER, TRUE, (LPARAM)L"字詞或注音"); SendMessageW(e, EM_SETLIMITTEXT, 100, 0);
     HWND l = make(WC_LISTVIEWW, L"", LVS_REPORT | LVS_OWNERDATA | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, kList);
     ListView_SetExtendedListViewStyle(l, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
-    int i = 0; for (const wchar_t* t : {L"字詞", L"按鍵", L"次數", L"最後使用"}) { LVCOLUMNW c{LVCF_TEXT | LVCF_WIDTH | LVCF_FMT}; c.pszText = (LPWSTR)t; c.cx = 80; c.fmt = i == kTimes ? LVCFMT_RIGHT : LVCFMT_LEFT; SendMessageW(l, LVM_INSERTCOLUMNW, i++, (LPARAM)&c); }   // (the macro is the ANSI one here)
+    int i = 0; for (const wchar_t* t : {L"字詞", L"按鍵", L"次數", L"上次使用"}) { LVCOLUMNW c{LVCF_TEXT | LVCF_WIDTH | LVCF_FMT}; c.pszText = (LPWSTR)t; c.cx = 80; c.fmt = i == kTimes ? LVCFMT_RIGHT : LVCFMT_LEFT; SendMessageW(l, LVM_INSERTCOLUMNW, i++, (LPARAM)&c); }   // (the macro is the ANSI one here)
     make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, kCount);
     make(L"BUTTON", L"刪除", BS_PUSHBUTTON | WS_TABSTOP, kDelete); make(L"BUTTON", L"確定", BS_PUSHBUTTON | WS_TABSTOP, kOk); make(L"BUTTON", L"取消", BS_PUSHBUTTON | WS_TABSTOP, kCancel);
     if (g.dark) {
