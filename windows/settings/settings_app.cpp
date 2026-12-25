@@ -1,11 +1,13 @@
 // AquaDuoSettings.exe: the settings window.  Opened from the taskbar's 中/英 indicator (right click, 「設定…」) or from
-// Windows Settings' 「選項」 for the keyboard.  Eight pages by what one wants to do; a change is saved to
+// Windows Settings' 「選項」 for the keyboard.  Nine pages by what one wants to do; a change is saved to
 // HKCU\Software\AquaDuo (windows/tip/settings.h) and in use at once: the running text services are told to reread, and
 // the engine is restarted when a setting it reads at start has changed.  「效能」 also shows where the engine runs the
-// syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).
+// syllable model and why, and measures the machine (windows/docs/compute-device-spec.md).  「關於」 sets nothing: the
+// version, where AquaDuo comes from, and its licences.
 //
 // Every switch, choice and button is one of Windows' own buttons, only drawn here (draw_control, look.h), so the keyboard
 // and screen readers work as in any window.  What is not a control - titles, labels, notes - the window paints itself.
+#include "build_info.h"
 #include "compute.h"
 #include "identity.h"
 #include "look.h"
@@ -39,13 +41,13 @@ using aqtip::Settings;
 // A choice's buttons are its id and the ones after it.
 enum Id { kNav = 100, kStartMode = 200, kModeMemory = 210, kPunctStyle = 220, kEnglish = 230, kAccept = 240, kSize = 250, kTheme = 260, kCompute = 270, kWindowTheme = 280,
           kShiftLeft = 300, kShiftRight, kCaps, kSentence, kLexicon, kSpacePaging, kNumpadSelect, kEnEng, kAnAng, kRetroflex, kInitial, kBopomofo, kPunctCommit, kRememberPunct, kMixed,
-          kApps = 400, kMemory, kClear, kClearEnglish, kMeasure, kAppsText = 500, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
+          kApps = 400, kMemory, kClear, kClearEnglish, kMeasure, kLicenses, kProject, kAppsText = 500, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
 enum Timer { kRefreshTimer = 1, kEngineTimer };
 
-enum class Kind { Heading, Switch, Choice, Button, Devices, Preview };
+enum class Kind { Heading, Switch, Choice, Button, Devices, Preview, App, Info, Footer };   // the last three only paint
 // What a row needs to do anything: 整句直出 keeps its own punctuation, Space and digits, and has no 中英混打 in it (spec §6,
-// §9.3); two rows are only for 英文模式也補.  Without it the row is grey, and its note, which is not, says why.
+// §9.3); two rows are only for 英文模式也用.  Without it the row is grey, and its note, which is not, says why.
 enum class Needs { Nothing, NotSentence, EnglishMode };
 struct Row {
     Kind kind; int id = 0; const wchar_t* text = L""; const wchar_t* note = L""; Needs needs = Needs::Nothing;
@@ -60,42 +62,54 @@ Row heading(const wchar_t* t) { return {Kind::Heading, 0, t}; }
 Row toggle(int id, bool Settings::*f, const wchar_t* t, const wchar_t* note = L"", Needs n = Needs::Nothing, const wchar_t* keys = nullptr) { return {Kind::Switch, id, t, note, n, f, keys}; }
 Row choice(int id, int Settings::*v, const wchar_t* t, std::vector<const wchar_t*> o, const wchar_t* note = L"", Needs n = Needs::Nothing) { return {Kind::Choice, id, t, note, n, nullptr, nullptr, std::move(o), v}; }
 Row button(int id, const wchar_t* t, const wchar_t* b, const wchar_t* note = L"", Needs n = Needs::Nothing) { return {Kind::Button, id, t, note, n, nullptr, nullptr, {}, nullptr, b}; }
+Row info(const wchar_t* t, const wchar_t* note) { return {Kind::Info, 0, t, note}; }
+Row footer(const wchar_t* t) { return {Kind::Footer, 0, t}; }
 const std::vector<Page> kPages = {
     {L"中英切換", {choice(kStartMode, nullptr, L"剛開始打字時", {L"中文", L"英文"}),
                    // 中英模式記憶 (windows/docs/input-mode-memory.md): Microsoft Bopomofo's way first, as the default
-                   choice(kModeMemory, &Settings::mode_memory, L"切換後記住", {L"每個程式各自", L"全部共用"}),
+                   choice(kModeMemory, &Settings::mode_memory, L"中英模式記憶", {L"各程式分開", L"所有程式共用"}),
                    toggle(kShiftLeft, &Settings::shift_left, L"單按左 Shift 切換"),
                    toggle(kShiftRight, &Settings::shift_right, L"單按右 Shift 切換"),
                    toggle(kCaps, &Settings::caps_english, L"CapsLock 亮著時打英文", L"關掉的話，CapsLock 不影響注音")}},
-    {L"選字", {toggle(kSentence, &Settings::sentence_preedit, L"整句直出", L"直接顯示整句；← → 回到某個字，↓ 改選"),
-               toggle(kLexicon, &Settings::lexicon_priority, L"常用詞優先", L"兩到四個字時，字典裡的詞排在模型猜的前面"),
-               toggle(kSpacePaging, &Settings::space_paging, L"空白鍵翻頁", L"打完音調後按空白鍵，換下一頁", Needs::NotSentence),
-               toggle(kNumpadSelect, &Settings::numpad_select, L"用數字小鍵盤選字", L"按 1～9 選候選；關掉的話，數字接在組字裡", Needs::NotSentence)}},
+    {L"選字", {toggle(kSentence, &Settings::sentence_preedit, L"整句直出", L"直接顯示整句；用 ← → 移到某個字，按 ↓ 改選"),
+               toggle(kLexicon, &Settings::lexicon_priority, L"常用詞優先", L"兩到四個字時，優先列出詞庫裡的詞"),
+               toggle(kSpacePaging, &Settings::space_paging, L"空白鍵翻頁", L"打完聲調後，按空白鍵換頁", Needs::NotSentence),
+               toggle(kNumpadSelect, &Settings::numpad_select, L"用數字小鍵盤選字", L"按 1～9 選字；關掉的話，數字會接在組字裡", Needs::NotSentence)}},
     {L"注音", {heading(L"唸起來分不清的音"),
                toggle(kEnEng, &Settings::fuzzy_en_eng, L"ㄣ、ㄥ 不分", L"打「因該」也會出現「應該」", Needs::Nothing, L"ㄣㄥ"),
                toggle(kAnAng, &Settings::fuzzy_an_ang, L"ㄢ、ㄤ 不分", L"", Needs::Nothing, L"ㄢㄤ"),
                toggle(kRetroflex, &Settings::fuzzy_retroflex, L"捲舌不分", L"ㄓㄗ、ㄔㄘ、ㄕㄙ", Needs::Nothing, L"ㄓㄗ"),
                heading(L"打出注音符號"),
                toggle(kInitial, &Settings::initial_symbol, L"聲母加空白鍵，直接打出符號", L"按ㄅ再按空白鍵，就是ㄅ"),
-               toggle(kBopomofo, &Settings::bopomofo_candidate, L"候選字最後附上注音", L"打完音後按 End 再按 Enter，就是注音本身")}},
-    {L"標點符號", {choice(kPunctStyle, &Settings::punctuation_style, L"符號打法", {L"Mac", L"Windows（微軟注音）"}, L"", Needs::NotSentence),
+               toggle(kBopomofo, &Settings::bopomofo_candidate, L"候選字最後附上注音", L"打完後按 End 再按 Enter，即可打出注音")}},
+    {L"標點符號", {choice(kPunctStyle, &Settings::punctuation_style, L"標點打法", {L"Mac", L"Windows（微軟注音）"}, L"", Needs::NotSentence),
                    toggle(kPunctCommit, &Settings::punctuation_commit, L"打標點時自動送出", L"只有，。？！；會送出，其他標點留在組字裡", Needs::NotSentence),
-                   toggle(kRememberPunct, &Settings::remember_punctuation, L"記住上次選的標點", L"從清單選過的，下次按同一個鍵直接打出", Needs::NotSentence)}},
+                   toggle(kRememberPunct, &Settings::remember_punctuation, L"記住上次選的標點", L"從清單選過後，下次按同一個鍵就直接打出", Needs::NotSentence)}},
     // 英文補完 (spec §9); its note follows the choice (english_note)
-    {L"英文", {choice(kEnglish, &Settings::english_completion, L"補完英文單字", {L"關", L"中文組字裡", L"英文模式也補"}),
-               choice(kAccept, &Settings::english_accept, L"英文模式的接受鍵", {L"Tab", L"空白鍵", L"只用 →"}, L"按 → 一定可以接受", Needs::EnglishMode),
-               button(kApps, L"不補的程式", L"編輯…", L"在這些程式裡，英文模式不補也不學", Needs::EnglishMode),
+    {L"英文", {choice(kEnglish, &Settings::english_completion, L"補完英文單字", {L"關", L"只在中文句子裡", L"英文模式也用"}),
+               choice(kAccept, &Settings::english_accept, L"英文模式接受建議的按鍵", {L"Tab", L"空白鍵", L"只用 →"}, L"按 → 一定能接受建議", Needs::EnglishMode),
+               button(kApps, L"排除的程式", L"編輯…", L"在這些程式裡，英文模式不提示、不記錄", Needs::EnglishMode),
                toggle(kMixed, &Settings::mixed_typing, L"中英混打（實驗性）", L"中文模式直接打英文，拼對才會變成英文；↓ 改回中文", Needs::NotSentence)}},
     {L"外觀", {choice(kSize, &Settings::candidate_size, L"候選字大小", {L"小", L"中", L"大"}),
                choice(kTheme, &Settings::candidate_theme, L"候選字配色", {L"淺色", L"深色", L"跟隨 Windows"}),
                {Kind::Preview},                                       // of the two above it
                choice(kWindowTheme, &Settings::window_theme, L"設定視窗配色", {L"淺色", L"深色", L"跟隨 Windows"})}},
-    {L"個人記憶", {button(kMemory, L"記住的選字", L"管理…", L"看記住了哪些字，刪掉不要的"),
-                   button(kClear, L"全部忘記", L"清除…", L"清除所有記住的選字，無法復原"),
-                   button(kClearEnglish, L"忘記學過的英文單字", L"清除…", L"包括名字和 email，無法復原")}},
+    {L"個人記憶", {button(kMemory, L"記住的選字", L"管理…", L"查看記住的字詞，刪除不需要的"),
+                   button(kClear, L"清除全部記憶", L"清除…", L"清除所有記住的選字，無法復原"),
+                   button(kClearEnglish, L"清除英文單字記憶", L"清除…", L"包括名字和 email，無法復原")}},
     {L"效能", {{Kind::Devices, kCompute, L"運算方式", L"", Needs::Nothing, nullptr, nullptr, {L"自動（建議）", L"CPU", L"顯示卡（GPU）"}, &Settings::compute_device},
                button(kMeasure, L"", L"重新量測…")}},
+    {L"關於", {{Kind::App},                                        // the icon, the version, who keeps it up
+               info(L"AquaType 的非官方修改版", L"AquaType 原作：Dio Hsieh\nWindows 版原作：irisgameparadise（會意注音作者）"),
+               button(kLicenses, L"授權聲明", L"查看…", L"模型僅供非商業使用，其他部分依各自的授權條款"),
+               button(kProject, L"專案網頁與問題回報", L"前往…", L"以瀏覽器開啟 GitHub"),
+               footer(L"AquaDuo 完全離線，不會傳送任何資料。")}},
 };
+// 「版本 0.1.0（2026-12-24，416c5fc）」, from build_info.h; a + after the commit: built with changes that are not in it
+std::wstring version_text() {
+    const std::wstring commit = AQUADUO_COMMIT;
+    return std::wstring(L"版本 ") + AQUADUO_VERSION + L"（" + AQUADUO_BUILD_DATE + (commit.empty() ? std::wstring() : L"，" + commit) + L"）";
+}
 int get(const Row& r, const Settings& s) { return r.value ? s.*r.value : s.start_english ? 1 : 0; }
 void set(const Row& r, Settings& s, int i) { if (r.value) s.*r.value = i; else s.start_english = i == 1; }
 
@@ -105,21 +119,21 @@ const wchar_t* compute_description(int i, bool chosen) {
     switch (i) {
         case aqtip::kComputeCpu:
             return !chosen ? L"近幾年的電腦最快，不佔用顯示卡。舊電腦會延遲。"
-                 : L"優點：近幾年的電腦上候選字最快；不佔用顯示卡。\n"
+                 : L"優點：在近幾年的電腦上，候選字出現得最快；不佔用顯示卡。\n"
                    L"缺點：舊電腦（大約 2015 年以前，或沒有 AVX2 的 CPU）會明顯延遲；打字時會短暫用到幾個 CPU 核心。\n"
-                   L"適合：近幾年的桌機或筆電；或是顯示卡要全力給遊戲、繪圖、影片處理的時候。";
+                   L"適合：近幾年的桌機或筆電；或是想把顯示卡留給遊戲、繪圖或影片處理時。";
         case aqtip::kComputeGpu:
-            return !chosen ? L"舊電腦也打得順。筆電會比較耗電，玩遊戲時要共用顯示卡。"
-                 : L"優點：舊電腦也打得順；CPU 用量大約少一半。\n"
-                   L"缺點：在新電腦上比 CPU 慢一點（每鍵約多 20～30 毫秒）；筆電每次打字都會叫醒獨立顯示卡，比較耗電；玩重度遊戲時要跟遊戲共用顯示卡。\n"
+            return !chosen ? L"舊電腦打字也很順。筆電會比較耗電，玩遊戲時要共用顯示卡。"
+                 : L"優點：舊電腦打字也很順；CPU 用量大約少一半。\n"
+                   L"缺點：在新電腦上比 CPU 慢一點（每鍵約多 20～30 毫秒）；筆電每次打字都會喚醒獨立顯示卡，比較耗電；玩重度遊戲時要跟遊戲共用顯示卡。\n"
                    L"適合：CPU 較舊、但有獨立顯示卡的桌機（例如 i5-3570 加 RX\u00A06500\u00A0XT）。";
         default:
             return !chosen ? L"照這台電腦量到的速度決定。不確定就選這個。"
                  : L"照量測到的這台電腦速度決定。CPU 夠快就用 CPU，不佔用顯示卡；不夠快而且有顯示卡，就改用顯示卡。"
-                   L"筆電用電池時不會叫醒獨立顯示卡。換了電腦零件，可以按「重新量測」。不確定的話選這個。";
+                   L"筆電用電池時不會喚醒獨立顯示卡。換了電腦零件，可以按「重新量測」。不確定的話選這個。";
     }
 }
-const wchar_t kComputeAlways[] = L"不論選哪個，沒在打字時都不佔資源；全螢幕遊戲在前景時，會自動降低負載。";
+const wchar_t kComputeAlways[] = L"不論選哪個，沒在打字時都不佔資源；玩全螢幕遊戲時，會自動少用資源。";
 std::wstring ms_text(int v) { return std::to_wstring(v) + L" 毫秒"; }
 std::wstring reason_text(aqtip::ComputeReason r, const aqtip::ComputeMeasure& m) {
     using R = aqtip::ComputeReason;
@@ -131,7 +145,7 @@ std::wstring reason_text(aqtip::ComputeReason r, const aqtip::ComputeMeasure& m)
         case R::AutoGpuFaster: return L"CPU 每鍵 " + ms_text(m.cpu_ms) + L"，顯示卡 " + ms_text(m.gpu_ms);
         case R::AutoCpuNoBetter: return m.gpu_ms > 0 ? L"CPU 每鍵 " + ms_text(m.cpu_ms) + L"，顯示卡 " + ms_text(m.gpu_ms) + L"，顯示卡沒有比較快"
                                                      : L"CPU 每鍵 " + ms_text(m.cpu_ms) + L"，找不到可用的顯示卡";
-        case R::AutoBattery: return L"用電池中，不叫醒顯示卡";
+        case R::AutoBattery: return L"用電池中，不喚醒顯示卡";
         case R::AutoGpuMissing: return L"找不到可用的顯示卡";
         default: return L"";
     }
@@ -152,20 +166,20 @@ std::wstring compute_status(int saved) {
 std::wstring measure_hint(int saved) {
     const aqtip::ComputeMeasure m = aqtip::ComputeMeasure::load();
     if (!m.valid) return L"還沒量測過這台電腦。";
-    if (m.hardware_changed()) return L"硬體變了，建議重新量測。";
+    if (m.hardware_changed()) return L"硬體有變更，建議重新量測。";
     if (saved == aqtip::kComputeAuto) return L"上次量測：" + m.date;     // its line has the numbers already
-    return L"上次量測：" + m.date + L"（CPU 每鍵 " + ms_text(m.cpu_ms) + L"，" + (m.gpu_ms > 0 ? L"顯示卡 " + ms_text(m.gpu_ms) : std::wstring(L"顯示卡不能用")) + L"）";
+    return L"上次量測：" + m.date + L"（CPU 每鍵 " + ms_text(m.cpu_ms) + L"，" + (m.gpu_ms > 0 ? L"顯示卡 " + ms_text(m.gpu_ms) : std::wstring(L"無法使用顯示卡")) + L"）";
 }
 
 const wchar_t* english_note(const Settings& s) {
     if (s.english_completion == 2) return L"英文模式中，游標後面沒有字時才顯示；會記住常打的字";
-    if (s.english_completion == 1 && s.sentence_preedit) return L"整句直出的組字裡沒有英文，只有「英文模式也補」有作用";
-    return L"打幾個字母就顯示猜的單字，按 Tab 或 → 接受；會記住常打的字";
+    if (s.english_completion == 1 && s.sentence_preedit) return L"開啟「整句直出」時，只有「英文模式也用」有效";
+    return L"打幾個字母就提示單字，按 Tab 或 → 接受；常打的字會記住";
 }
 
-HWND g_wnd = nullptr; HFONT g_font = nullptr; UINT g_dpi = 96;    // the font: for the windows of Windows' own controls (不補的程式)
+HWND g_wnd = nullptr; HFONT g_font = nullptr; UINT g_dpi = 96;    // the font: for the windows of Windows' own controls (排除的程式)
 Settings g_saved;                                // as shown, saved and in use
-std::optional<std::vector<std::wstring>> g_skip; // 不補的程式, as its window left it (none: the default list)
+std::optional<std::vector<std::wstring>> g_skip; // 排除的程式, as its window left it (none: the default list)
 int g_page = 0;
 bool g_measuring = false;                        // 「重新量測」 is running: the window stays open until it is done
 bool g_engine_due = false;                       // a setting the engine reads at start has changed: it is restarted in a moment, once for several changes
@@ -218,7 +232,7 @@ std::wstring row_text(const Row& r) { return r.id == kMeasure ? g_measuring ? L"
 std::wstring row_note(const Row& r) {
     if (r.id == kMeasure) return g_measuring ? L"" : measure_hint();
     if (r.id == kEnglish) return english_note(g_saved);
-    if (!usable(r)) return r.needs == Needs::NotSentence ? L"開著「整句直出」時用不到" : L"選「英文模式也補」時才用得到";
+    if (!usable(r)) return r.needs == Needs::NotSentence ? L"開著「整句直出」時用不到" : L"選「英文模式也用」時才有作用";
     return r.note;
 }
 
@@ -241,6 +255,9 @@ void layout() {
         switch (r.kind) {
             case Kind::Heading: { const bool first = g_placed.empty(); p.y = y += first ? 2.f : 16.f; p.h = 22; break; }
             case Kind::Preview: p.y = y += 14; p.h = kPreviewH; break;
+            case Kind::App: p.h = 94; break;                       // the icon and three lines beside it
+            case Kind::Info: p.h = 33 + look::measure(look::Face::Note, note, kWide).h + 10; break;
+            case Kind::Footer: p.y = y += 24; p.h = look::measure(look::Face::Note, r.text, kWide).h; break;
             case Kind::Devices: { p.h = 0;
                 for (int i = 0; i < 3; i++) { const float h = card_height(r, i); place(r.id + i, kLeft, y + p.h, kWide, h); p.h += h + 8; }
                 p.note_y = y + p.h + 2; p.h += 2 + look::measure(look::Face::Note, kComputeAlways, kWide).h + 6; break; }
@@ -285,6 +302,21 @@ const Preview& preview() {
     return g_preview;
 }
 
+// ---- 「關於」: the program's icon, `size` pixels square, on the page's color (Canvas::picture has no transparency)
+const std::vector<UINT32>& app_icon(int size) {
+    static std::vector<UINT32> px; static int had = 0; static COLORREF on = 0;
+    if (had == size && on == g_look.back && !px.empty()) return px;
+    px.clear(); had = size; on = g_look.back;
+    BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, size, -size, 1, 32, BI_RGB};
+    void* bits = nullptr; HDC dc = CreateCompatibleDC(nullptr); HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); HICON icon = nullptr;
+    if (bmp && SUCCEEDED(LoadIconWithScaleDown(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), size, size, &icon))) {
+        HGDIOBJ old = SelectObject(dc, bmp); const RECT r{0, 0, size, size}; FillRect(dc, &r, g_back); DrawIconEx(dc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL); GdiFlush();
+        px.assign((const UINT32*)bits, (const UINT32*)bits + (size_t)size * size); SelectObject(dc, old); DestroyIcon(icon);
+    }
+    if (bmp) DeleteObject(bmp); DeleteDC(dc);
+    return px;
+}
+
 // ---- painting
 using look::box; using look::Canvas; using look::Face;
 void paint(HDC dc) {
@@ -294,9 +326,20 @@ void paint(HDC dc) {
     c.text(Face::Title, kPages[g_page].name, box(kLeft, kTop, kWide, 30), g_look.text);
     for (size_t i = 0; i < g_placed.size(); i++) {
         const Placed& p = g_placed[i]; const Row& r = *p.row; const bool on = usable(r) || r.id == kMeasure; const COLORREF text = on ? g_look.text : g_look.disabled;
-        // a line under a row, but not under the last or above a heading
-        if (r.kind != Kind::Heading && r.kind != Kind::Preview && r.kind != Kind::Devices && i + 1 < g_placed.size() && g_placed[i + 1].row->kind != Kind::Heading) c.line(kLeft, kRight, p.y + p.h - 1, g_look.line);
+        // a line under a row, but not under the last or above a heading or the footer
+        if (r.kind != Kind::Heading && r.kind != Kind::Preview && r.kind != Kind::Devices && i + 1 < g_placed.size() && g_placed[i + 1].row->kind != Kind::Heading && g_placed[i + 1].row->kind != Kind::Footer) c.line(kLeft, kRight, p.y + p.h - 1, g_look.line);
         if (r.kind == Kind::Heading) c.text(Face::Head, r.text, box(kLeft, p.y, kWide, 20), g_look.note);
+        else if (r.kind == Kind::App) {
+            const int size = S(60); const std::vector<UINT32>& icon = app_icon(size);
+            if (!icon.empty()) c.picture(icon, size, size, D2D1::Point2F(kLeft, p.y + 13), 0);
+            const float x = kLeft + 74, w = kWide - 74;
+            c.text(Face::Name, L"AquaDuo", box(x, p.y + 9, w, 27), g_look.text);
+            c.text(Face::Note, version_text(), box(x, p.y + 39, w, 18), g_look.note);
+            c.text(Face::Note, L"作者：andy86865486", box(x, p.y + 59, w, 18), g_look.note);
+        } else if (r.kind == Kind::Info) {
+            c.text(Face::Body, r.text, box(kLeft, p.y + 10, kWide, 21), text);
+            c.text(Face::Note, r.note, box(kLeft, p.y + 33, kWide, p.h - 33), g_look.note);
+        } else if (r.kind == Kind::Footer) c.text(Face::Note, r.text, box(kLeft, p.y, kWide, p.h), g_look.note);
         else if (r.kind == Kind::Devices) c.text(Face::Note, kComputeAlways, box(kLeft, p.note_y, kWide, 40), g_look.note);
         else if (r.kind == Kind::Preview) {
             c.fill(box(kLeft, p.y, kWide, p.h), 8, g_look.well); if (g_look.well == g_look.back) c.stroke(box(kLeft, p.y, kWide, p.h), 8, g_look.line);
@@ -396,7 +439,7 @@ void restart_engine() { if (!g_engine_due) return; g_engine_due = false; KillTim
 // A control was used: saved, and every program told.  The engine waits a moment for the next change.
 void changed() {
     const Settings s = read_controls(); if (s == g_saved) return;
-    if (!s.save()) { write_controls(g_saved); g_skip = g_saved.english_skip; MessageBoxW(g_wnd, L"設定沒有存成功。", L"AquaDuo 設定", MB_ICONWARNING); return; }
+    if (!s.save()) { write_controls(g_saved); g_skip = g_saved.english_skip; MessageBoxW(g_wnd, L"設定儲存失敗。", L"AquaDuo 設定", MB_ICONWARNING); return; }
     const bool engine = s.fuzzy_en_eng != g_saved.fuzzy_en_eng || s.fuzzy_an_ang != g_saved.fuzzy_an_ang || s.fuzzy_retroflex != g_saved.fuzzy_retroflex || s.lexicon_priority != g_saved.lexicon_priority
                      || s.compute_device != g_saved.compute_device;
     const bool theme = s.window_theme != g_saved.window_theme; g_saved = s; if (theme) apply_theme();
@@ -416,10 +459,10 @@ void clear_learned(const wchar_t* name, const wchar_t* title, const wchar_t* que
     MessageBoxW(g_wnd, ok ? done : L"清除失敗：檔案正在使用中，請稍後再試。", title, ok ? MB_ICONINFORMATION : MB_ICONWARNING);
 }
 
-void clear_memory() { clear_learned(L"personal_memory.v2.tsv", L"清除個人記憶", L"清除後，AquaDuo 會忘記所有記住的選字，無法復原。\n確定要清除嗎？", L"個人記憶已清除。"); }
+void clear_memory() { clear_learned(L"personal_memory.v2.tsv", L"清除個人記憶", L"清除後，所有記住的字詞都會刪除，無法復原。\n確定要清除嗎？", L"個人記憶已清除。"); }
 // 「管理個人記憶」: the rows it takes out of the file are gone for the engine once it has read the file again
 void manage_memory() { open_memory_window({g_wnd, g_dark, back_color(), text_color(), field_color(), aqtip::memory_file_path(), [] { stop_engine(); start_engine(); }}); }
-void clear_english() { clear_learned(L"english_words.tsv", L"清除英文單字", L"清除後，AquaDuo 會忘記學過的所有英文單字，\n包括名字和 email，無法復原。\n確定要清除嗎？", L"學過的英文單字已清除。"); }
+void clear_english() { clear_learned(L"english_words.tsv", L"清除英文單字", L"清除後，記住的英文單字（包含人名和 email）\n都會刪除，無法復原。\n確定要清除嗎？", L"學過的英文單字已清除。"); }
 
 // ---- 「重新量測」 (spec §4.2): asks first, then stops the engine, runs AquaDuoEngine --command measure (it writes
 // HKCU\Software\AquaDuo\ComputeMeasure), starts the engine again, which reads it, and shows what it found
@@ -460,7 +503,23 @@ void measured(DWORD code) {
     MessageBoxW(g_wnd, t.c_str(), L"重新量測", MB_ICONINFORMATION);
 }
 
-// ---- 「不補的程式」: the list, one file name on a line, with the programs that are open to add from
+// ---- 「關於」's two buttons: the licences stage.ps1 puts beside the program, and the project's page.  Nothing else in
+// AquaDuo goes online, and this only when asked: in the person's own browser.  An elevated settings window (opened in an
+// elevated app) hands them to the Explorer that runs already, so that no browser starts as administrator from here.
+void open_outside(const std::wstring& what, const wchar_t* title) {
+    wchar_t windows[MAX_PATH]{}; GetWindowsDirectoryW(windows, MAX_PATH); const std::wstring explorer = std::wstring(windows) + L"\\explorer.exe", quoted = L"\"" + what + L"\"";
+    const HINSTANCE r = aqtip::may_start_engine() ? ShellExecuteW(g_wnd, L"open", what.c_str(), nullptr, nullptr, SW_SHOWNORMAL) : ShellExecuteW(g_wnd, L"open", explorer.c_str(), quoted.c_str(), nullptr, SW_SHOWNORMAL);
+    if ((INT_PTR)r <= 32) MessageBoxW(g_wnd, (L"無法開啟：\n" + what).c_str(), title, MB_ICONWARNING);
+}
+void open_licenses() {
+    const std::wstring dir = exe_dir() + L"\\licenses";
+    const DWORD a = GetFileAttributesW(dir.c_str());
+    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) { MessageBoxW(g_wnd, (L"找不到授權聲明的資料夾：\n" + dir).c_str(), L"授權聲明", MB_ICONWARNING); return; }
+    open_outside(dir, L"授權聲明");
+}
+void open_project() { open_outside(L"https://github.com/andy86865486/AquaDuo", L"專案網頁與問題回報"); }
+
+// ---- 「排除的程式」: the list, one file name on a line, with the programs that are open to add from
 HWND g_apps = nullptr;
 std::vector<std::wstring> app_lines(const std::wstring& t) {
     std::vector<std::wstring> out;
@@ -497,7 +556,7 @@ void add_program() {
     const auto open = open_programs(); std::vector<std::wstring> list = apps_shown(), text(open.size()); std::vector<aqtsf::MenuEntry> menu;
     for (size_t i = 0; i < open.size(); i++) if (std::none_of(list.begin(), list.end(), [&](auto& o) { return _wcsicmp(o.c_str(), open[i].first.c_str()) == 0; })) {
         text[i] = open[i].first + L"（" + open[i].second + L"）"; menu.push_back({(UINT)i + 1, text[i].c_str()}); }
-    const UINT none = (UINT)open.size() + 1; if (menu.empty()) menu.push_back({none, L"開著的程式都已經在清單裡"});
+    const UINT none = (UINT)open.size() + 1; if (menu.empty()) menu.push_back({none, L"執行中的程式都在清單裡了"});
     RECT r; GetWindowRect(GetDlgItem(g_apps, kAppsAdd), &r);
     const UINT i = aqtsf::show_mode_menu(menu, POINT{r.left, r.bottom}, TPM_LEFTALIGN | TPM_TOPALIGN, g_dark);   // the taskbar indicator's menu, light or dark as this window
     SetForegroundWindow(g_apps); SetFocus(GetDlgItem(g_apps, kAppsAdd));
@@ -525,15 +584,15 @@ void open_apps(bool off_screen = false) {
     static const ATOM cls = [] { WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = apps_proc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = L"AquaDuoSkipApps"; wc.hCursor = LoadCursor(nullptr, IDC_ARROW); return RegisterClassExW(&wc); }(); (void)cls;
     const int w = 400, h = 420, m = 16; RECT r{0, 0, S(w), S(h)}, o; const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU, more = WS_EX_CONTROLPARENT | WS_EX_DLGMODALFRAME;
     AdjustWindowRectExForDpi(&r, style, FALSE, more, g_dpi); GetWindowRect(g_wnd, &o); const int W = r.right - r.left, H = r.bottom - r.top;
-    g_apps = CreateWindowExW(more, L"AquaDuoSkipApps", L"不補的程式", style, off_screen ? -32000 : o.left + (o.right - o.left - W) / 2, off_screen ? -32000 : o.top + (o.bottom - o.top - H) / 2, W, H, g_wnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+    g_apps = CreateWindowExW(more, L"AquaDuoSkipApps", L"排除的程式", style, off_screen ? -32000 : o.left + (o.right - o.left - W) / 2, off_screen ? -32000 : o.top + (o.bottom - o.top - H) / 2, W, H, g_wnd, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!g_apps) return;
     SetClassLongPtrW(g_apps, GCLP_HBRBACKGROUND, (LONG_PTR)g_back); const BOOL dark = g_dark; DwmSetWindowAttribute(g_apps, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
     auto make = [&](const wchar_t* c, const wchar_t* text, DWORD st, int id, int x, int y, int cw, int ch) { HWND k = CreateWindowExW(0, c, text, WS_CHILD | WS_VISIBLE | st, S(x), S(y), S(cw), S(ch), g_apps, (HMENU)(INT_PTR)id, nullptr, nullptr);
         SendMessageW(k, WM_SETFONT, (WPARAM)g_font, FALSE); if (g_dark && id > 0) SetWindowTheme(k, L"DarkMode_Explorer", nullptr); return k; };
-    make(L"STATIC", L"在這些程式裡，英文模式不補也不學。\n一行一個程式的檔名，例如 notepad.exe。", SS_LEFT, -1, m, m, w - 2 * m, 40);
+    make(L"STATIC", L"在這些程式裡，英文模式不提示、不記錄。\n一行一個程式的檔名，例如 notepad.exe。", SS_LEFT, -1, m, m, w - 2 * m, 40);
     HWND e = make(L"EDIT", app_text(g_skip ? *g_skip : Settings::skip_apps_default()).c_str(), ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_BORDER | WS_TABSTOP, kAppsText, m, m + 46, w - 2 * m, h - 46 - 2 * m - 2 * (kButtonH + 10));
     const int y1 = h - m - 2 * kButtonH - 10, y2 = h - m - kButtonH;
-    make(L"BUTTON", L"加入開著的程式…", BS_PUSHBUTTON | WS_TABSTOP, kAppsAdd, m, y1, 140, kButtonH); make(L"BUTTON", L"還原預設清單", BS_PUSHBUTTON | WS_TABSTOP, kAppsDefault, m + 148, y1, 120, kButtonH);
+    make(L"BUTTON", L"加入執行中的程式…", BS_PUSHBUTTON | WS_TABSTOP, kAppsAdd, m, y1, 140, kButtonH); make(L"BUTTON", L"還原預設清單", BS_PUSHBUTTON | WS_TABSTOP, kAppsDefault, m + 148, y1, 120, kButtonH);
     make(L"BUTTON", L"確定", BS_DEFPUSHBUTTON | WS_TABSTOP, kAppsOk, w - m - 2 * kButtonW - 8, y2, kButtonW, kButtonH); make(L"BUTTON", L"取消", BS_PUSHBUTTON | WS_TABSTOP, kAppsCancel, w - m - kButtonW, y2, kButtonW, kButtonH);
     if (off_screen) { ShowWindow(g_apps, SW_SHOWNOACTIVATE); return; }
     EnableWindow(g_wnd, FALSE); ShowWindow(g_apps, SW_SHOW); SetFocus(e); SendMessageW(e, EM_SETSEL, 0, 0);
@@ -590,6 +649,8 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
                 case kClear: clear_memory(); return 0;
                 case kClearEnglish: clear_english(); return 0;
                 case kMeasure: measure(); return 0;
+                case kLicenses: open_licenses(); return 0;
+                case kProject: open_project(); return 0;
             }
             return 0; }
         case WM_CLOSE: if (g_measuring) { MessageBeep(MB_ICONWARNING); return 0; } restart_engine(); DestroyWindow(w); return 0;
@@ -617,8 +678,8 @@ void save_picture(HWND w, const wchar_t* path) {
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     // To check the window without one on anyone's desktop, and without touching the settings in use or the engine (g_trial):
-    // --bmp FILE light|dark [1-8 [sentence|off|on|focus|150]... | apps | memory [FILE]]: a picture of a page, drawn off screen; sentence:
-    //   with 整句直出 on, off: with 英文補完 off, on: with ㄣㄥ and 顯示卡 chosen, focus: as the keyboard's focus shows, 150: on a screen at 150%; apps: 不補的程式; memory:
+    // --bmp FILE light|dark [1-9 [sentence|off|on|focus|150]... | apps | memory [FILE]]: a picture of a page, drawn off screen; sentence:
+    //   with 整句直出 on, off: with 英文補完 off, on: with ㄣㄥ and 顯示卡 chosen, focus: as the keyboard's focus shows, 150: on a screen at 150%; apps: 排除的程式; memory:
     //   管理個人記憶, of FILE instead of the user's own
     // --try KEY: the window off screen, for a test to work it with messages; its settings are under HKCU\KEY
     int argc = 0; LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);

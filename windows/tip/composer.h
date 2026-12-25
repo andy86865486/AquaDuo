@@ -31,7 +31,7 @@ struct Candidate {
     std::optional<int> consumed;     // keys it accounts for; nullopt = all of them
     int group = 0;                   // 0 sentences, 1 words, 2 characters, 3 the bopomofo itself
     bool memory = false;             // shown with the 「記憶」 note
-    bool forgotten = false;          // right-clicked: no longer remembered; grey, with 「已忘記」, still there to be picked (and remembered again)
+    bool forgotten = false;          // right-clicked: no longer remembered; grey, with 「已刪除」, still there to be picked (and remembered again)
     std::string forget_id;           // the forget sent for it, which another right click undoes
     bool forget_pending = false;     // ... not answered yet: nothing shows until the engine has done it
     bool english = false;            // 中英混打: the letters at the end of the keys as English (the Chinese before them stays as it was)

@@ -83,7 +83,7 @@ Name: "zh_TW"; MessagesFile: "inno\ChineseTraditional.isl"
 
 [Messages]
 ; Inno's messages know [name] and [name/ver] but not [ver]: the version is put in by the preprocessor.
-WelcomeLabel2=AquaDuo 是 Windows 的注音輸入法，使用標準注音鍵盤（大千式）。輸入一整句注音後，AquaDuo 會用在這台電腦上執行的語言模型轉換成中文；按錯鍵時，候選中也會列出修正後的句子。%n%n系統需求：64 位元的 Windows 10 或 Windows 11。CPU 有 AVX2 的話最順；比較舊的 CPU 可以改用顯示卡，安裝的最後會量測這台電腦該用哪個。%n%n隱私權：AquaDuo 完全離線，只在這台電腦上執行，不會連線到網際網路，也不會傳送任何資料。你送出的字詞會連同當時按下的按鍵、次數和時間記錄在這台電腦上，稱為「個人記憶」，用來調整候選的順序。%n%n這是 AquaDuo {#AppVersion} 測試版，以 AquaType 為基礎修改而成，不是 AquaType 官方版本。
+WelcomeLabel2=AquaDuo 是 Windows 的注音輸入法，使用標準注音鍵盤（大千式）。輸入一整句注音後，AquaDuo 會用這台電腦上的語言模型轉成中文；按錯鍵時，候選中也會列出修正後的句子。%n%n系統需求：64 位元的 Windows 10 或 Windows 11。CPU 有 AVX2 的話最順；比較舊的 CPU 可以改用顯示卡，安裝的最後會量測這台電腦該用哪個。%n%n隱私權：AquaDuo 完全離線，只在這台電腦上執行，不會連線到網際網路，也不會傳送任何資料。你送出的字詞會連同當時按下的按鍵、次數和時間記錄在這台電腦上，稱為「個人記憶」，用來調整候選的順序。%n%n這是 AquaDuo {#AppVersion} 測試版，是 AquaType 的非官方修改版。
 LicenseLabel=安裝前請閱讀以下授權合約。
 LicenseLabel3=請閱讀以下授權合約。選「我同意」後，才能按一下 [安裝]。
 FinishedHeadingLabel=AquaDuo 安裝完成
@@ -505,7 +505,7 @@ end;
 
 procedure InitializeWizard;
 begin
-  MeasurePage := CreateCustomPage(wpInfoAfter, '量測這台電腦', '讓運算方式「自動」知道這台電腦該用 CPU 還是顯示卡');
+  MeasurePage := CreateCustomPage(wpInfoAfter, '量測這台電腦', '檢查這台電腦適合用 CPU 還是顯示卡');
 
   MeasureIntro := TNewStaticText.Create(MeasurePage);
   MeasureIntro.Parent := MeasurePage.Surface;
@@ -669,7 +669,7 @@ begin
       if LastGpu > 0 then
         MeasureNote.Caption := MeasureNote.Caption + '顯示卡 ' + Ms(LastGpu) + '）。'
       else
-        MeasureNote.Caption := MeasureNote.Caption + '顯示卡不能用）。';
+        MeasureNote.Caption := MeasureNote.Caption + '無法使用顯示卡）。';
       MeasureNote.Caption := MeasureNote.Caption + '這台電腦的硬體沒有變，不必重新量測。' + #13#10#13#10;
     end else if StatusRead and Measured then
       MeasureNote.Caption := '上次量測（' + LastDate + '）之後，這台電腦的 CPU 或顯示卡換了，建議重新量測。' + #13#10#13#10;
@@ -682,7 +682,7 @@ begin
       if StatusRead and Measured then
         Conclusion := Recommendation(LastChoice, LastCpu, LastGpu) + '（上次量測，' + LastDate + '）。' + SettingReminder
       else
-        Conclusion := '沒有量測。之後可以在 AquaDuo 設定的「效能」按「重新量測」；在那之前，運算方式「自動」先照預設的規則選。';
+        Conclusion := '沒有量測。之後可以在 AquaDuo 設定的「效能」按「重新量測」；在那之前，「自動」會依預設規則選擇。';
     end;
     Text := Conclusion + #13#10#13#10 +
       '開始使用：按 Win＋空白鍵切換輸入法，選「AquaDuo 注音」。';
@@ -691,7 +691,7 @@ begin
     else
       Text := Text + #13#10 + '已經開著的程式可能要關掉再打開，才會出現 AquaDuo；清單裡還沒有的話，請登出再重新登入。';
     if UserStepsCode = 3 then
-      Text := Text + #13#10#13#10 + '沒能把 AquaDuo 注音加到鍵盤清單：請在 Windows 設定的「時間與語言」，從中文（台灣）的語言選項加入鍵盤。'
+      Text := Text + #13#10#13#10 + '無法將「AquaDuo 注音」加入鍵盤清單：請在 Windows 設定的「時間與語言」，從中文（台灣）的語言選項加入鍵盤。'
     else if UserStepsCode <> 0 then
       Text := Text + #13#10#13#10 + '這個帳號的設定沒有完成（代碼 ' + IntToStr(UserStepsCode) + '）：鍵盤清單裡沒有 AquaDuo 的話，請在 Windows 設定的「時間與語言」，從中文（台灣）的語言選項加入鍵盤。';
     Text := Text + #13#10#13#10 + '設定：開始功能表的「AquaDuo 設定」，或在工作列的「中／英」上按右鍵。';

@@ -20,7 +20,7 @@ int wmain(int argc, wchar_t** argv) {
         w.render_png(v, n.c_str(), dpi, dark);
     }
     aqtip::PanelView l; l.cands = &longl; l.rows = {0, 1, 2, 3}; l.highlighted = 0; w.render_png(l, (out + L"\\cand-long-light.png").c_str(), 96, false, 3);
-    std::vector<aqtip::Candidate> forgot = list; forgot[0].memory = true; forgot[1].memory = false; forgot[1].forgotten = true;   // right-clicked: 「已忘記」
+    std::vector<aqtip::Candidate> forgot = list; forgot[0].memory = true; forgot[1].memory = false; forgot[1].forgotten = true;   // right-clicked: 「已刪除」
     aqtip::PanelView f = v; f.cands = &forgot; w.render_png(f, (out + L"\\cand-forgotten-light.png").c_str(), 192, false); w.render_png(f, (out + L"\\cand-forgotten-dark.png").c_str(), 192, true);
     f.highlighted = 1; w.render_png(f, (out + L"\\cand-forgotten-picked-light.png").c_str(), 192, false);
     aqtip::PanelView it = v; it.interim = true; w.render_png(it, (out + L"\\cand-interim-light.png").c_str(), 96, false);

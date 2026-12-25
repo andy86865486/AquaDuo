@@ -36,6 +36,10 @@ $head = try { (& git -C $repo rev-parse --short HEAD 2>$null) } catch { $null }
 if (-not $head) { Write-Warning "git cannot say this tree's commit; the decoder is $decoderVersion" }
 elseif ($decoderVersion -notlike "$head-cpu+*") { Write-Warning "the staged decoder is $decoderVersion, not this tree's commit $head with no changes (commit, then rebuild $Build)" }
 else { "decoder $decoderVersion" }
+# 「關於」 names the commit the settings program was compiled at (build_info.cmake; with a + if there were changes)
+$settingsText = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes("$staged\AquaDuoSettings.exe"))
+$head7 = try { (& git -C $repo rev-parse --short=7 HEAD 2>$null) } catch { $null }
+if ($head7 -and -not $settingsText.Contains("$head7`0")) { Write-Warning "the staged settings program does not name this tree's commit $head7 with no changes (commit, then rebuild $Build)" }
 
 $setup = "$out\AquaDuo-$version-Setup.exe"
 if (Test-Path $setup) { Remove-Item $setup -Force }

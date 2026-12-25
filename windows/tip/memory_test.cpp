@@ -65,7 +65,7 @@ static void window_cases(const std::wstring& dir) {
     auto status = [](HWND w) { wchar_t t[200] = L""; GetDlgItemTextW(w, kCount, t, 200); return std::wstring(t); };
     auto title = [](HWND w, int col) { wchar_t t[40] = L""; LVCOLUMNW c{LVCF_TEXT}; c.pszText = t; c.cchTextMax = 40; SendDlgItemMessageW(w, kList, LVM_GETCOLUMNW, col, (LPARAM)&c); return std::wstring(t); };
     auto sort = [](HWND w, int col) { NMLISTVIEW n{}; n.hdr = {GetDlgItem(w, kList), kList, (UINT)LVN_COLUMNCLICK}; n.iSubItem = col; SendMessageW(w, WM_NOTIFY, kList, (LPARAM)&n); };
-    HWND w = open(); ok(w && count(w) == 3 && title(w, 0) == L"字詞" && title(w, 3) == L"最後使用" && cell(w, 0, 0) == L"到" && cell(w, 0, 1) == L"ㄉㄠˋ" && cell(w, 0, 2) == L"2.5" && cell(w, 2, 0) == L"會意", "window: the rows, the newest first");
+    HWND w = open(); ok(w && count(w) == 3 && title(w, 0) == L"字詞" && title(w, 3) == L"上次使用" && cell(w, 0, 0) == L"到" && cell(w, 0, 1) == L"ㄉㄠˋ" && cell(w, 0, 2) == L"2.5" && cell(w, 2, 0) == L"會意", "window: the rows, the newest first");
     ok(!IsWindowEnabled(GetDlgItem(w, kDelete)), "window: nothing chosen, nothing to delete");
     sort(w, 2); ok(cell(w, 0, 0) == L"會意" && cell(w, 2, 0) == L"會議", "window: by times, the most first"); sort(w, 2); ok(cell(w, 0, 0) == L"會議", "window: and the other way round");
     SetDlgItemTextW(w, kSearch, L"ㄏㄨㄟˋ"); ok(count(w) == 2 && status(w) == L"找到 2 筆，共 3 筆", "window: searched by bopomofo"); SetDlgItemTextW(w, kSearch, L"議"); ok(count(w) == 1 && cell(w, 0, 0) == L"會議", "window: searched by text");

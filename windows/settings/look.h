@@ -21,7 +21,7 @@ struct Colors {
 };
 Colors colors(bool dark);                // looks at Windows' high contrast each time
 
-enum class Face { Body, BodyBold, Note, Title, Head, Choice, Key };
+enum class Face { Body, BodyBold, Note, Title, Head, Choice, Key, Name };   // Name: AquaDuo, on 「關於」
 enum class Align { Left, Centre };
 
 struct Size { float w, h; };

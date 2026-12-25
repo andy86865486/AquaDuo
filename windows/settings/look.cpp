@@ -22,6 +22,7 @@ Style style(Face f) {
         case Face::Head: return {ui, 13, 19, DWRITE_FONT_WEIGHT_BOLD};
         case Face::Choice: return {ui, 14, 20, DWRITE_FONT_WEIGHT_NORMAL};
         case Face::Key: return {ui, 14, 20, DWRITE_FONT_WEIGHT_BOLD};
+        case Face::Name: return {ui, 19, 27, DWRITE_FONT_WEIGHT_BOLD};
         default: return {ui, 15, 21, DWRITE_FONT_WEIGHT_NORMAL};
     }
 }

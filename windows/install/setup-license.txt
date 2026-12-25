@@ -3,7 +3,7 @@
 請閱讀以下條款。按「我同意」，表示你同意這些條款，才能安裝 AquaDuo。第三條是 Microsoft 要求每位使用者都要同意的條款，只適用於該條所列的 Microsoft 元件；其他各條說明 AquaDuo 各部分的授權，不會限制那些授權給你的權利。
 
 一、AquaDuo 的組成和授權
-AquaDuo 以 Dio Hsieh 的 AquaType 為基礎修改而成，不是 AquaType 官方版本；其中的 Windows 版最初由 irisgameparadise 撰寫。AquaDuo 由下列元件組成，各元件依其授權條款提供。各授權條款的全文和完整出處說明，位於安裝後 AquaDuo 資料夾中的「licenses」。
+AquaDuo 是 AquaType（作者 Dio Hsieh）的非官方修改版；Windows 版原作者是 irisgameparadise。AquaDuo 由下列元件組成，各元件依其授權條款提供。各授權條款的全文和完整出處說明，位於安裝後 AquaDuo 資料夾中的「licenses」。
 ・文字服務與設定視窗：衍生自鼠鬚管（Squirrel，著作權屬於佛振及鼠鬚管貢獻者），依 GNU 通用公共授權條款第 3 版（GPL-3.0）提供。每個版本都會公開完整原始碼。
 ・引擎與解碼器：依 Apache License 2.0 提供。
 ・ONNX Runtime 和它的 WebGPU 元件（Microsoft）：依 MIT License 提供。
