@@ -11,7 +11,7 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 程式在哪裡：
 - `windows/install/AquaDuo.iss`：Inno Setup 腳本（頁面、安裝、量測、移除）。
 - `windows/install/build_setup.ps1`：打包的人執行，先跑 `stage.ps1`，再跑 Inno Setup 的編譯器 `ISCC.exe`，輸出到 `dist\`。
-- `windows/install/user.ps1`：每個使用者自己的步驟（鍵盤清單、登入時啟動、環境變數；移除時也可以刪個人記憶、設定和記錄檔）。
+- `windows/install/user.ps1`：每個使用者自己的步驟（鍵盤清單、登入時啟動、環境變數、讓市集 App 讀得到設定；移除時也可以刪個人記憶、設定和記錄檔）。
   安裝精靈、`install.ps1`、`uninstall.ps1` 共用這一份。
 - `windows/install/setup-license.txt`：「授權合約」頁的內容（要選「我同意」才能安裝），也裝成 `licenses\LICENSE-AGREEMENT.txt`。
 - `windows/install/legal/`：Windows 版的 `NOTICE.txt` 和 `THIRD-PARTY-LICENSES.txt`（Mac 的在 `packaging/legal/`，不動）。
@@ -102,9 +102,14 @@ Xeon 上編譯、試跑過，也做了實機測試（§8）。實機測試的三
 6. 清掉使用者環境變數 `AQ_SYL_GPU`、`AQ_SYL_GPU_EP`（舊的切換工具留下的）。
 7. 把「AquaDuo 注音」加到這個使用者的鍵盤（`InstallLayoutOrTip("0404:{clsid}{profile}")`）。
 8. 登入時啟動引擎（`HKCU\...\Run` 的 `AquaDuoEngine`）。
+9. 讓搜尋欄和市集 App 讀得到設定：在 `HKCU\Software\AquaDuo` 的權限加上「所有應用程式套件」（`S-1-15-2-1`）只能讀。這類程式在
+   AppContainer 裡，沒有這一條就讀不到（錯誤 5），在那裡打字全用預設值：中英混打是關的、清單是淺色（2026-12-25 量的）。
+
+最後（Setup 關掉前，量測之後）：
+10. 啟動引擎（`user.ps1 -Start`，照登入時啟動的那一行，以使用者的一般權限；用系統管理員身分跑 Setup 時不啟動）。搜尋欄和市集 App
+   不能自己啟動引擎，以前剛裝完、還沒在別的程式打過字時，那裡沒有候選清單。`install.ps1` 不做這一步。
 
 不做的事（跟 `install.ps1` 一樣）：
-- 不啟動引擎。切換到 AquaDuo 時文字服務會啟動它（以一般權限），以後每次登入也會。
 - 不改任何設定。運算方式、標點等等維持原樣，第一次裝就是預設值。
 
 `install.ps1`、`uninstall.ps1` 照樣能用（開發用），使用者自己的步驟改成呼叫同一份 `user.ps1`。

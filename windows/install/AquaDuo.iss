@@ -641,6 +641,11 @@ begin
     Log('user.ps1 -Install: exit code ' + IntToStr(UserStepsCode) + #13#10 + S);
 #endif
     ReadMeasureStatus;
+  end else if CurStep = ssDone then begin
+    { last of all, after a measurement, which wants no other engine: the search box and store apps may not start it }
+#ifndef Preview
+    RunAsUser(PowerShell + ' -File "' + AppPath('user.ps1') + '" -Start', False);
+#endif
   end;
 end;
 
