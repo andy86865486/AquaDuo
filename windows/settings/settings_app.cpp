@@ -74,7 +74,7 @@ const std::vector<Page> kPages = {
     {L"選字", {toggle(kSentence, &Settings::sentence_preedit, L"整句直出", L"直接顯示整句；用 ← → 移到某個字，按 ↓ 改選"),
                toggle(kLexicon, &Settings::lexicon_priority, L"常用詞優先", L"兩到四個字時，優先列出詞庫裡的詞"),
                toggle(kSpacePaging, &Settings::space_paging, L"空白鍵翻頁", L"打完聲調後，按空白鍵換頁", Needs::NotSentence),
-               toggle(kNumpadSelect, &Settings::numpad_select, L"用數字小鍵盤選字", L"按 1～9 選字；關閉時，數字會打進組字中", Needs::NotSentence)}},
+               toggle(kNumpadSelect, &Settings::numpad_select, L"用數字小鍵盤選字", L"按 1～9 選字；關掉的話，數字會接在組字裡", Needs::NotSentence)}},
     {L"注音", {heading(L"唸起來分不清的音"),
                toggle(kEnEng, &Settings::fuzzy_en_eng, L"ㄣ、ㄥ 不分", L"打「因該」也會出現「應該」", Needs::Nothing, L"ㄣㄥ"),
                toggle(kAnAng, &Settings::fuzzy_an_ang, L"ㄢ、ㄤ 不分", L"", Needs::Nothing, L"ㄢㄤ"),
@@ -101,7 +101,7 @@ const std::vector<Page> kPages = {
                button(kMeasure, L"", L"重新量測…")}},
     {L"關於", {{Kind::App},                                        // the icon, the version, who keeps it up
                info(L"AquaType 的非官方修改版", L"AquaType 原作：Dio Hsieh\nWindows 版原作：irisgameparadise（會意注音作者）"),
-               button(kLicenses, L"授權聲明", L"查看…", L"語言模型僅供非商業使用，其他部分依各自的授權條款"),
+               button(kLicenses, L"授權聲明", L"查看…", L"模型僅供非商業使用，其他部分依各自的授權條款"),
                button(kProject, L"專案網頁與問題回報", L"前往…", L"以瀏覽器開啟 GitHub"),
                footer(L"AquaDuo 完全離線，不會傳送任何資料。")}},
 };
@@ -504,14 +504,20 @@ void measured(DWORD code) {
 }
 
 // ---- 「關於」's two buttons: the licences stage.ps1 puts beside the program, and the project's page.  Nothing else in
-// AquaDuo goes online, and this only when asked: in the person's own browser.
+// AquaDuo goes online, and this only when asked: in the person's own browser.  An elevated settings window (opened in an
+// elevated app) hands them to the Explorer that runs already, so that no browser starts as administrator from here.
+void open_outside(const std::wstring& what, const wchar_t* title) {
+    wchar_t windows[MAX_PATH]{}; GetWindowsDirectoryW(windows, MAX_PATH); const std::wstring explorer = std::wstring(windows) + L"\\explorer.exe", quoted = L"\"" + what + L"\"";
+    const HINSTANCE r = aqtip::may_start_engine() ? ShellExecuteW(g_wnd, L"open", what.c_str(), nullptr, nullptr, SW_SHOWNORMAL) : ShellExecuteW(g_wnd, L"open", explorer.c_str(), quoted.c_str(), nullptr, SW_SHOWNORMAL);
+    if ((INT_PTR)r <= 32) MessageBoxW(g_wnd, (L"無法開啟：\n" + what).c_str(), title, MB_ICONWARNING);
+}
 void open_licenses() {
     const std::wstring dir = exe_dir() + L"\\licenses";
     const DWORD a = GetFileAttributesW(dir.c_str());
     if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) { MessageBoxW(g_wnd, (L"找不到授權聲明的資料夾：\n" + dir).c_str(), L"授權聲明", MB_ICONWARNING); return; }
-    ShellExecuteW(g_wnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    open_outside(dir, L"授權聲明");
 }
-void open_project() { ShellExecuteW(g_wnd, L"open", L"https://github.com/andy86865486/AquaDuo", nullptr, nullptr, SW_SHOWNORMAL); }
+void open_project() { open_outside(L"https://github.com/andy86865486/AquaDuo", L"專案網頁與問題回報"); }
 
 // ---- 「排除的程式」: the list, one file name on a line, with the programs that are open to add from
 HWND g_apps = nullptr;

@@ -85,6 +85,8 @@ target_link_libraries(AquaDuoSettings PRIVATE comctl32 advapi32 shell32 user32 g
 add_custom_target(aq_build_info BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h
   COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h -P ${CMAKE_CURRENT_SOURCE_DIR}/build_info.cmake VERBATIM)
 add_dependencies(AquaDuoSettings aq_build_info)
+# said outright: in a UTF-8 console ninja loses the headers MSVC reports, and the page would keep an old commit
+set_source_files_properties(settings/settings_app.cpp PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h)
 if(MSVC)
   target_compile_options(AquaDuoSettings PRIVATE /O2 /utf-8 /EHsc /W3)
   set_property(TARGET AquaDuoSettings PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")

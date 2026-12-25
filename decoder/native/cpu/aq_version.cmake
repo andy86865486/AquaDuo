@@ -16,7 +16,7 @@ if(GIT)
     endif()
   endif()
 endif()
-string(TIMESTAMP date "%Y%m%d" UTC)
+string(TIMESTAMP date "%Y%m%d")   # local time, as windows/build_info.cmake
 set(text "#define DECODER_NATIVE_VERSION \"${hash}-cpu+${date}\"\n")
 set(old "")
 if(EXISTS "${OUT}")
