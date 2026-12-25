@@ -20,6 +20,7 @@ namespace aqtip {
 struct Key {
     uint32_t vk = 0;                 // virtual-key code
     bool shift = false, ctrl = false, alt = false, caps = false;
+    bool win = false;                // a Windows key is held
     uint32_t time = 0;               // when it was pressed (GetMessageTime / GetTickCount); 0: unknown
 };
 
@@ -109,6 +110,9 @@ public:
     // Would key() eat this key?  No side effects (OnTestKeyDown).
     bool wants(const Key& k) const;
     Result key(const Key& k);
+    // PrtSc and the Windows key, and whatever is pressed while a Windows key is held (Win+Shift+S): Windows' own, pictures of the
+    // screen among them.  They go by, and what is being typed stays as it is.
+    static bool for_windows(const Key& k);
     // Shift alone: down then up with nothing in between, under 0.5 s.  The text service tracks the tap and calls this.
     void shift_tapped();
     void note_other_key() {}
@@ -118,8 +122,6 @@ public:
     // A click on a candidate row.
     void select(int index);
     void page(bool down);
-    // The pointer over a candidate row: it becomes the highlighted one (returns true when that changed).
-    bool hover(int index);
     // A right click on a candidate row (windows/docs/personal-memory-manager-spec.md §8): a 「記憶」 one is forgotten at once,
     // one forgotten is remembered again as it was; nothing for the others.  The row changes when the engine says it is done.
     void toggle_memory(int index);

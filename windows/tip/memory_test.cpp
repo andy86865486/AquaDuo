@@ -82,7 +82,7 @@ static void button_cases() {
     std::vector<Candidate> list(3); for (int i = 0; i < 3; i++) { list[i].wtext = std::wstring(1, L"到道倒"[i]); list[i].memory = i == 0; } int forgot = -1, times = 0, picked = -1;
     aqtsf::CandidateWindow w; w.on_forget = [&](int i) { forgot = i; times++; }; w.on_select = [&](int i) { picked = i; };
     PanelView v; v.cands = &list; v.rows = {0, 1, 2}; v.highlighted = 0; w.show(v, RECT{200, 200, 210, 220}); HWND h = FindWindowW(L"AquaDuoCandidateWindow", nullptr); RECT r{}; if (h) GetClientRect(h, &r);
-    const float s = h ? GetDpiForWindow(h) / 96.f : 1; auto at = [&](int row) { return MAKELPARAM(r.right / 2, (int)((14.5f + 25 * row + 12) * s)); };
+    const float s = h ? GetDpiForWindow(h) / 96.f : 1; auto at = [&](int row) { return MAKELPARAM(r.right / 2, (int)((4 + 28 * row + 14) * s)); };
     ok(h != nullptr, "candidates: shown"); SendMessageW(h, WM_RBUTTONDOWN, 0, at(0)); SendMessageW(h, WM_RBUTTONUP, 0, at(0)); ok(forgot == 0 && times == 1 && picked < 0, "candidates: a right click on the first row, which picks nothing");
     SendMessageW(h, WM_RBUTTONDOWN, 0, at(0)); SendMessageW(h, WM_RBUTTONUP, 0, at(2)); ok(times == 1, "candidates: let go on another row: nothing");
     SendMessageW(h, WM_RBUTTONDOWN, 0, at(2)); SendMessageW(h, WM_RBUTTONUP, 0, at(2)); ok(forgot == 2 && times == 2, "candidates: the third row");
@@ -114,10 +114,10 @@ static void engine_cases(const std::wstring& dir, const std::wstring& pipe) {
     type(c, keys); int i = find(c, word); ok(i == 0 && cand(i).memory, "a remembered word comes first, with 「記憶」");
     const int other = find(c, L"對欸"); const std::wstring second = cand(1).wtext;
     right_click(c, 1); ok(e.asked == 0 && !cand(1).forgotten, "a right click on a row without 「記憶」 does nothing");
-    c.hover(0); right_click(c, 0);
+    right_click(c, 0);
     ok(cand(0).wtext == word && cand(0).forgotten && !cand(0).memory && cand(1).wtext == second, "forgotten: the row says so, in its place");
     ok(slurp(f).find("對誒") == std::string::npos && slurp(f).find("到\t2l4") != std::string::npos, "gone from the file, by the other keys of the same sound too; the rest stays");
-    ok(c.panel().highlighted == 1 && !c.hover(0) && c.panel().highlighted == 1, "the highlight leaves it, also with the pointer still there");
+    ok(c.panel().highlighted == 1, "the highlight leaves it");
     right_click(c, 0); ok(cand(0).memory && !cand(0).forgotten && c.panel().highlighted == 0 && slurp(f) == start, "a second right click: back as it was, counts and times too");
     right_click(c, 0); press(c, VK_ESCAPE); type(c, keys); i = find(c, word);
     ok(other >= 0 && i != 0 && (i < 0 || !cand(i).memory), "typed again: no longer first, no 「記憶」"); std::printf("     its place now: %d\n", i + 1);

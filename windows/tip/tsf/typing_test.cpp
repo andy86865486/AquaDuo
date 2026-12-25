@@ -16,6 +16,7 @@
 #include <olectl.h>
 #include <inputscope.h>
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -117,6 +118,9 @@ static HWND panel(bool wanted = true) {                              // the cand
         EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM l) -> BOOL { wchar_t c[64] = L""; GetClassNameW(h, c, 64); if (wcsstr(c, L"AquaDuo") && !wcsstr(c, L"Message") && IsWindowVisible(h)) *(HWND*)l = h; return TRUE; }, (LPARAM)&found); }
     return found;
 }
+static std::vector<std::pair<DWORD, HWND>> g_told;                   // the input method events (EVENT_OBJECT_IME_*), and of which window
+static void CALLBACK told_event(HWINEVENTHOOK, DWORD e, HWND h, LONG object, LONG, DWORD, DWORD) { if (object == OBJID_CLIENT) g_told.push_back({e, h}); }
+static int told(DWORD e, HWND h) { pump(30); return (int)std::count(g_told.begin(), g_told.end(), std::make_pair(e, h)); }
 static void result(const char* name, bool ok, const std::wstring& saw) { g_failed += !ok; std::printf("%s %-52s \"%s\"\n", ok ? "ok  " : "FAIL", name, u8(saw).c_str()); }
 
 struct Setup { std::wstring dll, pipe, state; };
@@ -159,7 +163,31 @@ static DWORD WINAPI run(void* arg) {
       auto on = [&](DWORD flags) { g_keys->Release(); g_keys = nullptr; tip->Deactivate(); tip->ActivateEx(g_tm, id, flags); tip->QueryInterface(IID_ITfKeyEventSink, (void**)&g_keys); SetFocus(rich); pump(200); clear(); chinese(TF_CONVERSIONMODE_NATIVE); type(rich, "ji"); };
       on(0); const bool usual = panel() != nullptr && shown() == L"ㄨㄛ"; press(rich, VK_ESCAPE); chinese(0);
       on(TF_TMAE_SECUREMODE); const bool none = !panel(false), typed = shown() == L"ㄨㄛ"; ITfFnConfigure* settings = nullptr; const HRESULT got = tip->QueryInterface(IID_ITfFnConfigure, (void**)&settings), opened = settings ? settings->Show(nullptr, 0, GUID_NULL) : E_FAIL; if (settings) settings->Release();
-      press(rich, VK_ESCAPE); chinese(0); result("the sign-in screen: no engine, no settings", usual && none && typed && SUCCEEDED(got) && opened == E_ACCESSDENIED, std::to_wstring(usual) + std::to_wstring(none) + std::to_wstring(typed) + L" " + std::to_wstring(opened) + L" " + shown()); clear(); }
+      press(rich, VK_ESCAPE); chinese(0); result("the sign-in screen: no engine, no settings", usual && none && typed && SUCCEEDED(got) && opened == E_ACCESSDENIED, std::to_wstring(usual) + std::to_wstring(none) + std::to_wstring(typed) + L" " + std::to_wstring(opened) + L" " + shown()); clear();
+
+      auto whole = [&](DWORD v) { setting(L"SentencePreedit", v); on(0); press(rich, VK_ESCAPE); clear(); };   // 整句直出
+      auto keys = [&](const char* s) { for (; *s; s++) press(rich, *s == ' ' ? VK_SPACE : *s == '.' ? VK_OEM_PERIOD : *s == '/' ? VK_OEM_2 : (WORD)std::toupper(*s), 25); };
+      const std::wstring trace = s.state + L"\\painted.txt"; SetEnvironmentVariableW(L"AQ_TRACE", trace.c_str());
+      auto painted = [&](const std::string& s) { std::string t; if (FILE* f = _wfopen(trace.c_str(), L"rb")) { char b[4096]; for (size_t n; (n = std::fread(b, 1, sizeof b, f)) > 0;) t.append(b, n); std::fclose(f); } return t.find(" " + s + "\n") != std::string::npos; };   // the usual list of these keys
+      // left before the answer is there: nothing shows over the other app, and it does back here, with what was typed
+      auto front = [&](bool here) { ITfThreadFocusSink* f = nullptr; tip->QueryInterface(IID_ITfThreadFocusSink, (void**)&f); if (here) f->OnSetThreadFocus(); else f->OnKillThreadFocus(); f->Release(); };
+      for (DWORD how : {0, 1}) { whole(how); DeleteFileW(trace.c_str()); keys("rup wu0"); press(rich, VK_SPACE, 0); if (how) { pump(600); press(rich, VK_DOWN, 0); } const bool early = how || !painted("rup wu0 "); front(false); pump(800); const bool none = !panel(false) && (how || !painted("rup wu0 "));   // (整句直出: ↓ opens the list with what is there, the character's own candidates come later)
+        const std::wstring typed = shown(); front(true); const bool again = panel() != nullptr, same = !typed.empty() && shown() == typed; if (how) press(rich, VK_ESCAPE); press(rich, VK_RETURN, 300); const std::wstring t = shown(); clear();
+        result(how ? "left before the answer, and back: 整句直出" : "left before the answer, and back", early && none && again && same && t == L"今天", (early ? L"" : L"(it came first) ") + t); }
+      // the field told of again keeps what is typed; another one (here none) takes it as it is
+      whole(0); keys("rup wu0 "); { const bool there = panel() != nullptr; const std::wstring typed = shown(); ITfThreadMgrEventSink* e = nullptr; ITfDocumentMgr* d = nullptr; tip->QueryInterface(IID_ITfThreadMgrEventSink, (void**)&e); g_tm->GetFocus(&d); e->OnSetFocus(d, d); pump(50);
+        const bool on_it = shown() == typed && panel(); e->OnSetFocus(nullptr, d); pump(100); const std::wstring t = shown(); d->Release(); e->Release(); result("the same field again goes on, no field ends it", there && on_it && t == L"今天" && !panel(false), t); clear(); }
+      // PrtSc and the Windows key, by themselves and with others: the app's, and all stays as it is.  A Shift let go is no tap then
+      auto hold = [](int vk, bool down) { BYTE k[256]; GetKeyboardState(k); k[vk] = down ? 0x80 : 0; SetKeyboardState(k); };
+      auto takes = [&](WPARAM vk) { ITfContext* c = focused(); BOOL eaten = FALSE; g_keys->OnTestKeyDown(c, vk, 1, &eaten); BOOL did = FALSE; if (!eaten) g_keys->OnKeyDown(c, vk, 1, &did); if (c) c->Release(); return eaten || did; };
+      auto native = [] { ITfCompartmentMgr* cm = nullptr; ITfCompartment* c = nullptr; g_tm->QueryInterface(IID_ITfCompartmentMgr, (void**)&cm); cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION, &c); VARIANT x; VariantInit(&x); c->GetValue(&x); c->Release(); cm->Release(); return x.vt == VT_I4 && (x.lVal & TF_CONVERSIONMODE_NATIVE); };
+      auto shift = [&](bool down) { ITfContext* c = focused(); BOOL eaten = FALSE; if (down) g_keys->OnTestKeyDown(c, VK_SHIFT, 1 | 0x2A << 16, &eaten); else g_keys->OnTestKeyUp(c, VK_SHIFT, 1 | 0x2A << 16, &eaten); if (c) c->Release(); pump(30); };
+      for (DWORD how : {0, 1}) { whole(how); keys("rup wu0 "); pump(300); if (how) press(rich, VK_DOWN, 200); const bool there = panel() != nullptr; const std::wstring typed = shown(); bool took = takes(VK_SNAPSHOT) || takes(VK_LWIN) || takes(VK_RWIN);
+        hold(VK_LWIN, true); for (WPARAM vk : {(WPARAM)VK_LWIN, (WPARAM)'S', (WPARAM)VK_LEFT, (WPARAM)VK_RETURN}) took = took || takes(vk); shift(true); shift(false); const bool one = native(); shift(true); hold(VK_LWIN, false); shift(false); const bool two = native(); shift(true); hold(VK_RWIN, true); shift(false); hold(VK_RWIN, false); const bool three = native();
+        shift(true); front(false); front(true); shift(false); const bool four = native(), stays = shown() == typed && panel(); shift(true); shift(false); const bool taps = !native(); if (taps) { shift(true); shift(false); }
+        result(how ? "PrtSc, the Windows key, Win+Shift+S: 整句直出" : "PrtSc, the Windows key, Win+Shift+S", there && !took && one && two && three && four && stays && taps, (took ? L"(a key was taken) " : L"") + typed); press(rich, VK_ESCAPE); press(rich, VK_ESCAPE); clear(); chinese(TF_CONVERSIONMODE_NATIVE); }
+      whole(0); setting(L"EnglishCompletion", 2); setting(L"EnglishAcceptKey", 0); on(0); press(rich, VK_ESCAPE); chinese(0); clear(); type(rich, "infor"); { const bool there = panel() != nullptr; takes(VK_SNAPSHOT); hold(VK_LWIN, true); takes(VK_LWIN); takes('S'); hold(VK_LWIN, false); pump(250); const bool stays = panel(false) != nullptr; press(rich, VK_TAB); result("... in 英 mode what is suggested stays", there && stays && shown() == L"information", shown()); clear(); }
+      SetEnvironmentVariableW(L"AQ_TRACE", nullptr); whole(0); chinese(0); }
 
     // a program that is left alone, told while it runs (the settings window's message), and back
     { static const wchar_t list[] = L"other.exe\0TYPING_TEST.exe\0"; auto told = [] { EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM) -> BOOL { wchar_t c[64] = L""; GetClassNameW(h, c, 64); if (wcsstr(c, L"AquaDuoMessage")) SendMessageW(h, RegisterWindowMessageW(L"AquaDuoSettingsChanged"), 0, 0); return TRUE; }, 0); };
@@ -202,7 +230,46 @@ static DWORD WINAPI run(void* arg) {
     field("no address told: the caret in the page", IS_SEARCH, nullptr, 200, "vorblof", true, true);
     field("no address told: the caret above the page", IS_SEARCH, nullptr, 40, "vorblug", false, false);
     DestroyWindow(page); field("no address told, no page window (Electron)", IS_DEFAULT, nullptr, 40, "vorblah", true, true);
-    g_app = nullptr; g_keys->Release(); tip->Deactivate(); tip->Release(); f->Release(); ctx->Release(); dm->Pop(TF_POPF_ALL); dm->Release(); ex->Deactivate(); DestroyWindow(top);
+
+    // Whose window the list is, and what is told of it (candwin.h owner_of): nobody's and nothing in an ordinary program; in an
+    // immersive one, which this is taken for when it says so with TSF's flag, the window typed in, as the app names it
+    { HWINEVENTHOOK hook = SetWinEventHook(EVENT_OBJECT_IME_SHOW, EVENT_OBJECT_IME_CHANGE, nullptr, told_event, GetCurrentProcessId(), GetCurrentThreadId(), WINEVENT_OUTOFCONTEXT);
+      auto mode = [&](LONG v) { ITfCompartmentMgr* cm = nullptr; ITfCompartment* c = nullptr; g_tm->QueryInterface(IID_ITfCompartmentMgr, (void**)&cm); cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION, &c); VARIANT x; VariantInit(&x); x.vt = VT_I4; x.lVal = v; c->SetValue(1, &x); c->Release(); cm->Release(); pump(30); };
+      auto as = [&](DWORD flags) { g_keys->Release(); tip->Deactivate(); tip->ActivateEx(g_tm, id, flags); tip->QueryInterface(IID_ITfKeyEventSink, (void**)&g_keys); store.scope = IS_DEFAULT; store.tells_url = true; store.url = site; store.line = 200; store.wnd = web;
+          SetActiveWindow(web); SetFocus(web); g_tm->SetFocus(dm); pump(200); store.text.clear(); store.start = store.end = store.composition_start = 0; g_got.clear(); };
+      auto owner = [](HWND p) { return p ? GetWindow(p, GW_OWNER) : (HWND)-1; };
+      auto other = [] { HWND h = CreateWindowExW(0, L"#32770", L"o", WS_OVERLAPPEDWINDOW, 0, 0, 300, 200, nullptr, nullptr, nullptr, nullptr); ShowWindow(h, SW_SHOWNOACTIVATE); return h; };
+      auto end = [&](HWND w) { press(w, VK_ESCAPE); pump(60); };
+      const DWORD immersive = TF_TMF_IMMERSIVEMODE;
+
+      as(0); g_told.clear(); type(web, "infor"); { HWND p = panel(); const bool english = owner(p) == nullptr; end(web); mode(TF_CONVERSIONMODE_NATIVE); type(web, "ji"); HWND q = panel(); const bool chinese = owner(q) == nullptr; end(web); type(web, "su"); const bool again = panel() == q && owner(q) == nullptr; end(web); pump(50);
+        result("an ordinary program: no owner, nothing told", english && chinese && q == p && again && g_told.empty(), std::to_wstring(english) + std::to_wstring(chinese) + std::to_wstring(again) + L" told " + std::to_wstring(g_told.size())); mode(0); }
+
+      HWND first = nullptr;
+      as(immersive); mode(TF_CONVERSIONMODE_NATIVE); g_told.clear(); type(web, "ji"); { HWND p = first = panel(); const bool mine = owner(p) == web, still = GetFocus() == web && GetActiveWindow() == web && !(GetWindowLongW(web, GWL_EXSTYLE) & WS_EX_TOPMOST), top_most = p && (GetWindowLongW(p, GWL_EXSTYLE) & WS_EX_TOPMOST);
+        result("an immersive one: the window typed in owns it", mine && still && top_most, std::to_wstring(mine) + std::to_wstring(still) + std::to_wstring(top_most));
+        const int one = told(EVENT_OBJECT_IME_SHOW, p); end(web); const int gone = told(EVENT_OBJECT_IME_HIDE, p); const bool hidden = !panel(false) && IsWindow(p); type(web, "su"); HWND q = panel(); const int two = told(EVENT_OBJECT_IME_SHOW, p);
+        result("... hidden and shown again, and told each time", one == 1 && gone == 1 && hidden && q == p && owner(q) == web && two == 2, std::to_wstring(one) + L" shown, " + std::to_wstring(gone) + L" hidden, " + std::to_wstring(two) + L" shown"); }
+      // gone with its owner while it shows, nobody having said so; the next key makes it again
+      { end(web); HWND h = other(); store.wnd = h; g_told.clear(); type(web, "ji"); HWND p = panel(); const bool his = p != first && !IsWindow(first) && owner(p) == h; DestroyWindow(h); const bool gone = p && !IsWindow(p) && !panel(false); const int hidden = told(EVENT_OBJECT_IME_HIDE, p);
+        press(web, '3'); HWND q = panel(); const bool focus = owner(q) == web;                      // (the app still names the window that is gone: the one with the focus)
+        result("its owner destroyed under it, then the next key", his && gone && hidden == 1 && q != p && focus && told(EVENT_OBJECT_IME_SHOW, q) == 1, std::to_wstring(his) + std::to_wstring(gone) + std::to_wstring(hidden) + std::to_wstring(focus)); end(web); }
+      // typed in another window, the list open; then none named
+      { HWND a = other(), b = other(); store.wnd = a; type(web, "j"); HWND p = panel(); const bool one = owner(p) == a; g_told.clear(); store.wnd = b; type(web, "i"); HWND q = panel(); const bool two = owner(q) == b && !IsWindow(p) && told(EVENT_OBJECT_IME_HIDE, p) == 1 && told(EVENT_OBJECT_IME_SHOW, q) == 1;
+        DestroyWindow(a); const bool stays = panel(false) == q; end(web); store.wnd = nullptr; type(web, "su"); HWND r = panel(); const bool focus = owner(r) == web; end(web); DestroyWindow(b);
+        result("typed in another window: made again for it", one && two && stays && focus, std::to_wstring(one) + std::to_wstring(two) + std::to_wstring(stays) + std::to_wstring(focus)); }
+      // nothing known: as in an ordinary program
+      { HWND h = other(); store.wnd = h; type(web, "j"); const bool his = owner(panel()) == h; end(web); DestroyWindow(h); store.wnd = nullptr; SetFocus(nullptr); g_tm->SetFocus(dm); pump(50); const bool none = GetFocus() == nullptr; type(web, "ji"); HWND p = panel(); const bool nobody = owner(p) == nullptr; end(web); SetFocus(web); g_tm->SetFocus(dm); pump(50); type(web, "ji"); const bool back = owner(panel()) == web; end(web);
+        result("... no window known: no owner, until one is", his && none && nobody && back, std::to_wstring(his) + std::to_wstring(none) + std::to_wstring(nobody) + std::to_wstring(back)); }
+      // 英文模式也補 uses the same window; it moves with the text
+      { mode(0); store.wnd = web; store.text.clear(); store.start = store.end = store.composition_start = 0; type(web, "infor"); HWND p = panel(); RECT r{}, r2{}; GetWindowRect(p, &r); g_told.clear(); store.line = 300; pump(900); GetWindowRect(p, &r2); const int moved = told(EVENT_OBJECT_IME_CHANGE, p); store.line = 200; press(web, VK_TAB);
+        result("... 英文模式也補: the same, and a move is told", owner(p) == web && r2.top == r.top + 100 && moved >= 1 && !panel(false) && store.text == L"information", store.text + L", moved " + std::to_wstring(moved)); }
+      // a field that is a window in a window: the outer one.  Closed while a word is being composed in it, and typed on in another
+      g_app = nullptr; { SetActiveWindow(top); SetFocus(rich); pump(150); clear(); mode(TF_CONVERSIONMODE_NATIVE); type(rich, "ji"); const bool outer = owner(panel()) == top; end(rich);
+        HWND top2 = other(), rich2 = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 0, 0, 280, 100, top2, nullptr, nullptr, nullptr); SendMessageW(rich2, EM_SETEDITSTYLE, SES_USECTF, SES_USECTF); SetActiveWindow(top2); SetFocus(rich2); pump(150); type(rich2, "ji"); HWND p = panel(); const bool second = owner(p) == top2; DestroyWindow(top2); const bool gone = !IsWindow(p) && !panel(false);
+        SetActiveWindow(top); SetFocus(rich); pump(150); clear(); mode(TF_CONVERSIONMODE_NATIVE); type(rich, "ji"); HWND q = panel(); const bool back = owner(q) == top; result("two windows, one closed while typing in it", outer && second && gone && back, std::to_wstring(outer) + std::to_wstring(second) + std::to_wstring(gone) + std::to_wstring(back)); }
+      UnhookWinEvent(hook); }                                        // (the list is left open: the text service goes, then the window that owns it)
+    g_app = nullptr; g_keys->Release(); tip->Deactivate(); tip->Release(); f->Release(); ctx->Release(); dm->Pop(TF_POPF_ALL); dm->Release(); ex->Deactivate(); DestroyWindow(top); DestroyWindow(web);
     return 0;
 }
 
@@ -216,7 +283,7 @@ int wmain(int argc, wchar_t** argv) {
     STARTUPINFOW si{sizeof si}; PROCESS_INFORMATION pi{}; if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { std::printf("cannot start the engine\n"); return 1; }
     HANDLE h; while ((h = CreateFileW(s.pipe.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr)) == INVALID_HANDLE_VALUE) { if (WaitForSingleObject(pi.hProcess, 100) == WAIT_OBJECT_0) { std::printf("the engine ended\n"); return 1; } } CloseHandle(h);
     const std::wstring key = L"Software\\AquaDuoTypingTest-" + n; HKEY mine = nullptr; RegCreateKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr, &mine, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, mine);
-    HANDLE t = CreateThread(nullptr, 0, run, &s, 0, nullptr); if (WaitForSingleObject(t, 90000) != WAIT_OBJECT_0) { std::printf("FAIL it did not end\n"); g_failed++; }
+    HANDLE t = CreateThread(nullptr, 0, run, &s, 0, nullptr); if (WaitForSingleObject(t, 180000) != WAIT_OBJECT_0) { std::printf("FAIL it did not end\n"); g_failed++; }
     RegOverridePredefKey(HKEY_CURRENT_USER, nullptr); RegCloseKey(mine); RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
     TerminateProcess(pi.hProcess, 0); WaitForSingleObject(pi.hProcess, 5000); std::printf("%s\n", g_failed ? "FAILED" : "all passed"); std::fflush(stdout); TerminateProcess(GetCurrentProcess(), g_failed ? 1 : 0);
     return 0;

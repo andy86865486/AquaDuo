@@ -126,10 +126,11 @@ void Composer::begin_seq() { seq_++; }
 // Ctrl itself, pressed before the key it goes with: nothing yet.  (Taken as a shortcut, it committed the composition
 // before Microsoft Bopomofo's Ctrl+/ or Ctrl+` could leave it alone.)
 static bool is_ctrl_itself(uint32_t vk) { return vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL; }
+bool Composer::for_windows(const Key& k) { return k.win || k.vk == VK_SNAPSHOT || k.vk == VK_LWIN || k.vk == VK_RWIN; }
 
 bool Composer::wants(const Key& k) const {
     const bool comp = composing(); const char c = key_char(k.vk);
-    if (is_ctrl_itself(k.vk)) return false;
+    if (is_ctrl_itself(k.vk) || for_windows(k)) return false;
     if (k.ctrl || k.alt)                                                  // commit (or edit) the composition before the chord reaches the app
         return comp || (k.ctrl && !k.alt && !ascii_mode() && windows_punctuation() && windows_ctrl_symbol(k));   // ... or type Microsoft Bopomofo's punctuation
     if (comp && !sentence_mode()) return true;                            // English typed while composing joins the composition (spec §4)
@@ -151,7 +152,7 @@ Result Composer::key_inner(const Key& k) {
     pump();
     if (!composing()) sentence_latched_ = settings_.sentence_preedit;
     const bool comp = composing(); const char c = key_char(k.vk);
-    if (is_ctrl_itself(k.vk)) return Result::Pass;
+    if (is_ctrl_itself(k.vk) || for_windows(k)) return Result::Pass;
     if (!sentence_mode()) return clause_key(k);
     // 整句直出 from here on (spec §6: as it was)
     if (k.ctrl || k.alt) {
@@ -642,12 +643,6 @@ void Composer::select(int index) {
     if (on_punct()) { replace_punct(index); return; }                     // a click on a mark puts it in place; the composition stays
     if (suggesting()) { if (index == 0) take_suggestion(); return; }
     if (panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size()) return; highlighted_ = index; commit_highlighted(); }
-bool Composer::hover(int index) {
-    if (sentence_mode()) { if (index < 0 || index >= (int)pick_.size() || index == pick_hi_) return false; pick_hi_ = index; panel_version_++; return true; }
-    if (on_punct()) return false;                                         // the highlighted mark is the one in the text: the pointer does not change it
-    if (panel_raw_ != raw_ || index < 0 || index >= (int)cands_.size() || index == highlighted_) return false;
-    if (cands_[index].forgotten) return false;                            // the pointer is still on it after the right click: only a click or the arrows choose it
-    highlighted_ = index; rehighlight_.clear(); return true; }
 
 // ---------------------------------------------------------------- 整句直出
 // The composition shows the sentence the engine ranks first, with the characters picked by hand kept in place; keys the

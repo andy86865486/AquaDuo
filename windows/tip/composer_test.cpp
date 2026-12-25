@@ -213,8 +213,16 @@ int main(int argc, char** argv) {
     check("Shift+letter alone: typed as it is", [](Composer& c, RecordingHost&) { Key k; k.vk = 'A'; k.shift = true; if (c.wants(k) || c.key(k) != Result::Pass) throw 1; }, L"");
     check("Space after a tone: nothing", [](Composer& c, RecordingHost&) { type(c, "cl3"); settle(c); Key k; k.vk = VK_SPACE; if (c.key(k) != Result::Eaten || !c.composing()) throw 1; press(c, VK_RETURN); }, L"好");
     check("Backspace: the last syllable only", [](Composer& c, RecordingHost& h) { type(c, "sucl3"); press(c, VK_BACK); if (h.preedit != L"ㄋㄧ") h.committed = L"preedit:" + h.preedit; else press(c, VK_ESCAPE); }, L"");
-    check("the pointer moves the highlight", [](Composer& c, RecordingHost& h) { type(c, "cl3"); settle(c); const PanelView v = c.panel(); if (v.cands->size() < 2 || !c.hover(1)) throw 1;
-        const std::wstring want = (*v.cands)[1].wtext; press(c, VK_RETURN); if (h.committed != want) h.committed = L"not the hovered one: " + h.committed; else h.committed = L"ok"; }, L"ok");
+    // PrtSc and the Windows key (Win+Shift+S): the app's, and nothing here changes - so the candidate window can be in the picture
+    for (int mode = 0; mode < 3; mode++) check((std::string("PrtSc, the Windows key: ") + std::vector<const char*>{"nothing changes", "整句直出", "英 mode"}[mode]).c_str(), [mode](Composer& c, RecordingHost& h) {
+        if (mode == 1) sentence(c); type(c, "cl3"); if (mode == 2) { c.set_ascii(true); type(c, "ok"); } settle(c); if (mode != 2) press(c, VK_DOWN); settle(c);
+        auto rows = [&] { std::wstring t; if (c.panel_visible()) for (const auto& x : *c.panel().cands) t += x.wtext + L"/"; return t + std::to_wstring(c.panel_visible() ? c.panel().highlighted : -1); };
+        auto takes = [&](uint32_t vk, bool win, bool shift) { Key k; k.vk = vk; k.win = win; k.shift = shift; return c.wants(k) || c.key(k) != Result::Pass; };
+        const std::wstring list = rows(), text = h.preedit; if (c.panel_visible() != (mode != 2)) throw 1;
+        for (uint32_t vk : {VK_SNAPSHOT, VK_LWIN, VK_RWIN}) if (takes(vk, false, false) || takes(vk, false, true) || takes(vk, true, false)) throw 2;
+        for (uint32_t vk : {(int)'S', (int)'V', VK_OEM_PERIOD, VK_LEFT, VK_RETURN, VK_SPACE, VK_ESCAPE, VK_F5}) if (takes(vk, true, false) || takes(vk, true, true)) throw 3;
+        if (!c.composing() || !h.committed.empty() || h.preedit != text || rows() != list) throw 4;
+        Key f; f.vk = VK_F5; c.key(f); if (c.composing() || h.committed.empty()) throw 5; h.committed.clear(); }, L"");                     // an F-key as ever: what is being typed goes first
     check("a repeated Enter is dropped", [](Composer& c, RecordingHost&) { type(c, "rup wu0 "); Key k; k.vk = VK_RETURN; k.time = GetTickCount(); c.key(k);   // waits for the answer
         Key again = k; again.time = k.time + 1; if (!c.wants(again) || c.key(again) != Result::Eaten) throw 1;
         Key later; later.vk = VK_RETURN; later.time = GetTickCount() + 1000; if (c.wants(later)) throw 2; }, L"今天");
@@ -490,7 +498,7 @@ int main(int argc, char** argv) {
         int o = 0, n = 0; if (h.preedit != L"今天iph" || !c.target_span(&o, &n) || o != 2 || n != 3) throw 2;   // only in the panel, which lines up with the word
         press(c, VK_TAB); if (h.preedit != L"今天iPhone" || !c.composing() || c.panel_visible()) throw 3; press(c, VK_RETURN); }, L"今天iPhone");
     check("補完: → takes it", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1; press(c, VK_RIGHT); press(c, VK_RIGHT); press(c, VK_RETURN); }, L"今天iPhone");
-    check("補完: a click takes it", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1; if (c.hover(0)) throw 2; c.select(0); press(c, VK_RETURN); }, L"今天iPhone");
+    check("補完: a click takes it", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1; c.select(0); press(c, VK_RETURN); }, L"今天iPhone");
     check("補完: Enter sends what was typed", [&](Composer& c, RecordingHost&) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1; press(c, VK_RETURN); }, L"今天iph");
     check("補完: a full stop sends what was typed", [&](Composer& c, RecordingHost&) { completing(c); type(c, "rup wu0 "); type_english(c, "IPH"); if (suggestion(c).empty()) throw 1; press(c, VK_OEM_PERIOD, true); }, L"今天IPH。");
     check("補完: Esc closes it, then clears", [&](Composer& c, RecordingHost& h) { today(c); type_english(c, "iph"); if (suggestion(c).empty()) throw 1;

@@ -68,6 +68,9 @@ private:
     void apply_attribute(TfEditCookie ec, ITfContext* ctx, ITfRange* range, TfGuidAtom atom);
     bool secure_mode() const { return (flags_ & TF_TMAE_SECUREMODE) != 0; }   // the sign-in, lock and UAC screens, where this runs as SYSTEM
     void on_engine();
+    HWND typed_in();                                                 // the window that is typed in: the panel's owner in an immersive app
+    void show_again();                                               // back in this app, or in the field: the panel of what is still being typed
+    bool away_ = false;                                              // another app is in front: no panel shows over it, whatever the engine answers
     void on_select(int index); void on_page(bool down);
     static LRESULT CALLBACK msg_proc(HWND, UINT, WPARAM, LPARAM);
     void sync_input_mode();                                          // the composer's mode -> the system's indicator

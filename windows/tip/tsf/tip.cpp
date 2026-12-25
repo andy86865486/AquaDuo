@@ -6,6 +6,7 @@
 #include "typing.h"
 #include <cstdarg>
 #include <cstdio>
+#include <appmodel.h>
 #include <olectl.h>
 #include <map>
 #include <mutex>
@@ -27,6 +28,13 @@ bool in_app_container() {
     HANDLE tok = nullptr; if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return true;
     DWORD ac = 0, n = 0; const bool ok = GetTokenInformation(tok, TokenIsAppContainer, &ac, sizeof ac, &n) != 0; CloseHandle(tok);
     return !ok || ac != 0;
+}
+
+// An app of Windows' newer kind, whose windows the shell looks after: the search box and store apps (AppContainer), the
+// Start menu and Windows Settings (packaged, no container).  Explorer counts as immersive too, but the windows typed in
+// there are ordinary ones, their list is not kept out of sight, and it is no package: it is left as it is.
+bool immersive_app() {
+    UINT32 n = 0; return in_app_container() || (IsImmersiveProcess(GetCurrentProcess()) && GetCurrentPackageFullName(&n, nullptr) == ERROR_INSUFFICIENT_BUFFER);
 }
 
 // 中/英 of this app, kept while another input method is in use: switched away and back, the app types as it did
@@ -199,8 +207,11 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     last_kept_ascii_ = composer_->ascii_global() ? 1 : 0;           // the mode it starts in is no choice made here
     panel_.on_select = [this](int i) { on_select(i); };
     panel_.on_page = [this](bool d) { on_page(d); };
-    panel_.on_hover = [this](int i) { if (composer_ && !typing_shows()) guard([&] { if (composer_->hover(i)) panel_.update(composer_->panel()); }); };
     panel_.on_forget = [this](int i) { if (composer_ && !typing_shows()) guard([&] { composer_->toggle_memory(i); }); };   // the row changes when the answer comes (on_engine)
+    // in an immersive app the panel is owned by the window typed in (candwin.h).  typing_test, on an engine of its own (AQ_PIPE),
+    // is taken for one when it says so with TSF's flag
+    if (immersive_app() || (other && other < 256 && (flags_ & TF_TMF_IMMERSIVEMODE))) panel_.owner_of = [this] { return typed_in(); };
+    else panel_.owner_of = nullptr;
     // AQ_TRACE=<file>: each paint of the candidate window appends "painted <QueryPerformanceCounter> <keys>", for measuring
     // stop-typing-to-candidates in a real app (the host notes its keystrokes on the same clock)
     if (wchar_t p[MAX_PATH]; GetEnvironmentVariableW(L"AQ_TRACE", p, MAX_PATH)) {
@@ -388,8 +399,9 @@ STDMETHODIMP TextService::Deactivate() {
 }
 
 // ---------------------------------------------------------------- keys
+static bool windows_key_held() { return GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0; }
 aqtip::Key TextService::make_key(WPARAM w) const {
-    aqtip::Key k; k.vk = (uint32_t)w; k.shift = GetKeyState(VK_SHIFT) < 0; k.ctrl = GetKeyState(VK_CONTROL) < 0; k.alt = GetKeyState(VK_MENU) < 0; k.caps = (GetKeyState(VK_CAPITAL) & 1) != 0;
+    aqtip::Key k; k.vk = (uint32_t)w; k.win = windows_key_held(); k.shift = GetKeyState(VK_SHIFT) < 0; k.ctrl = GetKeyState(VK_CONTROL) < 0; k.alt = GetKeyState(VK_MENU) < 0; k.caps = (GetKeyState(VK_CAPITAL) & 1) != 0;
     k.time = (uint32_t)GetMessageTime();                                 // when it was pressed, not when it reached us
     return k;
 }
@@ -421,7 +433,7 @@ static aqtip::ShiftSide shift_side_of(WPARAM w, LPARAM l) {
 }
 
 STDMETHODIMP TextService::OnTestKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* eaten) {
-    *eaten = FALSE;
+    *eaten = FALSE; away_ = false;                                        // (keys come to the app in front)
     if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(shift_side_of(w, l)); return S_OK; }
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;          // Shift+something: not a Shift tap
     if (!composer_ || (!keyboard_open() && !composer_->composing())) return S_OK;   // off: the composition still takes its keys
@@ -429,7 +441,7 @@ STDMETHODIMP TextService::OnTestKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOO
     return S_OK;
 }
 STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* eaten) {
-    *eaten = FALSE;
+    *eaten = FALSE; away_ = false;
     if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(shift_side_of(w, l)); return S_OK; }   // apps that skip OnTestKeyDown
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;
     if (!composer_ || (!keyboard_open() && !composer_->composing())) return S_OK;
@@ -451,19 +463,19 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* e
 }
 // Shift down then up with nothing in between, within half a second: a tap, which switches 中/英 (going to English commits
 // the composition first, as on the Mac) when the settings let that Shift do it.  Shift used with another key - a
-// capital, a symbol, Shift+click, the other Shift - is not.
+// capital, a symbol, Shift+click, the other Shift - is not; nor with a Windows key held (Win+Shift+S: Windows takes the S).
 // Apps differ in which of the test / real key calls they make, so both report here and a tap is taken once.
 void TextService::shift_down(aqtip::ShiftSide side) {
     if (shift_held_) {                                        // auto-repeat; or the other Shift as well, which is not a tap
         if (side != shift_side_ && side != aqtip::ShiftSide::Either && shift_side_ != aqtip::ShiftSide::Either) other_key_with_shift_ = true;
         return; }
-    shift_held_ = true; shift_down_at_ = GetTickCount64(); other_key_with_shift_ = false; shift_side_ = side;
+    shift_held_ = true; shift_down_at_ = GetTickCount64(); other_key_with_shift_ = windows_key_held(); shift_side_ = side;
 }
 bool TextService::shift_up(ITfContext* ctx) {
     if (!shift_held_) return false;
     shift_held_ = false;
     const ULONGLONG held = GetTickCount64() - shift_down_at_;
-    const bool tap = composer_ && composer_->settings().shift_toggles(shift_side_) && !other_key_with_shift_ && held < 500 && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_LBUTTON) >= 0;
+    const bool tap = composer_ && composer_->settings().shift_toggles(shift_side_) && !other_key_with_shift_ && held < 500 && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_LBUTTON) >= 0 && !windows_key_held();
     if (!tap || !composer_) return false;
     if (!keyboard_open()) { open_keyboard(); return true; }
     ITfContext* c = ctx ? ctx : comp_ctx_;
@@ -586,9 +598,17 @@ void TextService::after_edit(TfEditCookie ec, ITfContext* ctx) {
         if (GetGUIThreadInfo(GetCurrentThreadId(), &gi) && gi.hwndCaret) { POINT p{gi.rcCaret.left, gi.rcCaret.bottom}; ClientToScreen(gi.hwndCaret, &p); anchor_ = RECT{p.x, p.y - (gi.rcCaret.bottom - gi.rcCaret.top), p.x + 1, p.y}; placed = true; }
     }
     have_anchor_ = have_anchor_ || placed;
-    if (!composer_->panel_visible()) { panel_.hide(); return; }      // 英文補完's answer finds the place ready (on_engine)
+    if (!composer_->panel_visible() || away_) { panel_.hide(); return; }   // 英文補完's answer finds the place ready (on_engine)
     composer_->set_line_chars(CandidateWindow::columns(anchor_, panel_.text_size()));   // before the page is chosen
     panel_.show(composer_->panel(), anchor_);
+}
+// As Microsoft asks of an input method (「Owned window」 in its IME requirements): the view's window, or the one with the focus.
+HWND TextService::typed_in() {
+    ITfContext* c = comp_ctx_; ITfDocumentMgr* d = nullptr; ITfContextView* view = nullptr; HWND h = nullptr;
+    if (c) c->AddRef(); else if (tm_ && tm_->GetFocus(&d) == S_OK && d) { d->GetTop(&c); d->Release(); }   // (英文模式也補 composes nothing)
+    if (c && SUCCEEDED(c->GetActiveView(&view)) && view) { if (FAILED(view->GetWnd(&h)) || !IsWindow(h)) h = nullptr; view->Release(); }
+    if (c) c->Release();
+    return h ? h : GetFocus();
 }
 void TextService::on_engine() {
     if (!composer_) return;
@@ -600,7 +620,11 @@ void TextService::on_engine() {
         run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->refresh_preedit(); after_edit(ec, c); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
         c->Release(); return;
     }
-    guard([&] { if (composer_->panel_visible()) panel_.show(composer_->panel(), anchor_); else if (!typing_shows()) panel_.hide(); });
+    guard([&] { if (!composer_->panel_visible()) { if (!typing_shows()) panel_.hide(); } else if (!away_) panel_.show(composer_->panel(), anchor_); });
+}
+void TextService::show_again() {
+    ITfContext* c = comp_ctx_; if (!c || !composer_ || !composer_->composing()) return; c->AddRef();
+    run(c, [this, c](TfEditCookie ec) { after_edit(ec, c); }, false); c->Release();
 }
 void TextService::on_select(int index) {
     if (typing_shows()) { guard([&] { typing_->click(); }); return; }
@@ -623,6 +647,8 @@ LRESULT CALLBACK TextService::msg_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 // ---------------------------------------------------------------- focus
 STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* focus, ITfDocumentMgr*) {
+    // The field it is being typed in, again: it goes on.
+    if (ITfDocumentMgr* mine = nullptr; focus && comp_ctx_ && composer_ && composer_->composing() && comp_ctx_->GetDocumentMgr(&mine) == S_OK && mine) { mine->Release(); if (mine == focus) { show_again(); return S_OK; } }
     // Another field: what was being composed in the last one is committed there.
     if (comp_ && comp_ctx_ && composer_ && composer_->composing()) {
         ITfContext* c = comp_ctx_; c->AddRef();
@@ -634,9 +660,11 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* focus, ITfDocumentMgr*) {
     panel_.hide(); have_anchor_ = false;
     return S_OK;
 }
-// Back to this app (its window activated): the shared state may have changed in another app meanwhile.
-STDMETHODIMP TextService::OnSetThreadFocus() { if (composer_) composer_->ask_shared_state(); return S_OK; }
-STDMETHODIMP TextService::OnKillThreadFocus() { if (typing_) guard([&] { typing_->leave(); }); panel_.hide(); return S_OK; }
+// Back to this app (its window activated): the shared state may have changed in another app meanwhile.  Unless the app ended it,
+// what was being typed is still there, and its panel shows again.
+STDMETHODIMP TextService::OnSetThreadFocus() { away_ = false; if (composer_) composer_->ask_shared_state(); show_again(); return S_OK; }
+// (a Shift let go in another app - Win+Shift+S opens one - is not told here: it is over)
+STDMETHODIMP TextService::OnKillThreadFocus() { away_ = true; shift_held_ = false; if (typing_) guard([&] { typing_->leave(); }); panel_.hide(); return S_OK; }
 
 // ---------------------------------------------------------------- display attributes
 STDMETHODIMP TextService::EnumDisplayAttributeInfo(IEnumTfDisplayAttributeInfo** e) { if (!e) return E_INVALIDARG; *e = new EnumDisplayAttrInfo(); return S_OK; }

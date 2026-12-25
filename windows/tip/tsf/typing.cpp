@@ -97,7 +97,7 @@ void TypingHost::pass(const aqtip::Key& k) {
     if (typing_.word().empty()) hide(); else SetTimer(wnd_, kUnchanged, kUnchangedMs, nullptr);
 }
 bool TypingHost::key(ITfContext* ctx, const aqtip::Key& k, bool repeat, bool test) {
-    if (!panel_ || !ctx) return false;
+    if (!panel_ || !ctx || aqtip::Composer::for_windows(k)) return false;   // (PrtSc: what is suggested stays, to be in the picture)
     attach(ctx);
     const EnglishTyping::Take how = typing_.takes(k, repeat);
     if (how == EnglishTyping::Take::None) { pass(k); return false; }
