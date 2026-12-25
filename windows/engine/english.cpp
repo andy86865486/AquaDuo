@@ -89,7 +89,7 @@ bool EnglishWords::is_fragment(std::string_view w) const {
     auto it = std::lower_bound(order_.begin(), order_.end(), w, [&](uint32_t r, std::string_view t) { return compare(listed_word(r), t) < 0; });
     return it != order_.end() && begins(listed_word(*it), w) && listed_word(*it).size() > w.size() && !in_whole(w);
 }
-// As 「降低負載」 decides it (engine.cpp check_low_impact), looked at once a second at most, when a question comes.
+// As 「少用資源」 decides it (engine.cpp check_low_impact), looked at once a second at most, when a question comes.
 bool EnglishWords::full_screen() {
     if (!follow_screen) return false;
     const uint64_t now = GetTickCount64(); if (screen_at_ && now - screen_at_ < 1000) return full_screen_; screen_at_ = now;
