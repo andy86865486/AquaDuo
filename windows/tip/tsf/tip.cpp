@@ -37,6 +37,8 @@ bool immersive_app() {
     UINT32 n = 0; return in_app_container() || (IsImmersiveProcess(GetCurrentProcess()) && GetCurrentPackageFullName(&n, nullptr) == ERROR_INSUFFICIENT_BUFFER);
 }
 
+bool g_thread_keys = false;              // typing_test (AQ_PIPE) holds keys for its own thread only: windows_key_held
+
 // 中/英 of this app, kept while another input method is in use: switched away and back, the app types as it did
 // (Microsoft Bopomofo's way); only an app that starts anew gets 預設輸入模式.  Each app keeps its own: this is the
 // DLL's memory in the app's process.  Written whenever the mode changes (keep_mode), read by ActivateEx: each thread
@@ -212,6 +214,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     // is taken for one when it says so with TSF's flag
     if (immersive_app() || (other && other < 256 && (flags_ & TF_TMF_IMMERSIVEMODE))) panel_.owner_of = [this] { return typed_in(); };
     else panel_.owner_of = nullptr;
+    g_thread_keys = other && other < 256;
     // AQ_TRACE=<file>: each paint of the candidate window appends "painted <QueryPerformanceCounter> <keys>", for measuring
     // stop-typing-to-candidates in a real app (the host notes its keystrokes on the same clock)
     if (wchar_t p[MAX_PATH]; GetEnvironmentVariableW(L"AQ_TRACE", p, MAX_PATH)) {
@@ -399,7 +402,11 @@ STDMETHODIMP TextService::Deactivate() {
 }
 
 // ---------------------------------------------------------------- keys
-static bool windows_key_held() { return GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0; }
+// Held for this thread and, as far as Windows says, in fact: of a Windows key let go on the lock screen (Win+L) an app may not be told
+static bool windows_key_held() {
+    auto held = [](int vk) { return GetKeyState(vk) < 0 && (g_thread_keys || GetAsyncKeyState(vk) < 0); };
+    return held(VK_LWIN) || held(VK_RWIN);
+}
 aqtip::Key TextService::make_key(WPARAM w) const {
     aqtip::Key k; k.vk = (uint32_t)w; k.win = windows_key_held(); k.shift = GetKeyState(VK_SHIFT) < 0; k.ctrl = GetKeyState(VK_CONTROL) < 0; k.alt = GetKeyState(VK_MENU) < 0; k.caps = (GetKeyState(VK_CAPITAL) & 1) != 0;
     k.time = (uint32_t)GetMessageTime();                                 // when it was pressed, not when it reached us
@@ -414,7 +421,8 @@ bool TextService::keyboard_open() {
 }
 HRESULT TextService::run(ITfContext* ctx, const std::function<void(TfEditCookie)>& body, bool sync) {
     if (!ctx) return E_FAIL;
-    EditSession* s = new EditSession(body); HRESULT hr = E_FAIL;
+    AddRef(); const std::shared_ptr<TextService> alive(this, [](TextService* t) { t->Release(); });   // an asynchronous one may run when all others have let go
+    EditSession* s = new EditSession([alive, body](TfEditCookie ec) { body(ec); }); HRESULT hr = E_FAIL;
     ctx->RequestEditSession(id_, s, TF_ES_READWRITE | (sync ? TF_ES_SYNC : TF_ES_ASYNCDONTCARE), &hr);
     s->Release(); return hr;
 }

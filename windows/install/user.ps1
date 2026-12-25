@@ -16,7 +16,7 @@ param([switch]$Install, [switch]$Start, [switch]$Uninstall, [switch]$Forget, [st
 $ErrorActionPreference = 'Stop'
 $clsid = '{145D04D2-C197-4126-959D-2235F303CF3F}'; $prof = '{BCCE4F97-C754-4215-97E4-F6639A594A90}'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-Add-Type -Namespace AquaDuo -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string psz, uint flags);'
+function Add-InputCall { Add-Type -Namespace AquaDuo -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string psz, uint flags);' }
 
 # An earlier build's switcher (切換運算模式.bat) chose the CPU or the GPU with user environment variables.  The settings
 # app's 運算方式 does that now (the installed engine ignores the variables), so they go, rather than linger with a path
@@ -38,7 +38,7 @@ function Grant-ContainerRead($Key) {
 }
 
 if ($Install) {
-    Clear-GpuVariables
+    Add-InputCall; Clear-GpuVariables
     $added = [AquaDuo.Input]::InstallLayoutOrTip("0404:$clsid$prof", 0)
     if (-not $added) { Write-Warning "could not add the keyboard; add it in Settings > Time & language > Language > 中文(台灣) > Keyboards" }
     $engine = "$Target\AquaDuoEngine.exe"; $data = "$Target\data"; $log = "$env:LOCALAPPDATA\AquaDuo\engine.log"
@@ -51,7 +51,7 @@ if ($Install) {
     exit 0
 }
 if ($Uninstall) {
-    $ErrorActionPreference = 'Continue'
+    $ErrorActionPreference = 'Continue'; Add-InputCall
     [void][AquaDuo.Input]::InstallLayoutOrTip("0404:$clsid$prof", 1)          # ILOT_UNINSTALL
     Remove-ItemProperty $run -Name 'AquaDuoEngine' -ErrorAction SilentlyContinue
     Clear-GpuVariables

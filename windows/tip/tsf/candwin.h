@@ -55,6 +55,7 @@ private:
     bool text_format();                          // the candidates' font, at their size
     void measure();                              // rows, size (DIPs)
     void layout();                               // measure, then place the window
+    bool surface();                              // Direct2D's on this window, made; false: there is none
     void paint(HDC dc);
     bool on_bitmap(int W, int H, UINT dpi, const std::function<void(HDC, const UINT32*)>& use);   // draws in memory; use: what was drawn, 32-bit, the top row first
     bool draw(ID2D1RenderTarget* rt);            // false: it was not drawn (the surface is lost)

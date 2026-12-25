@@ -165,11 +165,17 @@ void CandidateWindow::layout() {
     x = std::max((int)wa.left, std::min(x, (int)wa.right - W)); top = std::max((int)wa.top, std::min(top, (int)wa.bottom - H));
     if (dwm_border_) { COLORREF bc = high_contrast_ ? GetSysColor(COLOR_WINDOWTEXT) : (dark_ ? kDark : kLight).border; DwmSetWindowAttribute(hwnd_, 34 /* DWMWA_BORDER_COLOR */, &bc, sizeof bc); }
     SetWindowPos(hwnd_, HWND_TOPMOST, x, top, W, H, SWP_NOACTIVATE | SWP_SHOWWINDOW | (owner_ ? SWP_NOOWNERZORDER : 0));
-    // In the search box Direct2D has no surface to draw on (measured there 2026-12-25: none was left, and the list was an empty
-    // frame): refused here or lost in paint(), the list is drawn in memory from then on, for as long as this window lives.
-    if (!rt_ && !no_surface_) no_surface_ = FAILED(d2d_->CreateHwndRenderTarget(D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(), (float)dpi_, (float)dpi_),
-                                           D2D1::HwndRenderTargetProperties(hwnd_, D2D1::SizeU(W, H)), &rt_));
+    if (!rt_ && !no_surface_) surface();
     else if (rt_) { rt_->SetDpi((float)dpi_, (float)dpi_); rt_->Resize(D2D1::SizeU(W, H)); }
+}
+
+// In the search box Direct2D has no surface to draw on (measured there 2026-12-25: none was left, and the list was an empty
+// frame): refused here, or lost again at once in paint(), the list is drawn in memory from then on, for as long as this window lives.
+bool CandidateWindow::surface() {
+    RECT c{}; GetClientRect(hwnd_, &c);
+    no_surface_ = FAILED(d2d_->CreateHwndRenderTarget(D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(), (float)dpi_, (float)dpi_),
+                                                      D2D1::HwndRenderTargetProperties(hwnd_, D2D1::SizeU(c.right, c.bottom)), &rt_));
+    return !no_surface_;
 }
 
 void CandidateWindow::show(const aqtip::PanelView& v, const RECT& anchor) {
@@ -193,7 +199,7 @@ void CandidateWindow::point_at(int row) { if (row != pointed_) { pointed_ = row;
 void CandidateWindow::paint(HDC dc) {
     if (!view_.cands) return;
     if (rt_ && draw(rt_)) return;
-    if (rt_) { release(rt_); no_surface_ = true; }
+    if (rt_) { release(rt_); if (surface() && draw(rt_)) return; release(rt_); no_surface_ = true; }   // lost once, as when the graphics driver starts anew: made again
     RECT c{}; GetClientRect(hwnd_, &c); const int W = c.right, H = c.bottom;
     on_bitmap(W, H, dpi_, [&](HDC from, const UINT32*) { BitBlt(dc, 0, 0, W, H, from, 0, 0, SRCCOPY); });
 }
