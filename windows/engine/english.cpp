@@ -143,7 +143,8 @@ void EnglishWords::save() const {                                     // the who
     const std::wstring tmp = own_path_ + L".tmp";
     FILE* f = _wfopen(tmp.c_str(), L"wb"); if (!f) { log("[engine] English words not saved"); return; }
     const bool ok = std::fwrite(s.data(), 1, s.size(), f) == s.size(); std::fclose(f);
-    if (!ok || !MoveFileExW(tmp.c_str(), own_path_.c_str(), MOVEFILE_REPLACE_EXISTING)) { DeleteFileW(tmp.c_str()); log("[engine] English words not saved"); }
+    bool moved = false; for (int attempt = 0; ok && attempt < 20 && !(moved = MoveFileExW(tmp.c_str(), own_path_.c_str(), MOVEFILE_REPLACE_EXISTING) != 0); attempt++) Sleep(5);   // a reader holding the old file open, as in memory.cpp
+    if (!moved) { DeleteFileW(tmp.c_str()); log("[engine] English words not saved"); }
 }
 
 // ---- 中英混打 (spec §9.3)

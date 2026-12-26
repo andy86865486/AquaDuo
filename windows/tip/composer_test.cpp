@@ -550,6 +550,11 @@ int main(int argc, char** argv) {
         for (const char* t : {"IPH", "INF"}) { type_english(c, t); got += suggestion(c) + L" "; press(c, VK_TAB); type(c, "cl3"); }   // 中 mode, Shift held: all capitals
         c.shift_tapped(); for (const char* t : {"Iph", "inf", "Inf", "taiw", "Taiw"}) { type_english(c, t); got += suggestion(c) + L" "; press(c, VK_ESCAPE); type_english(c, " "); }
         press(c, VK_ESCAPE); h.committed = got; }, L"iPhone INFORMATION iPhone information Information Taiwan Taiwan ");
+    check("補完: ... kept although something is reading the file", [&](Composer&, RecordingHost& h) { say("Zyqualba");      // (a backup, a virus scanner: the file cannot be replaced for a moment)
+        RecordingHost h2; PipeEngine e2(pipe, EngineLaunch{}); Composer c2(h2, e2); today(c2); type_english(c2, "Zyqualba");
+        FILE* reading = _wfopen(own_file.c_str(), L"rb"); if (!reading) throw 1; press(c2, VK_RETURN); Sleep(40);
+        std::fseek(reading, 0, SEEK_SET); char b[65536]; const std::string held(b, std::fread(b, 1, sizeof b, reading)); std::fclose(reading); if (held.find("Zyqualba") != std::string::npos) throw 2;
+        Sleep(400); if (own_words().find("Zyqualba\t2\t") == std::string::npos) throw 3; h.committed = h2.committed; }, L"今天Zyqualba");
     check("補完: one's own word, after two times", [&](Composer&, RecordingHost& h) { if (say("Zqorblax") != L"今天Zqorblax") throw 1; if (!offered("zqo", false).empty()) throw 2;
         if (own_words().find("Zqorblax") != std::string::npos) throw 5;                                      // the first time: in memory only
         say("Zqorblax"); if (own_words().find("Zqorblax\t2\t") == std::string::npos || own_words().find("Zwonce") != std::string::npos) throw 3;
