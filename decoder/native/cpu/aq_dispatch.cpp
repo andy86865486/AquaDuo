@@ -53,6 +53,9 @@ void load() {
     // programs).  Sleeping workers cost a few ms on an idle machine.  vcomp reads this when it loads, with the variant.
     wchar_t wp[16];
     if (!GetEnvironmentVariableW(L"OMP_WAIT_POLICY", wp, 16)) SetEnvironmentVariableW(L"OMP_WAIT_POLICY", L"PASSIVE");
+    // Nothing leaves this computer.  ONNX Runtime's WebGPU library reports its errors, the computer's model and an
+    // identifier made for it to Microsoft over HTTPS unless this is set before it loads (its Privacy.md).
+    SetEnvironmentVariableW(L"ORT_DISABLE_TELEMETRY", L"1");
     HMODULE h = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!h) { err = "cannot load " + name + " (error " + std::to_string(GetLastError()) + ")"; return; }
     bool ok = true;

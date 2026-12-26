@@ -42,6 +42,7 @@ static void ORT_API_CALL ort_log(void*, OrtLoggingLevel level, const char*, cons
     std::fprintf(stderr, "[ort %c] %s (%s)\n", level >= 0 && level <= 4 ? tag[level] : '?', message ? message : "", where ? where : "");
 }
 struct V2Model::OrtSyl {
+    OrtSyl() { env.DisableTelemetryEvents(); }                    // the events it hands to Windows (ETW); what its WebGPU library sends by itself: aq_dispatch.cpp
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "aquatype", ort_log, nullptr}; std::string path; Ort::RunOptions run; std::mutex m;
     std::shared_ptr<Ort::Session> session; int threads = 0;                         // under m
     int want_threads = 0; bool reopening = false; std::thread reopen;               // under m
