@@ -1,6 +1,7 @@
 #include "composer.h"
 #include "english_typing.h"
 #include <algorithm>
+#include <utility>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -12,8 +13,11 @@
 
 namespace aqtip {
 using json = nlohmann::json;
-static const bool TRACE = GetEnvironmentVariableA("AQTIP_TRACE", nullptr, 0) > 0;
-#define TR(...) do { if (TRACE) { std::fprintf(stderr, __VA_ARGS__); std::fflush(stderr); } } while (0)
+#ifdef AQTIP_TRACE                             // what is typed, to stderr: for a build of one's own, never in one that is installed
+#define TR(...) do { std::fprintf(stderr, __VA_ARGS__); std::fflush(stderr); } while (0)
+#else
+#define TR(...) do { } while (0)
+#endif
 
 namespace {
 const char* kRawKeys = "1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/- 6347";
@@ -371,7 +375,8 @@ void Composer::send_request(const std::string& raw) {
     json j = {{"schema", "aquatype-ui-fallback-request/v1"}, {"client_id", client_id_}, {"client_generation", seq_}, {"raw_keys", raw}, {"raw_identity", base64(raw)},
               {"committed_context_utf8", context_}, {"context_identity", sha256_hex(context_)}, {"max_candidates", kMaxCandidates}};
     TR("[send] seq %llu raw %s\n", seq_, raw.c_str());
-    if (!engine_.send(j.dump() + "\n")) { TR("[send] failed\n"); engine_unavailable_ = true; return; }
+    question_ = j.dump() + "\n";
+    if (!engine_.send(question_)) { TR("[send] failed\n"); engine_unavailable_ = true; return; }
     in_flight_ = true; in_flight_raw_ = raw; in_flight_seq_ = seq_; in_flight_at_ = GetTickCount64();
 }
 
@@ -394,8 +399,12 @@ void Composer::share_punctuation(const std::string& key, const std::wstring& sym
     engine_.send(json({{"schema", kSharedSchema}, {"op", "set"}, {"client_id", client_id_}, {"punctuation", {{key, narrow(sym)}}}}).dump() + "\n");
 }
 
+// The composition may be halfway through a change while it waits for an answer (leave_focus), so nothing may leave from here.
 void Composer::handle_line(const std::string& line) {
-    json j; try { j = json::parse(line); } catch (...) { return; }
+    try { take_line(line); } catch (const std::exception&) { TR("[reply] not understood\n"); in_flight_ = false; engine_unavailable_ = true; }
+}
+void Composer::take_line(const std::string& line) {
+    const json j = json::parse(line);
     if (!j.is_object() || !j.contains("schema") || !j["schema"].is_string()) return;
     const std::string schema = j["schema"];
     if (j.value("client_id", std::string()) == pick_client_id_) { handle_pick_line(line); return; }
@@ -452,7 +461,7 @@ void Composer::handle_line(const std::string& line) {
             if (c.text.empty() || !all_han(c.wtext) || !host_.drawable(c.wtext)) continue;
             bool ok = true; for (auto& p : r.value("provenance", json::array())) { std::string s = p.get<std::string>(); if (!(decoder ? all : fallback).count(s)) ok = false; c.provenance.push_back(s); }
             if (!ok || c.provenance.empty()) continue;
-            if (r.contains("consumed_keys") && r["consumed_keys"].is_number_integer()) c.consumed = r["consumed_keys"].get<int>();
+            if (r.contains("consumed_keys") && r["consumed_keys"].is_number_integer()) { const int64_t n = r["consumed_keys"].get<int64_t>(); if (n < 1 || n > (int64_t)rraw.size()) continue; c.consumed = (int)n; }
             if (!seen.insert(c.text + "#" + (c.consumed ? std::to_string(*c.consumed) : "all")).second) continue;
             c.group = c.provenance[0] == "G_NATIVE_AQDS" ? 1 : c.provenance[0] == "G_CHAR_TABLE" ? 2 : 0;
             c.memory = std::find(c.provenance.begin(), c.provenance.end(), "G_DECODER_MEMORY") != c.provenance.end();
@@ -506,10 +515,12 @@ void Composer::wait_for_answer(uint32_t ms) {
     TR("[wait] seq %llu raw %s in_flight %d queued %d for %u ms\n", seq_, raw_.c_str(), (int)in_flight_, (int)queued_raw_.has_value(), ms);
     waited_seq_ = seq_; waited_from_ = GetTickCount();
     if (!in_flight_ && !queued_raw_) send_request(raw_);
-    const uint64_t deadline = GetTickCount64() + ms; std::string line;
+    const uint64_t deadline = GetTickCount64() + ms; std::string line; bool again = false;
     while (!(panel_raw_ == raw_ && published_seq_ == seq_) && !engine_unavailable_) {
         const uint64_t now = GetTickCount64(); if (now >= deadline) { engine_unavailable_ = true; in_flight_ = false; break; }
-        if (engine_.next_line(&line, (uint32_t)(deadline - now))) handle_line(line);
+        if (engine_.next_line(&line, (uint32_t)(deadline - now))) { handle_line(line); continue; }
+        // The connection ended before the answer: asked once more if an engine is there, and not waited for if none is.
+        if (engine_.lost() && (std::exchange(again, true) || !engine_.send(question_))) { engine_unavailable_ = true; in_flight_ = false; }
     }
     waited_to_ = GetTickCount();
 }
@@ -1045,7 +1056,7 @@ const Composer::MixedAnswer* Composer::wait_mixed(const Run& r) {
     const uint64_t until = GetTickCount64() + 60; std::string line;       // it takes a fraction of a millisecond, the first one 30 (the lists are read)
     while (!mixed_answer(r) && !engine_unavailable_) {
         const uint64_t now = GetTickCount64(); if (now >= until) break;
-        if (engine_.next_line(&line, (uint32_t)(until - now))) handle_line(line);
+        if (engine_.next_line(&line, (uint32_t)(until - now))) handle_line(line); else if (engine_.lost()) break;
     }
     return mixed_answer(r);
 }

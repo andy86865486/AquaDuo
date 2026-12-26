@@ -35,6 +35,7 @@ public:
     bool send_now(const std::string& line) override;
     bool next_line(std::string* line, uint32_t wait_ms) override;
     bool came_up() override { return came_up_.exchange(false); }
+    bool lost() override { std::lock_guard<std::mutex> g(m_); return pipe_ == INVALID_HANDLE_VALUE && lines_.empty(); }
     // Starts the engine if it is not running, without waiting for it (and without connecting: an app that never types
     // costs the engine nothing).  Called when the input method comes on in an app.
     void prestart();

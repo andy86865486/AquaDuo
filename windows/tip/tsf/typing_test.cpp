@@ -4,7 +4,9 @@
 // tsf_text_store.cc, tsf_input_scope.cc and tsf_bridge.cc, read 2026-12-22): it calls itself a stand-in, tells of the caret's
 // place only, not of committed text's, marks a password IS_PRIVATE as it does a field that is not to be learned from, and gives
 // the page's address for a field in a web page.
-//   typing_test <AquaDuoTSF.dll> <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> <english_words.txt>
+//   typing_test <test\AquaDuoTSF.dll> <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> <english_words.txt>
+// The DLL is the test build's (CMakeLists.txt: AquaDuoTSF_test), the same but for its switches; the installed one, which has
+// none, would type into the person's own engine and is refused.
 // The engine and its state folder are this run's own, and so are the settings (HKEY_CURRENT_USER is mapped to a key of its
 // own while it runs): the person's are neither read nor changed.
 #define NOMINMAX
@@ -275,8 +277,12 @@ static DWORD WINAPI run(void* arg) {
 
 int wmain(int argc, wchar_t** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0); SetConsoleOutputCP(CP_UTF8);
-    if (argc < 6) { std::printf("usage: typing_test <AquaDuoTSF.dll> <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> <english_words.txt>\n"); return 2; }
+    if (argc < 6) { std::printf("usage: typing_test <test\\AquaDuoTSF.dll> <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> <english_words.txt>\n"); return 2; }
     const std::wstring n = std::to_wstring(GetCurrentProcessId()), P = argv[3]; wchar_t tmp[MAX_PATH], dll[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); GetFullPathNameW(argv[1], MAX_PATH, dll, nullptr);
+    {   // a DLL without the switches would find the person's own engine, and what is typed here would be remembered there
+        std::string b; if (FILE* f = _wfopen(dll, L"rb")) { char c[65536]; for (size_t k; (k = std::fread(c, 1, sizeof c, f)) > 0;) b.append(c, k); std::fclose(f); }
+        if (b.find(std::string("A\0Q\0_\0P\0I\0P\0E\0", 14)) == std::string::npos) { std::printf("%s is not the test build (AquaDuoTSF_test, in test\\): not run\n", u8(dll).c_str()); return 2; }
+    }
     const std::wstring state = std::wstring(tmp) + L"aq-typing-test-" + n; Setup s{dll, L"\\\\.\\pipe\\AquaDuoEngine-typing-test-" + n, state}; CreateDirectoryW(state.c_str(), nullptr);
     std::wstring cmd = L"\"" + std::wstring(argv[2]) + L"\" --command serve-pipe --pipe " + s.pipe + L" --state-dir \"" + state + L"\" --decoder-dir \"" + P + L"\\decoder\" --char-to-keys \"" + argv[4] + L"\" --fallback-aqds \"" + P
         + L"\\dict_store\\dictionary_fallback.v1.aqds\" --fallback-manifest \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds.manifest.json\" --english-words \"" + argv[5] + L"\"";

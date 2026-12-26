@@ -1,6 +1,6 @@
 // composer_test: the composition state machine against the real engine (serve-pipe), with a host that records what the
 // text service would do.  Each case types keys and checks the text committed.
-//   composer_test <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|spread|clauses|sentence|english|mixed|typing]
+//   composer_test <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|spread|clauses|sentence|english|mixed|typing|safety]
 // english_words.txt: the common words for 英文補完's cases (by default the one beside char_to_keys.json).  The last: one part
 // of the cases, all of them without it.  Each run has an engine and a state folder of its own, so the parts can run at
 // once, in a third of the time.
@@ -9,14 +9,17 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <thread>
 #include <vector>
 #include "composer.h"
 #include "engine_link.h"
 #include "english_typing.h"
 #include "identity.h"
+#include <nlohmann/json.hpp>
 #include <psapi.h>
 
 using namespace aqtip;
+using nlohmann::json;
 
 struct RecordingHost : Host {
     std::wstring preedit, committed; bool secure = false, unlearned = false; int beeps = 0, caret = -1, mark_from = -1, mark_len = 0; std::map<std::string, std::wstring> memory; std::string before;
@@ -133,7 +136,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 5 ? argv[5] : ""; std::string now = "keys";      // the part asked for, and the one the cases are in
     auto skipped = [&] { return !part.empty() && part != now; };
     std::wstring cmd = L"\"" + w(argv[1]) + L"\" --command serve-pipe --pipe " + pipe + L" --decoder-dir \"" + P + L"\\decoder\" --char-to-keys \"" + w(argv[3]) + L"\" --state-dir \"" + state +
-                       L"\" --fallback-aqds \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds\" --fallback-manifest \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds.manifest.json\"" + (argc > 4 ? L" --english-words \"" + w(argv[4]) + L"\"" : L"");
+                       L"\" --fallback-aqds \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds\" --fallback-manifest \"" + P + L"\\dict_store\\dictionary_fallback.v1.aqds.manifest.json\" --log \"" + state + L"\\engine.log\"" + (argc > 4 ? L" --english-words \"" + w(argv[4]) + L"\"" : L"");
     STARTUPINFOW si{}; si.cb = sizeof si; PROCESS_INFORMATION pi{};
     if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { std::fprintf(stderr, "cannot start the engine\n"); return 1; }
     std::printf("engine started\n");
@@ -716,6 +719,40 @@ int main(int argc, char** argv) {
         const std::wstring none = L"\\\\.\\pipe\\AquaDuoEngine-nobody-" + std::to_wstring(GetCurrentProcessId()); PipeEngine e(none, EngineLaunch{L"C:\\Windows\\System32\\cmd.exe", L"/c exit"}); TextBox b(e); b.type("information about it "); const bool quick = b.slowest < 2 && b.t.word().empty();
         SilentEngine s; TextBox m(s); m.type("informatio"); const int asked = s.lines; SilentEngine g; TextBox w(g); w.tells = false; for (int i = 0; i < 50; i++) w.type("wasd"); const bool ok = quick && asked == 1 && g.lines == 0; failed += !ok;
         std::printf("%s %-46s slowest key %.2f ms with no engine; %d question to one that does not answer; %d from keys that change no text\n", ok ? "ok  " : "FAIL", "英文模式: a key never waits", b.slowest, asked, g.lines);
+    }
+    // ---- when something is wrong with the engine, or with another program that uses it
+    now = "safety";
+    if (!skipped()) {
+        auto say2 = [&](bool ok, const char* name, const std::string& saw) { failed += !ok; std::printf("%s %-46s %s\n", ok ? "ok  " : "FAIL", name, saw.c_str()); };
+        auto open = [&] { HANDLE h; for (int i = 0; (h = CreateFileW(pipe.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr)) == INVALID_HANDLE_VALUE && i < 200; i++) Sleep(10); return h; };
+        auto put = [](HANDLE h, const std::string& l) { DWORD n = 0; return WriteFile(h, l.data(), (DWORD)l.size(), &n, nullptr) && n == l.size(); };
+        auto answers = [&](const char* keys) { RecordingHost h; PipeEngine e(pipe, EngineLaunch{}); Composer c(h, e); const ULONGLONG t = GetTickCount64(); type(c, keys); press(c, VK_RETURN); std::printf("   %s after %llu ms\n", u8(h.committed).c_str(), GetTickCount64() - t); return std::make_pair(h.committed, GetTickCount64() - t); };
+        // a message that cannot be read: the log says so, and nothing of what was typed (it is a file people send with a report)
+        { HANDLE h = open(); put(h, "{\"schema\":\"aquatype-ui-personal-commit/v1\",\"selected_text\":\"SECRETTEXT\n{\"schema\":\"aquatype-ui-fallback-request/v1\",\"raw_keys\": SECRETBARE}\n{\"schema\":\"aquatype-ui-fallback-request/v1\",\"client_id\":\"SECRETNAME\",\"raw_keys\":\"SECRETKEYS\"}\n{\"schema\":\"SECRETSCHEMA\"}\n");
+          Sleep(500); CloseHandle(h); std::string log; if (FILE* f = _wfopen((state + L"\\engine.log").c_str(), L"rb")) { char b[4096]; for (size_t n; (n = std::fread(b, 1, sizeof b, f)) > 0;) log.append(b, n); std::fclose(f); }
+          int told = 0; for (size_t at = 0; (at = log.find("request failed", at)) != std::string::npos; at++) told++; say2(told == 3 && log.find("SECRET") == std::string::npos, "a broken message: nothing of it in the log", std::to_string(told) + " noted"); }
+        // a program that asks and never reads (hung, or put to sleep by Windows): the others get their answers all the same
+        { HANDLE h = open(); std::string ask; for (int i = 0; i < 40; i++) { const std::string keys = "ji3g4284503y94t/6g4u3"; ask += "{\"schema\":\"aquatype-ui-fallback-request/v1\",\"client_id\":\"hung" + std::to_string(i) + "\",\"client_generation\":1,\"raw_keys\":\"" + keys + "\",\"raw_identity\":\"" + "amkzZzQyODQ1MDN5OTR0LzZnNHUz" + "\",\"committed_context_utf8\":\"\",\"context_identity\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"max_candidates\":63}\n"; }
+          const bool sent = put(h, ask); Sleep(3500); const auto [t, ms] = answers("rup wu0 "); say2(sent && t == L"今天" && ms < 1500, "a program that never reads holds nobody up", std::to_string(ms) + " ms"); CloseHandle(h); }
+        // a line without an end: given up, not kept for ever
+        { HANDLE h = open(); const std::string piece(65536, 'x'); int sent = 0; while (sent < 256 && put(h, piece)) sent++; CloseHandle(h); const auto [t, ms] = answers("rup wu0 "); say2(sent < 64 && t == L"今天", "a line without an end is given up", std::to_string(sent * 64) + " KB taken"); }
+        // the engine goes while Enter waits for its answer: what there is goes in at once, the program does not stand still
+        { const std::wstring gone = pipe + L"-gone"; std::thread server([&] { HANDLE p = CreateNamedPipeW(gone.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_WAIT, 1, 65536, 65536, 0, nullptr); ConnectNamedPipe(p, nullptr); char b[4096]; DWORD n; ReadFile(p, b, sizeof b, &n, nullptr); Sleep(300); CloseHandle(p); });
+          Sleep(200); RecordingHost h; PipeEngine e(gone, EngineLaunch{}); Composer c(h, e); type(c, "ji3"); const ULONGLONG t = GetTickCount64(); press(c, VK_RETURN); const ULONGLONG ms = GetTickCount64() - t; server.join(); say2(ms < 1500 && h.committed == L"ㄨㄛˇ", "the engine gone while Enter waits", std::to_string(ms) + " ms, " + u8(h.committed)); }
+        // the connection lost but an engine there: asked again, and Enter has its answer
+        struct Lossy : EngineLink { PipeEngine e; bool dropped = false, lost_ = false; explicit Lossy(const std::wstring& p) : e(p, EngineLaunch{}) {}
+            bool send(const std::string& l) override { if (!dropped && l.find("\"rup wu0 \"") != std::string::npos) { dropped = lost_ = true; return true; } lost_ = false; return e.send(l); }
+            bool next_line(std::string* l, uint32_t ms) override { if (lost_) return false; return e.next_line(l, ms); } bool lost() override { return lost_; } };
+        { RecordingHost h; Lossy e(pipe); Composer c(h, e); const ULONGLONG t = GetTickCount64(); type(c, "rup wu0 "); press(c, VK_RETURN); const ULONGLONG ms = GetTickCount64() - t; say2(h.committed == L"今天" && ms < 3000, "the connection lost: asked again", std::to_string(ms) + " ms, " + u8(h.committed)); }
+        // an answer that cannot be read, while a clause being left waits for it: the composition stays whole, and the next keys find it so
+        struct Nonsense : EngineLink { std::deque<std::string> out; bool send(const std::string& l) override { const json q = json::parse(l); if (q.value("schema", std::string()) != "aquatype-ui-fallback-request/v1") return true; json a = q; a["schema"] = "aquatype-ui-fallback-response/v1"; a["visible_path"] = json::object(); out.push_back(a.dump()); return true; }
+            bool next_line(std::string* l, uint32_t) override { if (out.empty()) return false; *l = out.front(); out.pop_front(); return true; } };
+        { bool threw = false; RecordingHost h; Nonsense e; Composer c(h, e); const ULONGLONG t = GetTickCount64(); for (int turn = 0; turn < 2; turn++) try { type(c, "ji3"); for (uint32_t vk : {(uint32_t)'A', (uint32_t)'B'}) press(c, vk, true); type(c, "g4"); } catch (const std::exception&) { threw = true; std::printf("|\n"); break; }
+          if (!threw) press(c, VK_RETURN); const ULONGLONG ms = GetTickCount64() - t; say2(!threw && h.committed == L"ㄨㄛˇABㄕˋㄨㄛˇABㄕˋ" && ms < 3000, "an answer that cannot be read", (threw ? "threw, " : "") + std::to_string(ms) + " ms, " + u8(h.committed)); }
+        // candidates for keys that are not there (fewer than none, more than typed): left out
+        struct Wild : Nonsense { bool send(const std::string& l) override { const json q = json::parse(l); if (q.value("schema", std::string()) != "aquatype-ui-fallback-request/v1") return true; json a = q; a["schema"] = "aquatype-ui-fallback-response/v1"; a["visible_path"] = "DECODER_V1"; const json by = json::array({"G_DECODER_MODEL"});
+            a["candidates"] = json::array({{{"text_utf8", "一"}, {"provenance", by}, {"consumed_keys", -1}}, {{"text_utf8", "二"}, {"provenance", by}, {"consumed_keys", 2147483647}}, {{"text_utf8", "三"}, {"provenance", by}, {"consumed_keys", 0}}, {{"text_utf8", "我"}, {"provenance", by}}}); out.push_back(a.dump()); return true; } };
+        { RecordingHost h; Wild e; Composer c(h, e); type(c, "ji3"); c.pump(); const PanelView v = c.panel(); std::wstring saw; if (v.cands) for (auto& x : *v.cands) if (x.group != 3) saw += x.wtext; press(c, VK_RETURN); say2(saw == L"我" && h.committed == L"我", "candidates for keys that are not there", u8(saw)); }
     }
     TerminateProcess(pi.hProcess, 0); WaitForSingleObject(pi.hProcess, 5000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
     std::printf("%s\n", failed ? "FAILED" : "all passed");

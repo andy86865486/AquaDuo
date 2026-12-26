@@ -97,7 +97,7 @@ struct TestHost : Host {
 struct Tap : EngineLink {            // the engine, with its answers to 「忘記」 held back when asked
     PipeEngine& e; bool mute = false; int asked = 0; explicit Tap(PipeEngine& p) : e(p) {}
     bool send(const std::string& l) override { if (l.find("personal-forget") != std::string::npos) { asked++; if (mute) return true; } return e.send(l); }
-    bool next_line(std::string* l, uint32_t ms) override { return e.next_line(l, ms); } bool came_up() override { return e.came_up(); }
+    bool next_line(std::string* l, uint32_t ms) override { return e.next_line(l, ms); } bool came_up() override { return e.came_up(); } bool lost() override { return e.lost(); }
 };
 static void type(Composer& c, const std::string& keys) {
     for (char ch : keys) { Key k; k.vk = ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch == ' ' ? VK_SPACE : ch == '/' ? VK_OEM_2 : ch == ';' ? VK_OEM_1 : ch == ',' ? VK_OEM_COMMA : ch == '.' ? VK_OEM_PERIOD : ch == '-' ? VK_OEM_MINUS : ch; c.key(k); }

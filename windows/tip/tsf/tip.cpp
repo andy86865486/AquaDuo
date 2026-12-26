@@ -37,7 +37,14 @@ bool immersive_app() {
     UINT32 n = 0; return in_app_container() || (IsImmersiveProcess(GetCurrentProcess()) && GetCurrentPackageFullName(&n, nullptr) == ERROR_INSUFFICIENT_BUFFER);
 }
 
+// AQ_PIPE and AQ_TRACE, for typing_test and for measuring, are in a build of their own (CMakeLists.txt: AquaDuoTSF_test).
+// They are environment variables: in the DLL that is installed, whoever may set one of the person's would have had the keys
+// typed in every program, one run as administrator too.  stage.ps1 looks that they are not in what it packs.
+#ifdef AQ_TEST_SWITCHES
 bool g_thread_keys = false;              // typing_test (AQ_PIPE) holds keys for its own thread only: windows_key_held
+#else
+constexpr bool g_thread_keys = false;
+#endif
 
 // 中/英 of this app, kept while another input method is in use: switched away and back, the app types as it did
 // (Microsoft Bopomofo's way); only an app that starts anew gets 預設輸入模式.  Each app keeps its own: this is the
@@ -181,11 +188,12 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     msg_hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW, kMsgClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_module, this);
     // On the sign-in, lock and UAC screens this runs as SYSTEM: it composes bopomofo only, with no engine to start or
     // reach, and nothing in its menu starts a program (show_menu, Show).
-    // AQ_PIPE=<name>: another engine than the person's, never started from here (typing_test.cpp)
-    wchar_t pipe[256]; const DWORD other = GetEnvironmentVariableW(L"AQ_PIPE", pipe, 256);
     if (secure_mode()) engine_ = std::make_unique<aqtip::PipeEngine>(std::wstring(), aqtip::EngineLaunch{});
-    else if (other && other < 256) engine_ = std::make_unique<aqtip::PipeEngine>(pipe, aqtip::EngineLaunch{});
-    else engine_ = std::make_unique<aqtip::PipeEngine>(aqtip::engine_pipe_name(), aqtip::default_launch(g_module));
+#ifdef AQ_TEST_SWITCHES
+    // AQ_PIPE=<name>: another engine than the person's, never started from here (typing_test.cpp)
+    else if (wchar_t pipe[256]; const DWORD n = GetEnvironmentVariableW(L"AQ_PIPE", pipe, 256)) { if (n < 256) { engine_ = std::make_unique<aqtip::PipeEngine>(pipe, aqtip::EngineLaunch{}); g_thread_keys = true; } }
+#endif
+    if (!engine_) engine_ = std::make_unique<aqtip::PipeEngine>(aqtip::engine_pipe_name(), aqtip::default_launch(g_module));
     engine_->set_notify(msg_hwnd_, WM_ENGINE);
     // The engine takes seconds to start; the moment between choosing the input method and typing is where that wait
     // belongs (the Mac input method's warmUp in activateServer), not the first key.  Usually it is already running,
@@ -212,9 +220,9 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     panel_.on_forget = [this](int i) { if (composer_ && !typing_shows()) guard([&] { composer_->toggle_memory(i); }); };   // the row changes when the answer comes (on_engine)
     // in an immersive app the panel is owned by the window typed in (candwin.h).  typing_test, on an engine of its own (AQ_PIPE),
     // is taken for one when it says so with TSF's flag
-    if (immersive_app() || (other && other < 256 && (flags_ & TF_TMF_IMMERSIVEMODE))) panel_.owner_of = [this] { return typed_in(); };
+    if (immersive_app() || (g_thread_keys && (flags_ & TF_TMF_IMMERSIVEMODE))) panel_.owner_of = [this] { return typed_in(); };
     else panel_.owner_of = nullptr;
-    g_thread_keys = other && other < 256;
+#ifdef AQ_TEST_SWITCHES
     // AQ_TRACE=<file>: each paint of the candidate window appends "painted <QueryPerformanceCounter> <keys>", for measuring
     // stop-typing-to-candidates in a real app (the host notes its keystrokes on the same clock)
     if (wchar_t p[MAX_PATH]; GetEnvironmentVariableW(L"AQ_TRACE", p, MAX_PATH)) {
@@ -222,6 +230,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
         panel_.on_painted = [this] { if (!composer_) return; LARGE_INTEGER t; QueryPerformanceCounter(&t);
             if (FILE* f = _wfopen(trace_path_.c_str(), L"ab")) { std::fprintf(f, "painted %lld %s\n", t.QuadPart, composer_->panel_raw().c_str()); std::fclose(f); } };
     }
+#endif
     // the conversion mode (中/英), and Windows' own on/off: its Ctrl+Space hotkey for Chinese (Traditional) input methods
     for (auto [g, cookie] : {std::pair<const GUID*, DWORD*>{&GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION, &mode_sink_}, {&GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, &openclose_sink_}})
         if (ITfCompartment* c = compartment(*g)) { ITfSource* s = nullptr;

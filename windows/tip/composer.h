@@ -98,6 +98,7 @@ public:
     virtual bool send_now(const std::string& line) { return send(line); }
     virtual bool next_line(std::string* line, uint32_t wait_ms) = 0;   // the next reply line, waiting at most wait_ms
     virtual bool came_up() { return false; }                    // once, after an engine that was not there has appeared
+    virtual bool lost() { return false; }                       // the connection has ended, and no line from it is left to read
 };
 
 enum class Result { Eaten, Pass };
@@ -212,7 +213,8 @@ private:
     void set_raw(const std::string& raw, bool preserve_panel = false);
     void request(const std::string& raw);
     void send_request(const std::string& raw);
-    void handle_line(const std::string& line);
+    void handle_line(const std::string& line);             // never throws: an answer that cannot be read is as none
+    void take_line(const std::string& line);
     bool waiting_for_current() const;
     void wait_for_answer(uint32_t ms);
     uint32_t reply_timeout_ms(size_t keys) const { return 1500 + 20 * (uint32_t)keys; }
@@ -310,6 +312,7 @@ private:
     // the panel
     std::string panel_raw_; std::vector<Candidate> cands_; int highlighted_ = 0; uint64_t published_seq_ = 0;
     // the request in flight and the one queued behind it
+    std::string question_;                                 // the last one sent, for a connection lost before its answer
     bool in_flight_ = false; std::string in_flight_raw_; uint64_t in_flight_seq_ = 0; uint64_t in_flight_at_ = 0;
     std::optional<std::string> queued_raw_;
     bool engine_unavailable_ = false; int retries_ = 0; std::string retry_raw_;

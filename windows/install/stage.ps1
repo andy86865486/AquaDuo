@@ -19,6 +19,12 @@ Copy-Item "$build\AquaDuoTSF.dll", "$build\AquaDuoEngine.exe", "$build\aquadecod
 # for 32-bit apps: cmake -S windows -B windows\build32 -G Ninja -DCMAKE_BUILD_TYPE=Release -DAQ_TIP_ONLY=ON (vcvars32)
 New-Item -ItemType Directory -Force "$out\x86" | Out-Null
 Copy-Item "$repo\windows\build32\AquaDuoTSF.dll" "$out\x86"
+# The switches of typing_test and of measuring (environment variables: AQ_PIPE, AQ_TRACE, AQTIP_TRACE) belong to the test
+# build, <build>\test\AquaDuoTSF.dll.  In an installed text service they would hand out what is typed.
+foreach ($dll in "$out\AquaDuoTSF.dll", "$out\x86\AquaDuoTSF.dll") {
+    $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($dll)).Replace("`0", '')
+    foreach ($switch in 'AQ_PIPE', 'AQ_TRACE', 'AQTIP_TRACE') { if ($text.Contains($switch)) { throw "$dll has the test switch $switch`: it is a test build, or older than the change that took them out" } }
+}
 $dec = "$repo\packaging\payload\decoder"
 Copy-Item "$dec\model.json", "$dec\model.safetensors", "$dec\norm_rank.bin", "$dec\tables.json", "$dec\tables.safetensors" "$out\data\decoder"
 # A build with ONNX Runtime (cmake -DAQ_WITH_ORT=ON -DAQ_ORT_DIR=<package>) runs the syllable pass as syl.onnx from the

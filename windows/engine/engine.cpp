@@ -858,12 +858,14 @@ static std::optional<ojson> handle_line(Engine& engine, const std::string& line)
         if (schema == contract::forget_schema) { auto f = contract::Forget::parse(j); f.validate(); return engine.forget(f); }
         log("[engine] unknown message schema"); return std::nullopt;
     } catch (const std::exception& ex) {
-        log(std::string("[engine] request failed: ") + ex.what());
+        // What was wrong, never the message: the parser's own words quote it, which is what somebody typed.
+        const auto* bad = dynamic_cast<const json::exception*>(&ex); const std::string why = bad ? "message not understood (json " + std::to_string(bad->id) + ")" : ex.what();
+        log("[engine] request failed: " + why);
         if (!j.is_object()) return std::nullopt;
         auto str = [&](const char* k) { return j.contains(k) && j[k].is_string() ? j[k].get<std::string>() : std::string(); };
         ojson f; f["schema"] = contract::failure_schema; f["client_id"] = str("client_id");
         f["client_generation"] = j.contains("client_generation") && j["client_generation"].is_number_unsigned() ? j["client_generation"].get<uint64_t>() : 0;
-        f["raw_identity"] = str("raw_identity"); if (j.contains("event_id") && j["event_id"].is_string()) f["event_id"] = j["event_id"]; f["reason"] = ex.what();
+        f["raw_identity"] = str("raw_identity"); if (j.contains("event_id") && j["event_id"].is_string()) f["event_id"] = j["event_id"]; f["reason"] = why;
         return f;
     }
 }
@@ -881,7 +883,8 @@ class Dispatcher {
 public:
     using Reply = std::function<void(const std::string&)>;
     explicit Dispatcher(Engine& e) : engine_(e) {}
-    void push(std::string line, Reply reply) {
+    // gone: whether the connection has been given up, so that nobody is left to answer
+    void push(std::string line, Reply reply, std::function<bool()> gone = [] { return false; }) {
         std::string client; bool request = false;
         try { const json j = json::parse(line); const std::string schema = j.value("schema", std::string());
             if (schema == contract::shared_schema) {              // answered here and now, never behind a decode
@@ -893,7 +896,7 @@ public:
             request = schema == contract::request_schema; client = j.value("client_id", std::string()); } catch (...) {}
         std::lock_guard<std::mutex> g(m_);
         if (request && running_request_ && running_client_ == client && engine_.decoder) aq_abort(engine_.decoder->handle);
-        q_.push_back({std::move(line), std::move(reply), std::move(client), request, std::chrono::steady_clock::now()}); cv_.notify_one();
+        q_.push_back({std::move(line), std::move(reply), std::move(gone), std::move(client), request, std::chrono::steady_clock::now()}); cv_.notify_one();
     }
     void run() {                                   // the worker; returns once stopped and drained
         for (;;) {
@@ -901,7 +904,7 @@ public:
             {   std::unique_lock<std::mutex> l(m_); cv_.wait(l, [&] { return !q_.empty() || stop_; }); if (q_.empty()) return;
                 job = std::move(q_.front()); q_.pop_front();
                 auto newer = [&] { return std::any_of(q_.begin(), q_.end(), [&](const Job& o) { return o.request && o.client == job.client; }); };
-                if (job.request && newer()) continue;
+                if (job.request && (newer() || job.gone())) continue;
                 if (job.request && behind_.count(job.client) && cv_.wait_until(l, job.at + kTypingPause, [&] { return stop_ || newer(); }) && newer()) continue;
                 running_request_ = job.request; running_client_ = job.client; }
             if (job.request) engine_.check_low_impact();
@@ -914,7 +917,7 @@ public:
     }
     void stop() { std::lock_guard<std::mutex> g(m_); stop_ = true; cv_.notify_all(); }
 private:
-    struct Job { std::string line; Reply reply; std::string client; bool request = false; std::chrono::steady_clock::time_point at; };
+    struct Job { std::string line; Reply reply; std::function<bool()> gone; std::string client; bool request = false; std::chrono::steady_clock::time_point at; };
     static constexpr std::chrono::milliseconds kTypingPause{40};
     Engine& engine_; std::mutex m_; std::condition_variable cv_; std::deque<Job> q_;
     bool stop_ = false, running_request_ = false; std::string running_client_;
@@ -936,22 +939,30 @@ static bool pipe_security(SECURITY_ATTRIBUTES* sa) {
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) return false;
     sa->nLength = sizeof(*sa); sa->lpSecurityDescriptor = sd; sa->bInheritHandle = FALSE; return true;   // kept for the life of the process
 }
-// One overlapped read (op 0), write (1) or connect (2), waited for.
-static bool pipe_io(HANDLE p, int op, void* buf, DWORD n, DWORD* done) {
+// One overlapped read (op 0), write (1) or connect (2), waited for: at most ms, after which it is taken back.
+static bool pipe_io(HANDLE p, int op, void* buf, DWORD n, DWORD* done, DWORD ms = INFINITE) {
     OVERLAPPED ov{}; ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr); if (!ov.hEvent) return false;
     DWORD got = 0; BOOL ok = op == 0 ? ReadFile(p, buf, n, nullptr, &ov) : op == 1 ? WriteFile(p, buf, n, nullptr, &ov) : ConnectNamedPipe(p, &ov);
     const DWORD e = ok ? ERROR_SUCCESS : GetLastError();
     if (!ok && op == 2 && e == ERROR_PIPE_CONNECTED) ok = TRUE;
-    else if (!ok && e == ERROR_IO_PENDING) ok = GetOverlappedResult(p, &ov, &got, TRUE);
+    else if (!ok && e == ERROR_IO_PENDING) { if (WaitForSingleObject(ov.hEvent, ms) != WAIT_OBJECT_0) CancelIoEx(p, &ov); ok = GetOverlappedResult(p, &ov, &got, TRUE); }
     else if (ok) GetOverlappedResult(p, &ov, &got, TRUE);
     CloseHandle(ov.hEvent); if (done) *done = got; return ok != FALSE;
 }
 struct PipeConnection {                            // closed once neither its reader nor a pending answer holds it
-    HANDLE p; std::mutex write_lock;
+    HANDLE p; std::mutex write_lock; std::atomic<bool> gone{false};
     explicit PipeConnection(HANDLE h) : p(h) {}
     ~PipeConnection() { DisconnectNamedPipe(p); CloseHandle(p); }
-    void write(const std::string& s) { std::lock_guard<std::mutex> g(write_lock); DWORD w = 0; pipe_io(p, 1, (void*)s.data(), (DWORD)s.size(), &w); }
+    // The one worker writes everybody's answers, so a program that does not read its own (hung, or put to sleep by Windows)
+    // must not hold up the rest: the pipe takes several answers unread, and after a second more the connection is given up.
+    // Its text service connects again at the next key.
+    void write(const std::string& s) {
+        std::lock_guard<std::mutex> g(write_lock); if (gone) return; DWORD w = 0;
+        if (pipe_io(p, 1, (void*)s.data(), (DWORD)s.size(), &w, 1000) && w == s.size()) return;
+        gone = true; DisconnectNamedPipe(p);                                 // its reader ends too
+    }
 };
+static constexpr size_t kMaxLine = 1 << 20;        // a thousand times the longest question
 static int serve_pipe(Engine& engine, const std::wstring& name) {
     SECURITY_ATTRIBUTES sa{};
     if (!pipe_security(&sa)) { log("[engine] cannot build the pipe's security descriptor"); return 1; }   // never serve keys on a default one
@@ -969,14 +980,15 @@ static int serve_pipe(Engine& engine, const std::wstring& name) {
         auto conn = std::make_shared<PipeConnection>(p);
         std::thread([&dispatcher, conn] {
             std::string pending; char buf[8192]; DWORD got = 0;
-            while (pipe_io(conn->p, 0, buf, sizeof buf, &got) && got > 0) {
+            try { while (pipe_io(conn->p, 0, buf, sizeof buf, &got) && got > 0) {
                 pending.append(buf, got); size_t nl;
                 while ((nl = pending.find('\n')) != std::string::npos) {
                     std::string line = pending.substr(0, nl); pending.erase(0, nl + 1);
                     if (!line.empty() && line.back() == '\r') line.pop_back(); if (line.empty()) continue;
-                    dispatcher.push(std::move(line), [conn](const std::string& s) { conn->write(s); });
+                    dispatcher.push(std::move(line), [conn](const std::string& s) { conn->write(s); }, [conn] { return conn->gone.load(); });
                 }
-            }
+                if (pending.size() > kMaxLine) { log("[engine] a message without an end: the connection is closed"); break; }
+            } } catch (...) { log("[engine] a connection ended by an error"); }
         }).detach();
     }
 }
