@@ -33,14 +33,16 @@ int flag(ITfContext* ctx, REFGUID g) {
 }
 }  // namespace
 
+bool input_off(ITfContext* ctx) { return flag(ctx, GUID_COMPARTMENT_KEYBOARD_DISABLED) == 1 || flag(ctx, GUID_COMPARTMENT_EMPTYCONTEXT) == 1; }
+
 Field field_at_caret(TfEditCookie ec, ITfContext* ctx) {
-    Field f; bool marked_private = false; f.secret = password_box();
+    Field f; bool marked_private = false; f.password = password_box();
     VARIANT v = property(ec, ctx, kPropInputScope); ITfInputScope* is = nullptr;
     if (v.vt == VT_UNKNOWN && v.punkVal && SUCCEEDED(v.punkVal->QueryInterface(IID_ITfInputScope, (void**)&is))) {
         InputScope* scopes = nullptr; UINT count = 0;
         if (SUCCEEDED(is->GetInputScopes(&scopes, &count))) {
             for (UINT i = 0; i < count; i++) switch (scopes[i]) {
-                case IS_PASSWORD: f.secret = f.unlearned = true; break;
+                case IS_PASSWORD: f.password = f.unlearned = true; break;
                 case IS_PRIVATE: marked_private = f.unlearned = true; break;
                 case IS_URL: case IS_DIGITS: case IS_NUMBER: case IS_TELEPHONE_FULLTELEPHONENUMBER: f.own_use = true; break;
                 default: break; }
@@ -49,7 +51,8 @@ Field field_at_caret(TfEditCookie ec, ITfContext* ctx) {
     }
     VariantClear(&v);
     const int off = flag(ctx, GUID_COMPARTMENT_KEYBOARD_DISABLED), empty = flag(ctx, GUID_COMPARTMENT_EMPTYCONTEXT);
-    if (off == 1 || empty == 1 || (marked_private && (off < 0 || empty < 0))) f.secret = true;   // private, and it cannot be told why: as a password
+    if (marked_private && (off == 1 || empty == 1)) f.password = true;
+    f.secret = f.password || off == 1 || empty == 1 || (marked_private && (off < 0 || empty < 0));   // private, and it cannot be told why: as a password
     return f;
 }
 

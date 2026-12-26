@@ -237,13 +237,15 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
             if (SUCCEEDED(c->QueryInterface(IID_ITfSource, (void**)&s))) { s->AdviseSink(IID_ITfCompartmentEventSink, static_cast<ITfCompartmentEventSink*>(this), cookie); s->Release(); }
             c->Release(); }
     mode_button_ = new InputModeButton();
-    mode_button_->is_ascii = [this] { return composer_ && (composer_->ascii_mode() || !keyboard_open()); };   // off types English too
+    mode_button_->is_ascii = [this] { return composer_ && (password_ || composer_->ascii_mode() || !keyboard_open()); };   // off types English too
+    mode_button_->in_password = [this] { return password_; };
     mode_button_->on_click = [this] { toggle_mode(); };
     mode_button_->on_menu = [this](POINT p) { show_menu(p); };
     mode_button_->shift_hint = [this]() -> const wchar_t* { if (!composer_) return nullptr; const aqtip::Settings& s = composer_->settings();
         return s.shift_left && s.shift_right ? L"Shift" : s.shift_left ? L"左 Shift" : s.shift_right ? L"右 Shift" : nullptr; };
     ITfLangBarItemMgr* lbm = nullptr;
     if (SUCCEEDED(tm_->QueryInterface(IID_ITfLangBarItemMgr, (void**)&lbm))) { lbm->AddItem(mode_button_); lbm->Release(); }
+    if (ITfDocumentMgr* d = nullptr; tm_->GetFocus(&d) == S_OK && d) { ITfContext* c = nullptr; d->GetTop(&c); look_at(c, false); if (c) c->Release(); d->Release(); }   // switched to while a password is typed in
     sync_input_mode();
     composer_->ask_shared_state();
     return S_OK;
@@ -271,7 +273,7 @@ bool TextService::typing_key(ITfContext* ctx, const aqtip::Key& k, LPARAM l, boo
 
 // as a Shift tap: going to English commits what is being composed first
 void TextService::toggle_mode() {
-    if (!composer_) return;
+    if (!composer_ || password_) return;
     if (!keyboard_open()) { open_keyboard(); return; }
     if (composer_->composing() && comp_ctx_) { ITfContext* c = comp_ctx_; c->AddRef();
         run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->shift_tapped(); after_edit(ec, c); sync_input_mode(); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
@@ -300,8 +302,10 @@ static UINT place_menu(POINT* at) {
 void TextService::show_menu(POINT at) {
     if (!msg_hwnd_ || !composer_) return;
     enum : UINT { kToggle = 1, kSettings = 2 };
-    std::vector<MenuEntry> entries = {{kToggle, (composer_->ascii_mode() || !keyboard_open()) ? L"切換到中文" : L"切換到英文"}};
-    if (!secure_mode()) { entries.push_back({0, nullptr}); entries.push_back({kSettings, L"設定…"}); }
+    std::vector<MenuEntry> entries;
+    if (!password_) entries.push_back({kToggle, (composer_->ascii_mode() || !keyboard_open()) ? L"切換到中文" : L"切換到英文"});
+    if (!secure_mode()) { if (!entries.empty()) entries.push_back({0, nullptr}); entries.push_back({kSettings, L"設定…"}); }
+    if (entries.empty()) return;
     const UINT align = place_menu(&at);
     const UINT cmd = show_mode_menu(entries, at, align, taskbar_dark());   // in the Windows mode's colors, whatever app this is
     if (cmd == kToggle) toggle_mode();
@@ -336,7 +340,7 @@ void TextService::open_keyboard() {
 void TextService::sync_input_mode() {
     if (!composer_) return;
     ITfCompartment* c = mode_compartment(); if (!c) return;
-    VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = composer_->ascii_mode() ? TF_CONVERSIONMODE_ALPHANUMERIC : TF_CONVERSIONMODE_NATIVE;
+    VARIANT v; VariantInit(&v); v.vt = VT_I4; v.lVal = password_ || composer_->ascii_mode() ? TF_CONVERSIONMODE_ALPHANUMERIC : TF_CONVERSIONMODE_NATIVE;
     setting_mode_ = true; c->SetValue(id_, &v); setting_mode_ = false; c->Release();
     if (mode_button_) mode_button_->update();
     if (typing_ && !composer_->ascii_mode()) typing_->leave();
@@ -381,7 +385,7 @@ STDMETHODIMP TextService::OnChange(REFGUID g) {
             c->Release(); }
         panel_.hide(); if (mode_button_) mode_button_->update(); keep_mode(); return S_OK;
     }
-    if (g != GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION || setting_mode_ || !composer_) return S_OK;
+    if (g != GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION || setting_mode_ || !composer_ || password_) return S_OK;   // (a password: 英 stays; the next field sets it again)
     ITfCompartment* c = mode_compartment(); if (!c) return S_OK;
     VARIANT v; VariantInit(&v);
     if (c->GetValue(&v) == S_OK && v.vt == VT_I4) { const bool ascii = (v.lVal & TF_CONVERSIONMODE_NATIVE) == 0; if (ascii != composer_->ascii_mode()) guard([&] { composer_->set_ascii(ascii); }); if (mode_button_) mode_button_->update(); keep_mode(); }
@@ -403,7 +407,7 @@ STDMETHODIMP TextService::Deactivate() {
     tm_sink_ = focus_sink_ = TF_INVALID_COOKIE;
     ITfKeystrokeMgr* km = nullptr;
     if (tm_ && SUCCEEDED(tm_->QueryInterface(IID_ITfKeystrokeMgr, (void**)&km))) { km->UnadviseKeyEventSink(id_); km->Release(); }
-    composer_.reset(); host_.reset(); engine_.reset();
+    composer_.reset(); host_.reset(); engine_.reset(); password_ = false; ++looks_;
     if (msg_hwnd_) { DestroyWindow(msg_hwnd_); msg_hwnd_ = nullptr; }
     if (comp_) { comp_->Release(); comp_ = nullptr; } if (comp_ctx_) { comp_ctx_->Release(); comp_ctx_ = nullptr; }
     if (tm_) { tm_->Release(); tm_ = nullptr; } id_ = TF_CLIENTID_NULL;
@@ -428,12 +432,30 @@ bool TextService::keyboard_open() {
         cm->Release(); }
     return open;
 }
-HRESULT TextService::run(ITfContext* ctx, const std::function<void(TfEditCookie)>& body, bool sync) {
+HRESULT TextService::run(ITfContext* ctx, const std::function<void(TfEditCookie)>& body, bool sync, DWORD access) {
     if (!ctx) return E_FAIL;
     AddRef(); const std::shared_ptr<TextService> alive(this, [](TextService* t) { t->Release(); });   // an asynchronous one may run when all others have let go
     EditSession* s = new EditSession([alive, body](TfEditCookie ec) { body(ec); }); HRESULT hr = E_FAIL;
-    ctx->RequestEditSession(id_, s, TF_ES_READWRITE | (sync ? TF_ES_SYNC : TF_ES_ASYNCDONTCARE), &hr);
+    ctx->RequestEditSession(id_, s, access | (sync ? TF_ES_SYNC : TF_ES_ASYNCDONTCARE), &hr);
     s->Release(); return hr;
+}
+
+// Asked when a field gets the focus.  The app may answer later, or not at all: then it is no password.  A field may also change what
+// it is without losing the focus: one that was a password is asked again at each key, any other as a composition begins (OnKeyDown).
+void TextService::look_at(ITfContext* ctx, bool now) {
+    const unsigned look = ++looks_; const auto told = std::make_shared<bool>(false);
+    run(ctx, [this, ctx, look, told](TfEditCookie ec) { if (look != looks_ || !composer_) return; *told = true; set_password(field_at_caret(ec, ctx).password); }, now, TF_ES_READ);
+    if (!*told) set_password(false);
+}
+void TextService::set_password(bool password) {
+    if (password == password_) return;
+    password_ = password; if (typing_) typing_->leave();
+    sync_input_mode();
+}
+bool TextService::left_to_app(ITfContext* ctx) {
+    if (composer_->composing()) return false;
+    if (password_) look_at(ctx, true);
+    return password_ || (ctx && input_off(ctx));
 }
 
 // Which Shift a key event is: its scan code says (left 0x2A, right 0x36; the key event sink reports VK_SHIFT for both).
@@ -454,7 +476,7 @@ STDMETHODIMP TextService::OnTestKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOO
     if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) { shift_down(shift_side_of(w, l)); return S_OK; }
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;          // Shift+something: not a Shift tap
     if (!composer_ || (!keyboard_open() && !composer_->composing())) return S_OK;   // off: the composition still takes its keys
-    guard([&] { composer_->pump(); const aqtip::Key k = make_key(w); *eaten = composer_->wants(k) || typing_key(ctx, k, l, true) ? TRUE : FALSE; });
+    guard([&] { composer_->pump(); const aqtip::Key k = make_key(w); if (left_to_app(ctx)) return; *eaten = composer_->wants(k) || typing_key(ctx, k, l, true) ? TRUE : FALSE; });
     return S_OK;
 }
 STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* eaten) {
@@ -463,13 +485,15 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* e
     if (GetKeyState(VK_SHIFT) < 0) other_key_with_shift_ = true;
     if (!composer_ || (!keyboard_open() && !composer_->composing())) return S_OK;
     const aqtip::Key k = make_key(w);
-    bool wants = false; guard([&] { wants = composer_->wants(k); });
+    bool wants = false, app = false; guard([&] { app = left_to_app(ctx); wants = composer_->wants(k); });
+    if (app) return S_OK;
     if (!wants) { guard([&] { *eaten = typing_key(ctx, k, l, false) ? TRUE : FALSE; }); return S_OK; }
     aqtip::Result r = aqtip::Result::Pass;
     run(ctx, [&](TfEditCookie ec) {
         host_->ec = ec; host_->ctx = ctx;
         if (!composer_->composing()) {                               // a password field's text is not read at all
-            const Field f = field_at_caret(ec, ctx); host_->secure = secure_mode() || f.unlearned; host_->secret = secure_mode() || f.secret;
+            const Field f = field_at_caret(ec, ctx); if (f.password) { set_password(true); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; return; }   // the key is the app's
+            host_->secure = secure_mode() || f.unlearned; host_->secret = secure_mode() || f.secret;
             host_->context = host_->secret ? std::string() : context_before_caret(ec, ctx); }
         r = composer_->key(k);
         after_edit(ec, ctx); sync_input_mode();
@@ -493,7 +517,7 @@ bool TextService::shift_up(ITfContext* ctx) {
     shift_held_ = false;
     const ULONGLONG held = GetTickCount64() - shift_down_at_;
     const bool tap = composer_ && composer_->settings().shift_toggles(shift_side_) && !other_key_with_shift_ && held < 500 && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_LBUTTON) >= 0 && !windows_key_held();
-    if (!tap || !composer_) return false;
+    if (!tap || !composer_ || password_) return false;
     if (!keyboard_open()) { open_keyboard(); return true; }
     ITfContext* c = ctx ? ctx : comp_ctx_;
     if (c) { c->AddRef();
@@ -672,7 +696,7 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr* focus, ITfDocumentMgr*) {
         run(c, [this, c](TfEditCookie ec) { host_->ec = ec; host_->ctx = c; composer_->focus_lost(); if (comp_) end_composition(ec); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; }, false);
         c->Release();
     }
-    if (composer_) { composer_->reset_session_mode(); sync_input_mode(); composer_->ask_shared_state(); }   // another app may have changed 中/英 meanwhile
+    if (composer_) { ITfContext* c = nullptr; if (focus) focus->GetTop(&c); composer_->reset_session_mode(); look_at(c, false); if (c) c->Release(); sync_input_mode(); composer_->ask_shared_state(); }   // another app may have changed 中/英 meanwhile
     if (typing_) guard([&] { typing_->focus(focus); });
     panel_.hide(); have_anchor_ = false;
     return S_OK;

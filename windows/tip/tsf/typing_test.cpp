@@ -12,6 +12,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <ctffunc.h>
+#include <ctfutb.h>
 #include <msctf.h>
 #include <textstor.h>
 #include <richedit.h>
@@ -22,6 +23,7 @@
 #include <cstdio>
 #include <functional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 static const CLSID CLSID_AquaDuo = {0x145d04d2, 0xc197, 0x4126, {0x95, 0x9d, 0x22, 0x35, 0xf3, 0x03, 0xcf, 0x3f}};
@@ -50,6 +52,7 @@ class ChromiumLike : public ITextStoreACP {
 public:
     std::wstring text; LONG start = 0, end = 0, composition_start = 0; HWND wnd; int refused = 0, places = 0;
     InputScope scope = IS_DEFAULT; std::wstring url = L"https://example.com/"; bool tells_url = true; LONG line = 200;   // line: where its text is on the screen
+    bool no_field = false;                                          // a page with no field being typed in: it lets nobody read or write (RequestLock)
     explicit ChromiumLike(HWND w) : wnd(w) {}
     void type(wchar_t c) { const LONG at = start, old = end; text.replace(at, old - at, 1, c); start = end = at + 1; TS_TEXTCHANGE ch{at, old, at + 1}; if (sink_) { sink_->OnTextChange(0, &ch); sink_->OnSelectionChange(); } }   // the renderer took a key
     void backspace() { if (!start) return; const LONG at = start - 1; text.erase(at, 1); TS_TEXTCHANGE ch{at, start, at}; start = end = at; if (sink_) { sink_->OnTextChange(0, &ch); sink_->OnSelectionChange(); } }
@@ -60,6 +63,7 @@ public:
     STDMETHODIMP AdviseSink(REFIID, IUnknown* p, DWORD) override { return p->QueryInterface(IID_ITextStoreACPSink, (void**)&sink_); }
     STDMETHODIMP UnadviseSink(IUnknown*) override { if (sink_) sink_->Release(); sink_ = nullptr; return S_OK; }
     STDMETHODIMP RequestLock(DWORD flags, HRESULT* did) override {
+        if (no_field) return E_FAIL;
         if (lock_) { if (flags & TS_LF_SYNC) { *did = TS_E_SYNCHRONOUS; return S_OK; } later_ = flags; *did = TS_S_ASYNC; return S_OK; }
         lock_ = flags; *did = sink_->OnLockGranted(flags); while (later_) { lock_ = later_; later_ = 0; sink_->OnLockGranted(lock_); } lock_ = 0; composition_start = start; return S_OK; }
     STDMETHODIMP GetStatus(TS_STATUS* s) override { s->dwDynamicFlags = 0; s->dwStaticFlags = TS_SS_TRANSITORY | TS_SS_NOHIDDENTEXT; return S_OK; }
@@ -201,7 +205,7 @@ static DWORD WINAPI run(void* arg) {
     HWND web = CreateWindowExW(0, L"Chrome_WidgetWin_1", L"", WS_POPUP | WS_VISIBLE, 0, 0, 700, 500, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr), page = CreateWindowExW(0, L"Chrome_RenderWidgetHostHWND", L"", WS_CHILD | WS_VISIBLE, 0, 80, 700, 420, web, nullptr, GetModuleHandleW(nullptr), nullptr);
     ChromiumLike store(web); ITfDocumentMgr* dm = nullptr; ITfContext* ctx = nullptr; TfEditCookie ec = 0;
     g_tm->CreateDocumentMgr(&dm); dm->CreateContext(id, 0, static_cast<ITextStoreACP*>(&store), &ctx, &ec); dm->Push(ctx); SetFocus(web); g_tm->SetFocus(dm); pump(100);
-    g_app = [&](WPARAM vk, bool) { if (vk >= 'A' && vk <= 'Z') store.type((wchar_t)(vk + 32)); else if (vk == VK_SPACE) store.type(L' '); else if (vk == VK_BACK) store.backspace(); };
+    g_app = [&](WPARAM vk, bool) { if (vk >= 'A' && vk <= 'Z') store.type((wchar_t)(vk + 32)); else if (vk >= '0' && vk <= '9') store.type((wchar_t)vk); else if (vk == VK_SPACE) store.type(L' '); else if (vk == VK_BACK) store.backspace(); };
     with(2, 0); SetActiveWindow(web); SetFocus(web); g_tm->SetFocus(dm); pump(100); store.text.clear(); store.start = store.end = 0;
     type(web, "see infor");
     { HWND p = panel(); RECT r{}; if (p) GetWindowRect(p, &r); const RECT c = store.caret(); std::printf("     refused for committed text %d times, the caret's place given %d times; panel at %ld,%ld, caret at %ld,%ld\n", store.refused, store.places, r.left, r.top, c.left, c.bottom);
@@ -232,6 +236,34 @@ static DWORD WINAPI run(void* arg) {
     field("no address told: the caret in the page", IS_SEARCH, nullptr, 200, "vorblof", true, true);
     field("no address told: the caret above the page", IS_SEARCH, nullptr, 40, "vorblug", false, false);
     DestroyWindow(page); field("no address told, no page window (Electron)", IS_DEFAULT, nullptr, 40, "vorblah", true, true);
+
+    // A password in 中 mode: the letters are the app's, nothing is composed or shown, and the taskbar says 英 whatever Shift or a
+    // click on it would do; the next field is in the mode the last one was.  A field that only wants nothing kept of it is as any other
+    { auto chinese = [&](LONG v) { ITfCompartmentMgr* cm = nullptr; ITfCompartment* c = nullptr; g_tm->QueryInterface(IID_ITfCompartmentMgr, (void**)&cm); cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION, &c); VARIANT x; VariantInit(&x); x.vt = VT_I4; x.lVal = v; c->SetValue(1, &x); c->Release(); cm->Release(); pump(30); };
+      auto native = [] { ITfCompartmentMgr* cm = nullptr; ITfCompartment* c = nullptr; g_tm->QueryInterface(IID_ITfCompartmentMgr, (void**)&cm); cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION, &c); VARIANT x; VariantInit(&x); c->GetValue(&x); c->Release(); cm->Release(); return x.vt == VT_I4 && (x.lVal & TF_CONVERSIONMODE_NATIVE); };
+      auto button = [&] { static const GUID item = {0x2c77a81e, 0x41cc, 0x4178, {0xa3, 0xa7, 0x5f, 0x8a, 0x98, 0x75, 0x68, 0xe6}}; ITfLangBarItemMgr* lbm = nullptr; ITfLangBarItem* i = nullptr; ITfLangBarItemButton* b = nullptr; g_tm->QueryInterface(IID_ITfLangBarItemMgr, (void**)&lbm); if (lbm && lbm->GetItem(item, &i) == S_OK && i) { i->QueryInterface(IID_ITfLangBarItemButton, (void**)&b); i->Release(); } if (lbm) lbm->Release(); return b; };
+      auto says = [&](bool tip) { std::wstring t = L"?"; if (ITfLangBarItemButton* b = button()) { BSTR x = nullptr; if (SUCCEEDED(tip ? b->GetTooltipString(&x) : b->GetText(&x)) && x) { t = x; SysFreeString(x); } b->Release(); } return t; };
+      auto click = [&] { if (ITfLangBarItemButton* b = button()) { b->OnClick(TF_LBI_CLK_LEFT, POINT{}, nullptr); b->Release(); } pump(30); };
+      auto shift = [&] { ITfContext* c = focused(); BOOL eaten = FALSE; g_keys->OnTestKeyDown(c, VK_SHIFT, 1 | 0x2A << 16, &eaten); g_keys->OnTestKeyUp(c, VK_SHIFT, 1 | 0x2A << 16, &eaten); if (c) c->Release(); pump(30); };
+      auto told = [&](bool field) { ITfThreadMgrEventSink* e = nullptr; ITfDocumentMgr* d = nullptr; tip->QueryInterface(IID_ITfThreadMgrEventSink, (void**)&e); if (field) g_tm->GetFocus(&d); e->OnSetFocus(d, nullptr); if (d) d->Release(); e->Release(); pump(30); };   // on a desktop nobody sees, Windows tells of no focus
+      auto go = [&](InputScope scope, LONG marks, bool none = false) { told(false); mark(marks); store.scope = scope; store.tells_url = true; store.url = site; store.line = 200; store.no_field = none; store.text.clear(); store.start = store.end = store.composition_start = 0; told(true); };
+      auto keys = [&](const char* s) { for (; *s; s++) press(web, (WORD)std::toupper(*s), 25); };
+      auto composes = [&] { type(web, "ji"); const bool did = store.text == L"ㄨㄛ" && panel(); press(web, VK_ESCAPE); pump(60); return did && store.text.empty(); };
+      go(IS_DEFAULT, 0); chinese(TF_CONVERSIONMODE_NATIVE); const bool usual = composes() && says(false) == L"中";
+      for (const auto& [name, scope, marks] : {std::tuple<const char*, InputScope, LONG>{"a page's password in 中 mode: letters, and 英", IS_PRIVATE, 1}, {"a field marked IS_PASSWORD in 中 mode: the same", IS_PASSWORD, 0}}) {
+        go(scope, marks); const bool english = says(false) == L"英" && !native(); keys("ji3g4"); const bool letters = store.text == L"ji3g4" && !panel(false); const std::wstring tip_text = says(true);
+        shift(); click(); const bool locked = says(false) == L"英" && !native(); type(web, "su"); const bool still = store.text == L"ji3g4su" && !panel(false); const std::wstring t = store.text;
+        go(IS_DEFAULT, 0); const bool back = says(false) == L"中" && native() && composes();
+        result(name, usual && english && letters && locked && still && back, t + L", " + tip_text + L" " + std::to_wstring(usual) + std::to_wstring(english) + std::to_wstring(letters) + std::to_wstring(locked) + std::to_wstring(still) + std::to_wstring(back)); }
+      go(IS_PRIVATE, 0); { const bool same = says(false) == L"中" && composes(); result("a private window's field in 中 mode: as any other", same, says(false)); }
+      go(IS_PRIVATE, 1, true); { const bool same = says(false) == L"中" && native(); type(web, "ji"); const bool passed = store.text == L"ji" && !panel(false); click(); const bool switched = says(false) == L"英"; click(); result("a page with no field typed in: 中 stays, keys are the app's", same && passed && switched && says(false) == L"中", store.text + L" " + says(false)); }
+      go(IS_DEFAULT, 0); shift(); go(IS_PRIVATE, 1); shift(); go(IS_DEFAULT, 0); { const bool english = says(false) == L"英"; shift(); result("英 before the password, 英 after it", english && composes(), says(false)); }
+      // the text service comes while the password is being typed in (Win+Space)
+      go(IS_PRIVATE, 1); g_keys->Release(); g_keys = nullptr; tip->Deactivate(); tip->ActivateEx(g_tm, id, 0); tip->QueryInterface(IID_ITfKeyEventSink, (void**)&g_keys); pump(100); { const bool english = says(false) == L"英"; type(web, "ji"); const std::wstring t = store.text; go(IS_DEFAULT, 0); result("switched to in a password", english && t == L"ji" && says(false) == L"中", t + L" " + says(false)); }
+      { auto app = std::move(g_app); g_app = nullptr; SetActiveWindow(top); SetFocus(rich); pump(100); HWND pw = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 0, 200, 500, 60, top, nullptr, nullptr, nullptr); SendMessageW(pw, EM_SETEDITSTYLE, SES_USECTF, SES_USECTF); SetWindowLongW(pw, GWL_STYLE, GetWindowLongW(pw, GWL_STYLE) | ES_PASSWORD);
+        SetFocus(pw); pump(200); told(true); const bool english = says(false) == L"英"; type(pw, "ji"); wchar_t b[64]; GetWindowTextW(pw, b, 64); const bool none = !panel(false); SetFocus(rich); pump(100); told(true); clear(); type(rich, "ji"); const bool back = shown() == L"ㄨㄛ" && panel(); press(rich, VK_ESCAPE); clear(); DestroyWindow(pw);
+        result("a password box in 中 mode: letters, and 英", english && std::wstring(b) == L"ji" && none && back, b); g_app = std::move(app); SetActiveWindow(web); SetFocus(web); g_tm->SetFocus(dm); pump(100); told(true); }
+      chinese(0); }
 
     // Whose window the list is, and what is told of it (candwin.h owner_of): nobody's and nothing in an ordinary program; in an
     // immersive one, which this is taken for when it says so with TSF's flag, the window typed in, as the app names it

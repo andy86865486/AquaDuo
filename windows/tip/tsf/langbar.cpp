@@ -35,9 +35,9 @@ STDMETHODIMP InputModeButton::GetInfo(TF_LANGBARITEMINFO* info) {
     return S_OK;
 }
 STDMETHODIMP InputModeButton::GetTooltipString(BSTR* tip) {
-    const bool ascii = is_ascii && is_ascii();
-    std::wstring t = ascii ? L"英文模式" : L"中文模式";
-    if (const wchar_t* key = shift_hint ? shift_hint() : L"Shift") { t += L"（"; t += key; t += L" 切換）"; }
+    const bool ascii = is_ascii && is_ascii(), password = in_password && in_password();
+    std::wstring t = password ? L"密碼欄固定用英文" : ascii ? L"英文模式" : L"中文模式";
+    if (const wchar_t* key = password ? nullptr : shift_hint ? shift_hint() : L"Shift") { t += L"（"; t += key; t += L" 切換）"; }
     *tip = SysAllocString(t.c_str());
     return *tip ? S_OK : E_OUTOFMEMORY;
 }

@@ -62,7 +62,7 @@ private:
     ~TextService();
     aqtip::Key make_key(WPARAM w) const;
     bool keyboard_open();
-    HRESULT run(ITfContext* ctx, const std::function<void(TfEditCookie)>& body, bool sync = true);
+    HRESULT run(ITfContext* ctx, const std::function<void(TfEditCookie)>& body, bool sync = true, DWORD access = TF_ES_READWRITE);
     void start_composition(TfEditCookie ec, ITfContext* ctx);
     void end_composition(TfEditCookie ec);
     void apply_attribute(TfEditCookie ec, ITfContext* ctx, ITfRange* range, TfGuidAtom atom);
@@ -79,6 +79,12 @@ private:
     void on_shared_ascii(int ascii);                                 // the engine's answer: every app's 中/英 (-1: it has none yet)
     void reload_settings();                                          // HKCU\Software\AquaDuo -> the composer and the panel
     void toggle_mode();                                              // the indicator's click, as a Shift tap
+    // A password is typed as on a keyboard with no input method, in 中 mode too: its keys are the app's, 英 shows, and neither Shift
+    // nor the indicator switches it (as Microsoft Bopomofo does).  The mode itself stays as it is, for the next field and every app.
+    bool password_ = false; unsigned looks_ = 0;
+    void look_at(ITfContext* ctx, bool now);                         // whether the field is one
+    void set_password(bool password);
+    bool left_to_app(ITfContext* ctx);                               // a key there, or where the app has input methods off: nothing is noted of it
     void show_menu(POINT at);                                        // the indicator's right click
     ITfCompartment* compartment(REFGUID g);
     ITfCompartment* mode_compartment() { return compartment(GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION); }
