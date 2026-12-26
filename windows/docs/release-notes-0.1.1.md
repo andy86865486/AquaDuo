@@ -1,11 +1,11 @@
 # AquaDuo 0.1.1 測試版：release 紀錄
 
-狀態：**準備中，還沒發布。** 第 1 節是要貼到 GitHub Release 頁面的內文；第 2 節以後是發布的人自己看的，不貼。
+狀態：**2026-12-26 已發布**（pre-release，標籤 `aquaduo-v0.1.1` = 91b7896）。第 1 節是 GitHub Release 頁面的內文；第 2 節以後是發布的人自己看的，不貼。
 授權的核對沿用 `release-notes-0.1.0.md` §3、§4：這一版附的 ONNX Runtime、WebGPU 元件、DXC、模型和詞庫都跟 0.1.0 一樣。
 
 ---
 
-## 1. Release 內文（草稿）
+## 1. Release 內文
 
 標題：`AquaDuo 0.1.1 測試版`
 
@@ -94,7 +94,7 @@ chooses a candidate; English words learned for completion are saved even while a
 
 換 ONNX Runtime 或 WebGPU 元件的版本時，要重做這項檢查。
 
-## 3. 發布清單（每一步標了要不要使用者同意）
+## 3. 發布清單（每一步標了要不要使用者同意；2026-12-26 全部做完）
 
 1. 從乾淨的樹編 Setup.exe（64 位元、32 位元、`aq_decoder_copy`、`build_setup.ps1`），ISCC 沒有警告。
 2. 用要裝的那些檔案跑全部測試，再做一次 §2 的連網檢查。
