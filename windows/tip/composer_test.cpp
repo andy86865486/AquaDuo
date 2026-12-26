@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
     }
     {   // the settings kept and read again, in a key of this run's own: the programs left alone - none stored (the default list), some, an empty list
         const std::wstring name = L"Software\\AquaDuoComposerTest-" + std::to_wstring(GetCurrentProcessId()); HKEY mine = nullptr; RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &mine, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, mine);
-        Settings s; s.english_completion = 2; s.english_accept = 1; s.mixed_typing = true; bool ok = s.save() && Settings::load() == s && !Settings::load().english_skip;
+        Settings s; s.english_completion = 2; s.english_accept = 1; s.mixed_typing = true; s.unlearned_shield = false; bool ok = Settings().unlearned_shield && s.save() && Settings::load() == s && !Settings::load().english_skip;
         s.english_skip = std::vector<std::wstring>{L"Antigravity IDE.exe", L"\u7a0b\u5f0f.exe"}; ok = ok && s.save() && Settings::load() == s; s.english_skip = std::vector<std::wstring>{}; ok = ok && s.save() && Settings::load() == s && !Settings::load().skips(L"Code.exe");
         s.english_skip.reset(); ok = ok && s.save() && Settings::load() == s && Settings::load().skips(L"Code.exe");
         RegOverridePredefKey(HKEY_CURRENT_USER, nullptr); RegCloseKey(mine); RegDeleteTreeW(HKEY_CURRENT_USER, name.c_str()); std::printf("%s settings kept and read again\n", ok ? "ok  " : "FAIL"); if (!ok) return 1;

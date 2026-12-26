@@ -40,7 +40,7 @@ using aqtip::Settings;
 
 // A choice's buttons are its id and the ones after it.
 enum Id { kNav = 100, kStartMode = 200, kModeMemory = 210, kPunctStyle = 220, kEnglish = 230, kAccept = 240, kSize = 250, kTheme = 260, kCompute = 270, kWindowTheme = 280,
-          kShiftLeft = 300, kShiftRight, kCaps, kSentence, kLexicon, kSpacePaging, kNumpadSelect, kEnEng, kAnAng, kRetroflex, kInitial, kBopomofo, kPunctCommit, kRememberPunct, kMixed,
+          kShiftLeft = 300, kShiftRight, kCaps, kSentence, kLexicon, kSpacePaging, kNumpadSelect, kEnEng, kAnAng, kRetroflex, kInitial, kBopomofo, kPunctCommit, kRememberPunct, kMixed, kShield,
           kApps = 400, kMemory, kClear, kClearEnglish, kMeasure, kLicenses, kProject, kAppsText = 500, kAppsAdd, kAppsDefault, kAppsOk, kAppsCancel };
 constexpr UINT kMeasuredMessage = WM_APP + 1;   // wParam: the measurement's exit code
 enum Timer { kRefreshTimer = 1, kEngineTimer };
@@ -96,7 +96,8 @@ const std::vector<Page> kPages = {
                choice(kWindowTheme, &Settings::window_theme, L"設定視窗配色", {L"淺色", L"深色", L"跟隨 Windows"})}},
     {L"個人記憶", {button(kMemory, L"記住的選字", L"管理…", L"查看記住的字詞，刪除不需要的"),
                    button(kClear, L"清除全部記憶", L"清除…", L"清除所有記住的選字，無法復原"),
-                   button(kClearEnglish, L"清除英文單字記憶", L"清除…", L"包括名字和 email，無法復原")}},
+                   button(kClearEnglish, L"清除英文單字記憶", L"清除…", L"包括名字和 email，無法復原"),
+                   toggle(kShield, &Settings::unlearned_shield, L"在不記住字的地方顯示盾牌", L"無痕視窗、Brave 的網頁裡，右下角的「中／英」會多一個盾牌")}},
     {L"效能", {{Kind::Devices, kCompute, L"運算方式", L"", Needs::Nothing, nullptr, nullptr, {L"自動（建議）", L"CPU", L"顯示卡（GPU）"}, &Settings::compute_device},
                button(kMeasure, L"", L"重新量測…")}},
     {L"關於", {{Kind::App},                                        // the icon, the version, who keeps it up

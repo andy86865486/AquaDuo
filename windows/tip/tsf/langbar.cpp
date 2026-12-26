@@ -38,6 +38,7 @@ STDMETHODIMP InputModeButton::GetTooltipString(BSTR* tip) {
     const bool ascii = is_ascii && is_ascii(), password = in_password && in_password();
     std::wstring t = password ? L"密碼欄固定用英文" : ascii ? L"英文模式" : L"中文模式";
     if (const wchar_t* key = password ? nullptr : shift_hint ? shift_hint() : L"Shift") { t += L"（"; t += key; t += L" 切換）"; }
+    if (unlearned && unlearned()) t += L"\n這個網頁或程式要求不留記錄，選過的字不會記住";
     *tip = SysAllocString(t.c_str());
     return *tip ? S_OK : E_OUTOFMEMORY;
 }
@@ -48,7 +49,7 @@ STDMETHODIMP InputModeButton::OnClick(TfLBIClick click, POINT at, const RECT*) {
 }
 STDMETHODIMP InputModeButton::GetIcon(HICON* icon) {
     const bool ascii = is_ascii && is_ascii(), dark = taskbar_dark();
-    const int id = ascii ? (dark ? IDI_EN_DARK : IDI_EN_LIGHT) : (dark ? IDI_ZH_DARK : IDI_ZH_LIGHT);
+    const int id = (ascii ? (dark ? IDI_EN_DARK : IDI_EN_LIGHT) : (dark ? IDI_ZH_DARK : IDI_ZH_LIGHT)) + (shield && shield() ? kUnlearnedIcons : 0);
     const int size = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());   // 16/20/24/32 at 100/125/150/200%
     *icon = (HICON)LoadImageW(g_module, MAKEINTRESOURCEW(id), IMAGE_ICON, size, size, LR_DEFAULTCOLOR);   // the caller destroys it
     return *icon ? S_OK : E_FAIL;

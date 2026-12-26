@@ -52,7 +52,7 @@ Settings Settings::load() {
     if (get(L"WindowTheme", &v) && v <= 2) s.window_theme = (int)v;
     if (get(L"PunctuationStyle", &v) && v <= 1) s.punctuation_style = (int)v;
     get_bool(L"PunctuationCommit", &s.punctuation_commit); get_bool(L"SpacePaging", &s.space_paging); get_bool(L"RememberPunctuation", &s.remember_punctuation);
-    get_bool(L"NumpadSelect", &s.numpad_select); get_bool(L"MixedTyping", &s.mixed_typing);
+    get_bool(L"NumpadSelect", &s.numpad_select); get_bool(L"MixedTyping", &s.mixed_typing); get_bool(L"UnlearnedShield", &s.unlearned_shield);
     if (get(L"EnglishCompletion", &v) && v <= 2) s.english_completion = (int)v;
     if (get(L"EnglishAcceptKey", &v) && v <= 2) s.english_accept = (int)v;
     s.english_skip = get_lines(L"EnglishSkipApps");
@@ -72,7 +72,7 @@ bool Settings::save() const {
     put(L"FuzzyEnEng", fuzzy_en_eng); put(L"FuzzyAnAng", fuzzy_an_ang); put(L"FuzzyRetroflex", fuzzy_retroflex);
     put(L"LexiconPriority", lexicon_priority); put(L"CandidateSize", (DWORD)candidate_size); put(L"CandidateTheme", (DWORD)candidate_theme); put(L"WindowTheme", (DWORD)window_theme);
     put(L"PunctuationStyle", (DWORD)punctuation_style); put(L"PunctuationCommit", punctuation_commit); put(L"SpacePaging", space_paging);
-    put(L"RememberPunctuation", remember_punctuation); put(L"ComputeDevice", (DWORD)compute_device); put(L"NumpadSelect", numpad_select); put(L"MixedTyping", mixed_typing);
+    put(L"RememberPunctuation", remember_punctuation); put(L"ComputeDevice", (DWORD)compute_device); put(L"NumpadSelect", numpad_select); put(L"MixedTyping", mixed_typing); put(L"UnlearnedShield", unlearned_shield);
     put(L"EnglishCompletion", (DWORD)english_completion); put(L"EnglishAcceptKey", (DWORD)english_accept);
     if (english_skip) {
         std::wstring b; for (auto& s : *english_skip) if (!s.empty()) { b += s; b += L'\0'; } if (b.empty()) b += L'\0'; b += L'\0';

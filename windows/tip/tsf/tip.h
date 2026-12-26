@@ -8,6 +8,7 @@
 #include "candwin.h"
 #include "composer.h"
 #include "engine_link.h"
+#include "field.h"
 #include "langbar.h"
 
 namespace aqtsf {
@@ -82,8 +83,9 @@ private:
     // A password is typed as on a keyboard with no input method, in 中 mode too: its keys are the app's, 英 shows, and neither Shift
     // nor the indicator switches it (as Microsoft Bopomofo does).  The mode itself stays as it is, for the next field and every app.
     bool password_ = false; unsigned looks_ = 0;
-    void look_at(ITfContext* ctx, bool now);                         // whether the field is one
-    void set_password(bool password);
+    bool unlearned_ = false;                                         // no password, but the app wants nothing kept of what is typed: only shown (langbar.h)
+    void look_at(ITfContext* ctx, bool now);                         // what the field is
+    void show_field(const Field& f);
     bool left_to_app(ITfContext* ctx);                               // a key there, or where the app has input methods off: nothing is noted of it
     void show_menu(POINT at);                                        // the indicator's right click
     ITfCompartment* compartment(REFGUID g);

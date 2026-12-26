@@ -55,6 +55,8 @@ struct Settings {
     static const std::vector<std::wstring>& skip_apps_default();
     const std::vector<std::wstring>& skip_apps() const { return english_skip ? *english_skip : skip_apps_default(); }
     bool skips(const std::wstring& program) const;
+    // The shield on 中/英 where the app wants nothing kept of what is typed (tsf/langbar.h); off, the tooltip still says so
+    bool unlearned_shield = true;
     // 運算方式 (windows/docs/compute-device-spec.md §3; compute.h): where the syllable model runs - 0 自動 (by the measurement),
     // 1 CPU, 2 顯示卡 (every key on the GPU).  The engine reads it at start.
     int compute_device = 0;
@@ -66,7 +68,8 @@ struct Settings {
             && candidate_size == o.candidate_size && candidate_theme == o.candidate_theme && window_theme == o.window_theme && punctuation_style == o.punctuation_style
             && punctuation_commit == o.punctuation_commit && space_paging == o.space_paging && remember_punctuation == o.remember_punctuation
             && compute_device == o.compute_device && numpad_select == o.numpad_select && english_completion == o.english_completion
-            && english_accept == o.english_accept && english_skip == o.english_skip && mixed_typing == o.mixed_typing;
+            && english_accept == o.english_accept && english_skip == o.english_skip && mixed_typing == o.mixed_typing
+            && unlearned_shield == o.unlearned_shield;
     }
     static Settings load();
     bool save() const;

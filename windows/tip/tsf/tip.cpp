@@ -239,6 +239,8 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD flag
     mode_button_ = new InputModeButton();
     mode_button_->is_ascii = [this] { return composer_ && (password_ || composer_->ascii_mode() || !keyboard_open()); };   // off types English too
     mode_button_->in_password = [this] { return password_; };
+    mode_button_->unlearned = [this] { return unlearned_; };
+    mode_button_->shield = [this] { return unlearned_ && composer_ && composer_->settings().unlearned_shield; };
     mode_button_->on_click = [this] { toggle_mode(); };
     mode_button_->on_menu = [this](POINT p) { show_menu(p); };
     mode_button_->shift_hint = [this]() -> const wchar_t* { if (!composer_) return nullptr; const aqtip::Settings& s = composer_->settings();
@@ -255,6 +257,7 @@ void TextService::reload_settings() {
     const aqtip::Settings s = aqtip::Settings::load();
     // the engine is asked only for what the settings use (an app that never types otherwise costs it nothing)
     if (composer_) { composer_->set_settings(s); composer_->set_sharing(sharing_allowed_ && (s.mode_memory == 1 || s.remember_punctuation)); }
+    if (mode_button_) mode_button_->update();                        // the shield, shown or not
     panel_.set_text_size(s.candidate_text_size()); panel_.set_theme(s.candidate_theme);
     // 英文模式也補 (typing.h): there while the setting asks for it, in this program; not on the secure desktop
     const bool typing = sharing_allowed_ && engine_ && TypingHost::wanted(s);
@@ -407,7 +410,7 @@ STDMETHODIMP TextService::Deactivate() {
     tm_sink_ = focus_sink_ = TF_INVALID_COOKIE;
     ITfKeystrokeMgr* km = nullptr;
     if (tm_ && SUCCEEDED(tm_->QueryInterface(IID_ITfKeystrokeMgr, (void**)&km))) { km->UnadviseKeyEventSink(id_); km->Release(); }
-    composer_.reset(); host_.reset(); engine_.reset(); password_ = false; ++looks_;
+    composer_.reset(); host_.reset(); engine_.reset(); password_ = unlearned_ = false; ++looks_;
     if (msg_hwnd_) { DestroyWindow(msg_hwnd_); msg_hwnd_ = nullptr; }
     if (comp_) { comp_->Release(); comp_ = nullptr; } if (comp_ctx_) { comp_ctx_->Release(); comp_ctx_ = nullptr; }
     if (tm_) { tm_->Release(); tm_ = nullptr; } id_ = TF_CLIENTID_NULL;
@@ -444,12 +447,14 @@ HRESULT TextService::run(ITfContext* ctx, const std::function<void(TfEditCookie)
 // it is without losing the focus: one that was a password is asked again at each key, any other as a composition begins (OnKeyDown).
 void TextService::look_at(ITfContext* ctx, bool now) {
     const unsigned look = ++looks_; const auto told = std::make_shared<bool>(false);
-    run(ctx, [this, ctx, look, told](TfEditCookie ec) { if (look != looks_ || !composer_) return; *told = true; set_password(field_at_caret(ec, ctx).password); }, now, TF_ES_READ);
-    if (!*told) set_password(false);
+    run(ctx, [this, ctx, look, told](TfEditCookie ec) { if (look != looks_ || !composer_) return; *told = true; show_field(field_at_caret(ec, ctx)); }, now, TF_ES_READ);
+    if (!*told) show_field(Field{});
 }
-void TextService::set_password(bool password) {
-    if (password == password_) return;
-    password_ = password; if (typing_) typing_->leave();
+void TextService::show_field(const Field& f) {
+    const bool unlearned = f.unlearned && !f.password;
+    if (f.password == password_ && unlearned == unlearned_) return;
+    if (f.password != password_ && typing_) typing_->leave();
+    password_ = f.password; unlearned_ = unlearned;
     sync_input_mode();
 }
 bool TextService::left_to_app(ITfContext* ctx) {
@@ -492,7 +497,7 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* ctx, WPARAM w, LPARAM l, BOOL* e
     run(ctx, [&](TfEditCookie ec) {
         host_->ec = ec; host_->ctx = ctx;
         if (!composer_->composing()) {                               // a password field's text is not read at all
-            const Field f = field_at_caret(ec, ctx); if (f.password) { set_password(true); host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; return; }   // the key is the app's
+            const Field f = field_at_caret(ec, ctx); show_field(f); if (f.password) { host_->ec = TF_INVALID_EDIT_COOKIE; host_->ctx = nullptr; return; }   // the key is the app's
             host_->secure = secure_mode() || f.unlearned; host_->secret = secure_mode() || f.secret;
             host_->context = host_->secret ? std::string() : context_before_caret(ec, ctx); }
         r = composer_->key(k);

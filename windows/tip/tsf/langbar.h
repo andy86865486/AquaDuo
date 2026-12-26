@@ -13,6 +13,8 @@ public:
     std::function<void(POINT)> on_menu;          // right click: the menu (switch, 設定…), at the click's screen point
     std::function<const wchar_t*()> shift_hint;  // the tooltip's key: "Shift", "左 Shift", "右 Shift", or null when no Shift switches
     std::function<bool()> in_password;           // 英 for as long as a password is typed in: nothing switches it
+    std::function<bool()> unlearned;             // what is typed here is not learned, the app asks so: the tooltip says it
+    std::function<bool()> shield;                // ... and the icon shows it
     InputModeButton();
     // IUnknown
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override;
@@ -42,7 +44,7 @@ private:
 // above and the indicator's menu (modemenu.h) follow it.
 bool taskbar_dark();
 
-// icon resources (AquaDuoTSF.rc)
-enum : int { IDI_APP = 1, IDI_ZH_LIGHT = 2, IDI_EN_LIGHT = 3, IDI_ZH_DARK = 4, IDI_EN_DARK = 5 };
+// icon resources (AquaDuoTSF.rc); the mode's are drawn by packaging/build_mode_icons.py, each again with a shield 4 further on
+enum : int { IDI_APP = 1, IDI_ZH_LIGHT = 2, IDI_EN_LIGHT = 3, IDI_ZH_DARK = 4, IDI_EN_DARK = 5, kUnlearnedIcons = 4 };
 
 }  // namespace aqtsf
