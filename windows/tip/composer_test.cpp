@@ -1,6 +1,6 @@
 // composer_test: the composition state machine against the real engine (serve-pipe), with a host that records what the
 // text service would do.  Each case types keys and checks the text committed.
-//   composer_test <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|clauses|sentence|english|mixed|typing]
+//   composer_test <AquaDuoEngine.exe> <payload dir> <char_to_keys.json> [english_words.txt] [keys|spread|clauses|sentence|english|mixed|typing]
 // english_words.txt: the common words for 英文補完's cases (by default the one beside char_to_keys.json).  The last: one part
 // of the cases, all of them without it.  Each run has an engine and a state folder of its own, so the parts can run at
 // once, in a third of the time.
@@ -254,6 +254,43 @@ int main(int argc, char** argv) {
         const PanelView before = c.panel(); if (before.highlighted != 0) throw 1;
         Key k; k.vk = VK_SPACE; if (c.key(k) != Result::Eaten || !c.composing()) throw 2;
         const PanelView after = c.panel(); h.committed = after.highlighted == before.rows.size() ? L"ok" : L"highlighted " + std::to_wstring(after.highlighted); press(c, VK_ESCAPE); }, L"ok");
+
+    now = "spread";
+    // what was sent once, in other sentences of the same sounds (PersonalMemoryStore::fuse): sent {keys, text}, then the keys
+    // of a sentence and the first candidate wanted.  Merely sent, it changes nothing; a name that was picked comes by itself,
+    // but not where a word of the same sounds is meant.
+    int forgotten = 0; auto in_base64 = [](const std::string& b) { static const char* T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; std::string o;
+        for (size_t i = 0; i < b.size(); i += 3) { uint32_t v = 0; for (size_t k = 0; k < 3; k++) v = v << 8 | (i + k < b.size() ? (uint8_t)b[i + k] : 0); for (size_t k = 0; k < 4; k++) o += i + k > b.size() ? '=' : T[(v >> (18 - 6 * k)) & 63]; } return o; };
+    struct Spread { const char* name; std::vector<std::pair<const char*, const wchar_t*>> sent; const char* keys; const wchar_t* want; };
+    for (const Spread& p : {Spread{"在家 sent, then 再加一點糖", {{"y94ru8 ", L"在家"}}, "y94ru8 u 2u03w;6", L"再加一點糖"},
+                            {"公式 sent, then 公事包", {{"ej/ g4", L"公式"}}, "ej/ g41l ", L"公事包"},
+                            {"權利 sent, then 總統的權力很大", {{"fm06xu4", L"權利"}}, "yj/3wj/32k7fm06xu4cp3284", L"總統的權力很大"},
+                            {"在看 sent, then 明天再看一次", {{"y94d04", L"在看"}}, "au/6wu0 y94d04u h4", L"明天再看一次"},
+                            {"目前 sent, then 他在墓前放了一束花", {{"aj4fu06", L"目前"}}, "w8 y94aj4fu06z;4xk7u gj4cj8 ", L"他在墓前放了一束花"},
+                            {"志成 picked, then 志成明天會來", {{"54t/6", L"志成"}}, "54t/6au/6wu0 cjo4x96", L"志成明天會來"},
+                            {"志成 picked, then 玻璃製成的", {{"54t/6", L"志成"}}, "1i xu654t/62k7", L"玻璃製成的"},
+                            {"曾祐辰 picked, then 我跟曾祐辰很熟", {{"y/ u.4tp6", L"曾祐辰"}}, "ji3ep y/ u.4tp6cp3g.6", L"我跟曾祐辰很熟"}})
+        check(("spread: " + std::string(p.name)).c_str(), [&](Composer& c, RecordingHost& h) {
+            for (auto& [keys, text] : p.sent) { if (!place_of(c, keys, text) || !pick_text(c, text)) throw 1; press(c, VK_RETURN); Sleep(100); }
+            // asked from another window: the text just sent would be what the sentence goes on from, and the model has its say about that
+            RecordingHost there; PipeEngine line(pipe, EngineLaunch{}); Composer other(there, line); type(other, p.keys); for (int i = 0; i < 1000 && other.panel_raw() != p.keys; i++) { Sleep(5); other.pump(); }
+            const PanelView v = other.panel(); const std::wstring got = v.cands && !v.cands->empty() ? (*v.cands)[0].wtext : std::wstring(); press(other, VK_ESCAPE);
+            for (auto& [keys, text] : p.sent) line.send("{\"schema\":\"aquatype-ui-personal-forget/v1\",\"op\":\"forget\",\"client_id\":\"spread\",\"event_id\":\"" + std::to_string(++forgotten) + "\",\"raw_keys\":\"" + keys + "\",\"raw_identity\":\"" + in_base64(keys) + "\",\"selected_text\":\"" + u8(text) + "\"}\n");
+            Sleep(100); h.committed = got == p.want ? L"as wanted" : got; }, L"as wanted");
+    // corrected by choosing the whole sentence, it is learned for the others: a word put in that was not meant (帶上, then 把帽子戴上
+    // chosen), a word kept out that was (refused at first, chosen, then in by itself); what the word's own keys give stays
+    struct Learned { const char* name; const char* keys; const wchar_t* text; const char* first; const wchar_t* chosen; const char* then; const wchar_t* want; };
+    for (const Learned& p : {Learned{"戴上 chosen in a sentence", "294g;4", L"帶上", "183al4y7294g;4", L"把帽子戴上", "183g.3wl4294g;4", L"把手套戴上"},
+                             {"沉默 chosen in a sentence", "tp6ai4", L"沈默", "w8 tp6ai4xk7cp3ru.3", L"他沉默了很久", "284ru8 2. tp6ai41j4gji cj84", L"大家都沉默不說話"},
+                             {"柏安 chosen in a sentence", "1930 ", L"柏安", "1930 u.3gji ru32u03ul42l4a87", L"柏安有說幾點要到嗎", "1930 ul4fm4w961o3", L"柏安要去台北"}})
+        check(("learned: " + std::string(p.name)).c_str(), [&](Composer& c, RecordingHost& h) {
+            if (!place_of(c, p.keys, p.text) || !pick_text(c, p.text)) throw 1; press(c, VK_RETURN); Sleep(100);
+            RecordingHost there; PipeEngine line(pipe, EngineLaunch{}); Composer other(there, line);
+            const int before = place_of(other, p.first, p.chosen); if (before != 2) throw 10 + before; if (!pick_text(other, p.chosen)) throw 2; press(other, VK_RETURN); Sleep(100);
+            RecordingHost new_one; PipeEngine line3(pipe, EngineLaunch{}); Composer third(new_one, line3);
+            const int after = place_of(third, p.then, p.want); press(third, VK_ESCAPE); const int alone = place_of(third, p.keys, p.text); press(third, VK_ESCAPE);
+            for (auto& [keys, text] : std::vector<std::pair<const char*, const wchar_t*>>{{p.keys, p.text}, {p.first, p.chosen}}) line.send("{\"schema\":\"aquatype-ui-personal-forget/v1\",\"op\":\"forget\",\"client_id\":\"spread\",\"event_id\":\"" + std::to_string(++forgotten) + "\",\"raw_keys\":\"" + keys + "\",\"raw_identity\":\"" + in_base64(keys) + "\",\"selected_text\":\"" + u8(text) + "\"}\n");
+            Sleep(100); h.committed = after == 1 && alone == 1 ? L"learned" : L"places " + std::to_wstring(after) + L" " + std::to_wstring(alone); }, L"learned");
 
     now = "clauses";
     // the composition keeps clauses and marks (spec §3-§5)

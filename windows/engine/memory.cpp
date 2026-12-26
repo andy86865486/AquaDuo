@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <limits>
 #include <set>
 #include "util.h"
 #define WIN32_LEAN_AND_MEAN
@@ -84,20 +85,24 @@ void PersonalMemoryStore::read_rows_from_disk() {
         if (!consistent(f[0], readings)) { inconsistent++; continue; }
         double count = 1; try { size_t used = 0; double c = std::stod(f[4], &used); if (used == f[4].size() && std::isfinite(c)) count = std::min(std::max(c, 0.0), 1e6); } catch (...) {}
         int64_t last = 0; try { last = std::stoll(f[5]); } catch (...) {} last = std::min(std::max<int64_t>(last, 0), horizon);
-        rows_.push_back({f[0], f[1], f[2], readings, count, last});
+        double objection = -1; if (f.size() > 6 && !f[6].empty()) { try { const double o = std::stod(f[6]); if (std::isfinite(o) && o >= 0) objection = std::min(o, not_in_list); } catch (...) {} }
+        rows_.push_back({f[0], f[1], f[2], readings, count, last, objection});
     }
     if (inconsistent > 0) log("[engine] personal memory: " + std::to_string(inconsistent) + " rows whose readings do not match their text left out");
 }
 
 void PersonalMemoryStore::refresh_from_disk() { Identity now; if (have_seen_ && identity_on_disk(&now) && now == last_seen_on_disk_) return; read_rows_from_disk(); }
 
-// Six tab-separated fields with no escaping: safe because the commit envelope refuses control characters in the text and
+// Six tab-separated fields, and a seventh once the objection is known (a version before it leaves that out again), with no
+// escaping: safe because the commit envelope refuses control characters in the text and
 // anything but printable ASCII in the keys, and every path here has been through it.
 bool PersonalMemoryStore::save() {
     if (unreadable_ || not_looked_at_) { log("[engine] personal memory not written: the existing file could not be read and must not be replaced"); return false; }
     std::string out;
     for (auto& r : rows_) { std::string rd; for (size_t i = 0; i < r.readings.size(); i++) { if (i) rd += ","; rd += std::to_string(r.readings[i]); }
-        out += r.text + "\t" + r.typed_keys + "\t" + r.clean_keys + "\t" + rd + "\t" + double_text(r.count) + "\t" + std::to_string(r.last_seen) + "\n"; }
+        out += r.text + "\t" + r.typed_keys + "\t" + r.clean_keys + "\t" + rd + "\t" + double_text(r.count) + "\t" + std::to_string(r.last_seen);
+        if (r.objection >= 0) { char o[32]; std::snprintf(o, sizeof o, "\t%.2f", r.objection); out += o; }
+        out += "\n"; }
     const std::wstring tmp = folder_ + L"\\." + name_ + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) { log("[engine] personal memory could not be written beside " + narrow(path_)); return false; }
@@ -154,7 +159,7 @@ bool PersonalMemoryStore::restore(const Taken& rows) {
     return mutate_or_undo([&] {
         for (auto& [at, row] : rows) {
             auto it = std::find_if(rows_.begin(), rows_.end(), [&, &r = row](const MemoryRecord& o) { return o.text == r.text && o.typed_keys == r.typed_keys; });
-            if (it != rows_.end()) { it->count += row.count; it->last_seen = std::max(it->last_seen, row.last_seen); }
+            if (it != rows_.end()) { it->count += row.count; it->last_seen = std::max(it->last_seen, row.last_seen); it->objection = std::max(it->objection, row.objection); }
             else rows_.insert(rows_.begin() + std::min(at, rows_.size()), row);
         }
         return !rows.empty();
@@ -175,7 +180,7 @@ double PersonalMemoryStore::support(const MemoryRecord& r, int64_t now) const {
 }
 bool PersonalMemoryStore::consistent(const std::string& text, const std::vector<int32_t>& readings) { return readings.empty() || readings.size() == code_points(text).size(); }
 
-void PersonalMemoryStore::record(const std::string& text, const std::string& typed, const std::string& clean, const std::vector<int32_t>& readings_in, int64_t now) {
+void PersonalMemoryStore::record(const std::string& text, const std::string& typed, const std::string& clean, const std::vector<int32_t>& readings_in, int64_t now, double objection) {
     if (text.empty()) return;
     if (!consistent(text, readings_in)) { log("[engine] personal memory: " + std::to_string(code_points(text).size()) + " characters for " + std::to_string(readings_in.size()) + " readings not remembered"); return; }
     mutate([&] {
@@ -189,10 +194,10 @@ void PersonalMemoryStore::record(const std::string& text, const std::string& typ
         }
         std::vector<int32_t> readings = readings_in;
         auto it = std::find_if(rows_.begin(), rows_.end(), [&](const MemoryRecord& r) { return r.text == text && r.typed_keys == typed; });
-        if (it != rows_.end()) { it->count += 1; it->last_seen = now; if (it->readings.empty()) it->readings = readings; if (it->clean_keys.empty()) it->clean_keys = clean; }
+        if (it != rows_.end()) { it->count += 1; it->last_seen = now; it->objection = std::max(it->objection, objection); if (it->readings.empty()) it->readings = readings; if (it->clean_keys.empty()) it->clean_keys = clean; }
         else {
             if (readings.empty()) { auto k = std::find_if(rows_.begin(), rows_.end(), [&](const MemoryRecord& r) { return r.text == text && !r.readings.empty(); }); if (k != rows_.end()) readings = k->readings; }
-            rows_.push_back({text, typed, clean, readings, 1, now});
+            rows_.push_back({text, typed, clean, readings, 1, now, objection});
         }
         if (!readings.empty()) for (auto& r : rows_) if (r.text == text && r.readings.empty()) r.readings = readings;
         prune(now);
@@ -237,32 +242,112 @@ std::vector<std::string> PersonalMemoryStore::exact_recall(const std::string& ke
     return out;
 }
 
-bool PersonalMemoryStore::fuse(const std::string& text, const std::vector<int32_t>& readings, int64_t now, std::string* result) const {
-    const std::vector<char32_t> chars = code_points(text);
-    if (chars.size() != readings.size() || readings.empty()) return false;
-    struct Match { size_t start, len; std::string text; double support; };
-    std::vector<Match> matches, agreements;
-    for (size_t start = 0; start < readings.size(); start++) { auto it = by_first_reading_.find(readings[start]); if (it == by_first_reading_.end()) continue;
-        for (size_t i : it->second) { const auto& r = rows_[i]; const size_t n = r.readings.size();
-            if (!(r.count > 0) || (int)n < min_fusion_readings || start + n > readings.size()) continue;
-            if (!std::equal(r.readings.begin(), r.readings.end(), readings.begin() + start)) continue;
-            const double s = support(r, now);
-            if (utf8(chars, start, start + n) == r.text) { agreements.push_back({start, n, r.text, s}); continue; }
-            matches.push_back({start, n, r.text, s}); } }
-    matches.erase(std::remove_if(matches.begin(), matches.end(), [&](const Match& m) {
-        return std::any_of(agreements.begin(), agreements.end(), [&](const Match& a) { return a.start < m.start + m.len && m.start < a.start + a.len && a.support > m.support; }); }), matches.end());
-    if (matches.empty()) return false;
-    std::stable_sort(matches.begin(), matches.end(), [](const Match& a, const Match& b) { return a.support != b.support ? a.support > b.support : a.len > b.len; });
-    std::vector<char> taken(readings.size(), 0); std::vector<Match> applied;
-    for (auto& m : matches) { bool clash = false; for (size_t k = m.start; k < m.start + m.len; k++) clash |= taken[k] != 0; if (clash) continue;
-        for (size_t k = m.start; k < m.start + m.len; k++) taken[k] = 1; applied.push_back(m); }
-    if (applied.empty()) return false;
-    std::sort(applied.begin(), applied.end(), [](const Match& a, const Match& b) { return a.start < b.start; });
-    std::string out; size_t i = 0;
-    for (auto& m : applied) { if (i < m.start) out += utf8(chars, i, m.start); out += m.text; i = m.start + m.len; }
-    if (i < chars.size()) out += utf8(chars, i);
-    if (out == text) return false;
-    *result = out; return true;
+double PersonalMemoryStore::objection(const std::vector<Row>& rows, size_t start, const std::string& text) {
+    if (rows.empty()) return -1;
+    const std::vector<char32_t> chars = code_points(text); double best = -std::numeric_limits<double>::infinity();
+    for (auto& r : rows) if (r.score > best && r.chars.size() >= start + chars.size() && std::equal(chars.begin(), chars.end(), r.chars.begin() + start)) best = r.score;
+    return std::min(not_in_list, std::max(0.0, rows[0].score - best));
+}
+
+static constexpr double again = 1.5, not_wanted = 3, for_a_name = 1;       // see fuse
+
+// What was sent before is likely again, but only where it makes sense, and the model is the one who can tell: its rows say
+// how much worse it finds the sentence with the remembered characters than with its own.  That objection is held against
+// the one it had when the person sent them (MemoryRecord::objection).  What the person had to pick against the model may go
+// against it again, to about the same degree; what was the model's own first when it was sent (在家) is no news to it, and
+// does not go over what it wants here (再加一點糖).
+// More is allowed for a name, which the model cannot be expected to know: it goes over what is only a guess (曾有人 for
+// 曾祐辰), the model's characters there being no word nor a part of one.  Like a name is what the dictionary does not have
+// if it is long enough not to sound like something else by chance (three syllables, and no word in it: 他在家 is not
+// one), or if the model did not want it at all.  在改 is not in the dictionary either, but the model all but had it first,
+// and it must not come up for 再改.  Nothing goes into the middle of a longer word: 公式, picked once, leaves 公事包 as it is.
+// Refused, it goes after the model's first when it had been picked.  A row from before objections were kept counts as
+// merely sent, but a name of three syllables as picked; sent once more, its objection is known.
+std::vector<PersonalMemoryStore::Fused> PersonalMemoryStore::fuse(const std::vector<Row>& rows, int64_t now, const IsWord& is_word) const {
+    constexpr double over_guess = 2;
+    constexpr size_t longest_word = 4, by_no_chance = 3;
+    std::vector<Fused> out(rows.size());
+    if (rows.empty() || by_first_reading_.empty()) return out;
+    std::map<std::pair<std::string, std::vector<int32_t>>, bool> asked;       // (the same few again and again, over the rows)
+    auto word = [&](const std::string& t, const std::vector<int32_t>& rd) { auto it = asked.find({t, rd}); if (it == asked.end()) it = asked.emplace(std::make_pair(t, rd), is_word(t, rd)).first; return it->second; };
+    // the characters of a row at a place, or some of them with their neighbours
+    auto belongs_to_word = [&](const Row& r, size_t start, size_t end) {
+        for (size_t a = start >= longest_word ? start - longest_word + 1 : 0; a < end; a++)
+            for (size_t b = std::max(a + 2, start + 1); b <= std::min(r.chars.size(), a + longest_word); b++)
+                if ((a < start || b > end || (a == start && b == end)) && word(utf8(r.chars, a, b), {r.readings.begin() + a, r.readings.begin() + b})) return true;
+        return false; };
+    auto in_longer_word = [&](const Row& r, size_t start, size_t end) {
+        for (size_t a = start >= longest_word ? start - longest_word + 1 : 0; a <= start; a++)
+            for (size_t b = std::max(a + 2, end); b <= std::min(r.chars.size(), a + longest_word); b++)
+                if ((a < start || b > end) && word(utf8(r.chars, a, b), {r.readings.begin() + a, r.readings.begin() + b})) return true;
+        return false; };
+    auto has_word = [&](const MemoryRecord& r) { const std::vector<char32_t> c = code_points(r.text);
+        for (size_t a = 0; a + 2 <= c.size(); a++) for (size_t b = a + 2; b <= std::min(c.size(), a + longest_word); b++) if (word(utf8(c, a, b), {r.readings.begin() + a, r.readings.begin() + b})) return true;
+        return false; };
+    std::map<std::pair<size_t, std::vector<char32_t>>, double> scores;        // of the best row that has these characters at this place
+    auto best = [&](size_t start, const std::vector<char32_t>& t, const std::vector<int32_t>& rd) {
+        auto [it, fresh] = scores.try_emplace({start, t}, -std::numeric_limits<double>::infinity());
+        if (fresh) for (auto& r : rows) if (r.score > it->second && r.chars.size() == r.readings.size() && start + t.size() <= r.chars.size()
+            && std::equal(t.begin(), t.end(), r.chars.begin() + start) && std::equal(rd.begin(), rd.end(), r.readings.begin() + start)) it->second = r.score;
+        return it->second; };
+    for (size_t rank = 0; rank < rows.size(); rank++) {
+        const std::vector<char32_t>& chars = rows[rank].chars; const std::vector<int32_t>& readings = rows[rank].readings;
+        if (chars.size() != readings.size() || readings.empty()) continue;
+        struct Match { size_t start, len; std::string text; double support; size_t place = 0; };
+        std::vector<Match> matches, refused, agreements;
+        for (size_t start = 0; start < readings.size(); start++) { auto it = by_first_reading_.find(readings[start]); if (it == by_first_reading_.end()) continue;
+            for (size_t i : it->second) { const auto& r = rows_[i]; const size_t n = r.readings.size(), end = start + n;
+                if (!(r.count > 0) || (int)n < min_fusion_readings || end > readings.size()) continue;
+                if (!std::equal(r.readings.begin(), r.readings.end(), readings.begin() + start)) continue;
+                Match m{start, n, r.text, support(r, now)};
+                if (utf8(chars, start, end) == r.text) { agreements.push_back(m); continue; }
+                // none of the rows with it: then it is behind the last of them, at least
+                const double mine = best(start, {chars.begin() + start, chars.begin() + end}, r.readings), its = best(start, code_points(r.text), r.readings), here = mine - std::max(its, rows.back().score);
+                const bool known = word(r.text, r.readings), named = !known && n >= by_no_chance && !has_word(r), like_name = named || (!known && r.objection > not_wanted);
+                const double before = r.objection >= 0 ? r.objection : named ? not_wanted : 0, allowed = again * before + (like_name ? for_a_name : 0);
+                auto a_guess = [&] { return !belongs_to_word(rows[rank], start, end); };
+                bool in = !in_longer_word(rows[rank], start, end);
+                if (like_name) in = in && (here <= allowed || ((before > 0 || here <= allowed + over_guess) && a_guess()));
+                else in = in && before > 0 && (here <= allowed || (here <= allowed + 1 && a_guess()));
+                if (rank == 0) { m.place = out[0].places.size(); out[0].places.push_back({start, r.text, r.readings, here, known, false}); }
+                if (in) matches.push_back(m);
+                else if (rank == 0 && before > 0) refused.push_back(m); } }
+        for (auto* list : {&matches, &refused}) {
+            list->erase(std::remove_if(list->begin(), list->end(), [&](const Match& m) {
+                return std::any_of(agreements.begin(), agreements.end(), [&](const Match& a) { return a.start < m.start + m.len && m.start < a.start + a.len && a.support > m.support; }); }), list->end());
+            if (list->empty()) continue;
+            std::stable_sort(list->begin(), list->end(), [](const Match& a, const Match& b) { return a.support != b.support ? a.support > b.support : a.len > b.len; });
+            std::vector<char> taken(readings.size(), 0); std::vector<Match> applied;
+            for (auto& m : *list) { bool clash = false; for (size_t k = m.start; k < m.start + m.len; k++) clash |= taken[k] != 0; if (clash) continue;
+                for (size_t k = m.start; k < m.start + m.len; k++) taken[k] = 1; applied.push_back(m); }
+            std::sort(applied.begin(), applied.end(), [](const Match& a, const Match& b) { return a.start < b.start; });
+            std::string text; size_t i = 0;
+            for (auto& m : applied) { if (i < m.start) text += utf8(chars, i, m.start); text += m.text; i = m.start + m.len; }
+            if (i < chars.size()) text += utf8(chars, i);
+            if (text == utf8(chars, 0)) continue;
+            out[rank].text = text; out[rank].before = list == &matches;
+            if (rank == 0 && list == &matches) for (auto& m : applied) out[0].places[m.place].put_in = true;
+            break;
+        }
+    }
+    return out;
+}
+
+// Being corrected over and over and still wrong is the worst, so the sentence that was sent counts as well as a word that was
+// picked by itself.  Something else stands where a remembered word was put in: a word of the dictionary counts as merely
+// sent from then on, until it is picked again; a name, which the model may never bring up, stays away only from where the
+// model objects as much as here.  The remembered word stands where it was not put in: the objection it had here is the one
+// it is held against from now on (for a word of the dictionary, no more than to come in here).
+void PersonalMemoryStore::learn(const std::string& sentence, const std::vector<Place>& places) {
+    const std::vector<char32_t> chars = code_points(sentence); std::vector<std::pair<const Place*, bool>> news;
+    for (auto& p : places) { const size_t end = p.start + p.readings.size(); if (end > chars.size()) return;
+        const bool stands = utf8(chars, p.start, end) == p.text; if (stands != p.put_in) news.push_back({&p, stands}); }
+    if (news.empty()) return;
+    mutate([&] {
+        for (auto& [p, meant] : news) for (auto& r : rows_) if (r.text == p->text && r.readings == p->readings) {
+            if (meant) r.objection = std::min(not_in_list, std::max(r.objection, p->dictionary ? p->here / again + 0.01 : p->here));
+            else r.objection = p->dictionary ? 0 : std::min(r.objection < 0 ? not_wanted : r.objection, std::max(0.0, (p->here - for_a_name) / again - 0.03)); }
+    });
 }
 
 }  // namespace aqw

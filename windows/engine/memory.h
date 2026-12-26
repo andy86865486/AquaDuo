@@ -17,6 +17,7 @@ struct MemoryRecord {
     std::string text, typed_keys, clean_keys;
     std::vector<int32_t> readings;
     double count = 1; int64_t last_seen = 0;
+    double objection = -1;                       // see PersonalMemoryStore::objection; below 0: not known
 };
 
 class PersonalMemoryStore {
@@ -29,13 +30,28 @@ public:
     const std::vector<MemoryRecord>& rows() const { return rows_; }
     double support(const MemoryRecord& r, int64_t now) const;
     static bool consistent(const std::string& text, const std::vector<int32_t>& readings);
-    void record(const std::string& text, const std::string& typed, const std::string& clean, const std::vector<int32_t>& readings, int64_t now);
+    void record(const std::string& text, const std::string& typed, const std::string& clean, const std::vector<int32_t>& readings, int64_t now, double objection = -1);
     double count(const std::string& typed, const std::string& text) const;
     void retract(const std::string& typed, const std::string& text);
     void demote(const std::string& keys, const std::string& chosen);
     void note_outcome(const std::string& client, const std::string& typed, const std::string& text, int64_t now);
     std::vector<std::string> exact_recall(const std::string& keys, int64_t now) const;
-    bool fuse(const std::string& text, const std::vector<int32_t>& readings, int64_t now, std::string* out) const;
+    // One of the model's sentences, best first; its score is a log probability.
+    struct Row { std::vector<char32_t> chars; std::vector<int32_t> readings; double score = 0; };
+    // The model's objection to these characters at a place: how far the best of its sentences with them is behind its first.
+    // 0: its own choice; not_in_list: none of them has them; below 0: no sentences.
+    static constexpr double not_in_list = 99;
+    static double objection(const std::vector<Row>& rows, size_t start, const std::string& text);
+    // A place in the model's first sentence where something sent before has the same sounds as what stands there: whether it
+    // was put in, and the model's objection to it there.
+    struct Place { size_t start; std::string text; std::vector<int32_t> readings; double here; bool dictionary, put_in; };
+    // What was sent before, put into the model's sentences where the sounds are the same.  For each row: its text rewritten
+    // (empty: nothing to put in), and whether that goes before the row or after it; for the first row, its places.
+    struct Fused { std::string text; bool before = true; std::vector<Place> places; };
+    using IsWord = std::function<bool(const std::string& text, const std::vector<int32_t>& readings)>;
+    std::vector<Fused> fuse(const std::vector<Row>& rows, int64_t now, const IsWord& is_word) const;
+    // The sentence the person sent, in the end, where these places were: learns from what stands there now.
+    void learn(const std::string& sentence, const std::vector<Place>& places);
     void transaction(const std::function<void()>& changes);
     // A right click on a 「記憶」 candidate (windows/docs/personal-memory-manager-spec.md §8): takes out every row of this text
     // that these keys recall, and those with the same readings, which would bring it back by fusion.  `gone` gets them with

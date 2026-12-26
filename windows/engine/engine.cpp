@@ -394,8 +394,31 @@ public:
     void keep_rows(const json& rows, const std::string& client) { json kept = json::array(); for (size_t i = 0; i < rows.size() && (int)i < rows_kept; i++) kept.push_back(rows[i]); last_rows_by_client[client] = kept; touch(client); }
     void touch(const std::string& client) {
         clients_by_recency.erase(std::remove(clients_by_recency.begin(), clients_by_recency.end(), client), clients_by_recency.end()); clients_by_recency.push_back(client);
-        while ((int)clients_by_recency.size() > clients_kept) { std::string gone = clients_by_recency.front(); clients_by_recency.pop_front(); last_rows_by_client.erase(gone); last_commit_text.erase(gone); last_commit_at.erase(gone); }
+        while ((int)clients_by_recency.size() > clients_kept) { std::string gone = clients_by_recency.front(); clients_by_recency.pop_front(); last_rows_by_client.erase(gone); last_commit_text.erase(gone); last_commit_at.erase(gone); asked_.erase(gone); }
     }
+    // What the model said to a client's last few questions, for a commit to be held against (PersonalMemoryStore::objection):
+    // a composition is sent clause by clause after all of them were asked.  Keys typed on replace what they go on from.
+    struct Asked { std::string raw; std::vector<PersonalMemoryStore::Row> rows; std::vector<PersonalMemoryStore::Place> places; };
+    std::map<std::string, std::deque<Asked>> asked_; static constexpr size_t asked_kept = 8;
+    void keep_asked(const std::string& client, const std::string& raw, const std::vector<PersonalMemoryStore::Row>& rows, const std::vector<PersonalMemoryStore::Place>& places) {
+        if (rows.empty()) return;
+        auto& q = asked_[client]; q.erase(std::remove_if(q.begin(), q.end(), [&](const Asked& a) { return raw.compare(0, a.raw.size(), a.raw) == 0; }), q.end());
+        q.push_back({raw, rows, places}); if (q.size() > asked_kept) q.pop_front(); }
+    // Where remembered words could stand in the sentence just sent (PersonalMemoryStore::learn).
+    const std::vector<PersonalMemoryStore::Place>* places(const std::string& client, const std::string& keys, const std::string& text) const {
+        const auto it = asked_.find(client); if (it == asked_.end()) return nullptr;
+        for (auto a = it->second.rbegin(); a != it->second.rend(); ++a) if (a->raw == keys) return code_points(text).size() == a->rows[0].readings.size() ? &a->places : nullptr;
+        return nullptr; }
+    // What was sent may be a part of what was asked, a piece picked.  Below 0: nothing at hand.
+    double objection(const std::string& client, const std::string& keys, const std::string& text) const {
+        const auto it = asked_.find(client); if (it == asked_.end()) return -1;
+        const Asked* from = nullptr; size_t start = 0;
+        for (auto& a : it->second) {
+            if (from && from->raw == keys && a.raw != keys) continue;
+            size_t syllables = 0, at = 0;
+            for (; at + keys.size() <= a.raw.size() && a.raw.compare(at, keys.size(), keys) != 0; syllables++) { while (at < a.raw.size() && !bopomofo::ends_syllable(a.raw[at])) at++; at++; }
+            if (at + keys.size() <= a.raw.size()) { from = &a; start = syllables; } }
+        return from ? PersonalMemoryStore::objection(from->rows, start, text) : -1; }
     std::optional<json> decode(const std::string& client, const std::string& raw, const std::string& committed) {
         auto tokens = prev_sentence_tokens(committed, client); std::string ctx;
         if (!tokens.empty()) { ctx = "["; for (size_t i = 0; i < tokens.size(); i++) { if (i) ctx += ","; ctx += tokens[i]; } ctx += "]"; }
@@ -578,12 +601,19 @@ struct Engine {
             if (memory) for (auto& t : memory->exact_recall(req.raw_keys, now)) add(t, src_memory);
             limit = (size_t)std::min(req.max_candidates, decoder->candidate_budget()) + output.size();
             std::set<std::string> model_texts; for (auto& row : *rows) if (row.contains("text") && row["text"].is_string()) model_texts.insert(row["text"].get<std::string>());
+            std::vector<PersonalMemoryStore::Fused> fused_rows(rows->size()); std::vector<PersonalMemoryStore::Row> said;
+            if (memory) {
+                for (auto& row : *rows) said.push_back({code_points(row.value("text", std::string())), reading_ids(row), row.value("score", 0.0)});
+                fused_rows = memory->fuse(said, now, [&](const std::string& t, const std::vector<int32_t>& rd) { return dictionary_word(t, rd); }); }
             for (size_t rank = 0; rank < rows->size(); rank++) { const json& row = (*rows)[rank]; if (!row.contains("text") || !row["text"].is_string()) continue;
-                const std::string text = row["text"].get<std::string>(); std::string fused; { ModelRow m{text, {}}; for (int32_t id : reading_ids(row)) m.sounds.push_back(decoder->keys_of_reading(id).value_or("?")); model_rows.push_back(std::move(m)); }
-                const bool has = memory && memory->fuse(text, reading_ids(row), now, &fused);
-                if (has && (rank == 0 || !model_texts.count(fused)) && from_model(fused)) add(fused, src_model);
+                const std::string text = row["text"].get<std::string>(); const std::string& fused = fused_rows[rank].text; const bool before = fused_rows[rank].before; { ModelRow m{text, {}}; for (int32_t id : reading_ids(row)) m.sounds.push_back(decoder->keys_of_reading(id).value_or("?")); model_rows.push_back(std::move(m)); }
+                const bool has = !fused.empty(), first = has && before && (rank == 0 || !model_texts.count(fused));
+                if (first && from_model(fused)) add(fused, src_model);
                 if (from_model(text)) add(text, src_model);
-                if (has && rank != 0 && model_texts.count(fused) && from_model(fused)) add(fused, src_model); }
+                if (has && !first && from_model(fused)) add(fused, src_model); }
+            // the places count for what is learned only when the person saw this sentence first, not one of the same keys from before
+            if (memory && !fused_rows.empty()) { const auto& top = fused_rows[0]; const bool shown = !output.empty() && !output[0].consumed && output[0].text == (!top.text.empty() && top.before ? top.text : (*rows)[0].value("text", std::string()));
+                decoder->keep_asked(req.client_id, req.raw_keys, said, shown ? top.places : std::vector<PersonalMemoryStore::Place>()); }
         }
         limit = SIZE_MAX;
         const std::string& raw = req.raw_keys; const int raw_count = (int)raw.size();
@@ -692,6 +722,10 @@ struct Engine {
     static size_t model_first() { static const size_t n = [] { const char* e = std::getenv("AQ_MODEL_FIRST"); return e ? (size_t)std::max(0, std::atoi(e)) : (size_t)2; }(); return n; }
     static constexpr int very_common = 1500;          // where a 語助詞 comes among the characters of its sound: after 位 味, before 尉
     static constexpr int common_char = 4000;          // the 4,000 commonest characters (the Ministry's table of common ones has 4,808)
+    bool dictionary_word(const std::string& text, const std::vector<int32_t>& readings) const {
+        std::string keys; for (int32_t id : readings) { const auto k = decoder->keys_of_reading(id); if (!k) return false; keys += *k; }
+        if (fallback) try { for (auto& r : fallback->exact_rows(keys, 4096)) if (r.weight >= common_word && r.text == text) return true; } catch (...) {}
+        return false; }
     static constexpr double common_word = 1000;       // a dictionary word people use: its other two sources list 金天 and 好饁, with counts under a hundred
     // A character's place among the common ones of a sound; INT_MAX when it is not one: rare, or rare in this reading (不
     // ㄈㄡˇ).  A 語助詞 always is, however rarely it is written, and after the others where it is only said so.
@@ -797,7 +831,7 @@ struct Engine {
         const std::vector<int32_t> typed_readings = decoder->readings(typed);
         if (readings.empty()) readings = typed_readings;
         const std::string clean = (!readings.empty() && typed_readings == readings) ? typed : "";
-        memory->transaction([&] { memory->note_outcome(ev.client_id, typed, text, now); memory->record(text, typed, clean, readings, now); });
+        memory->transaction([&] { if (const auto* places = decoder->places(ev.client_id, typed, text)) memory->learn(text, *places); memory->note_outcome(ev.client_id, typed, text, now); memory->record(text, typed, clean, readings, now, decoder->objection(ev.client_id, typed, text)); });
     }
 };
 
