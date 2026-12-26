@@ -40,4 +40,4 @@ body:
     attributes:
       label: AquaDuo 版本 AquaDuo version
       description: 可在「AquaDuo 設定」的「關於」頁查看。 Shown on the About page of AquaDuo's settings.
-      value: 0.1.0
+      value: 0.1.1
