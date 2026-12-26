@@ -282,10 +282,11 @@ int main(int argc, char** argv) {
     struct Learned { const char* name; const char* keys; const wchar_t* text; const char* first; const wchar_t* chosen; const char* then; const wchar_t* want; };
     for (const Learned& p : {Learned{"戴上 chosen in a sentence", "294g;4", L"帶上", "183al4y7294g;4", L"把帽子戴上", "183g.3wl4294g;4", L"把手套戴上"},
                              {"沉默 chosen in a sentence", "tp6ai4", L"沈默", "w8 tp6ai4xk7cp3ru.3", L"他沉默了很久", "284ru8 2. tp6ai41j4gji cj84", L"大家都沉默不說話"},
-                             {"柏安 chosen in a sentence", "1930 ", L"柏安", "1930 u.3gji ru32u03ul42l4a87", L"柏安有說幾點要到嗎", "1930 ul4fm4w961o3", L"柏安要去台北"}})
+                             {"佳庭 chosen in a sentence", "ru8 wu/6", L"佳庭", "ru8 wu/6u/ e9 5 2l4yp3ak7tj3xu3", L"佳庭應該知道怎麼處理", "ru8 wu/62k7yji4u,4vu,3j06xk7", L"佳庭的作業寫完了"}})
         check(("learned: " + std::string(p.name)).c_str(), [&](Composer& c, RecordingHost& h) {
             if (!place_of(c, p.keys, p.text) || !pick_text(c, p.text)) throw 1; press(c, VK_RETURN); Sleep(100);
             RecordingHost there; PipeEngine line(pipe, EngineLaunch{}); Composer other(there, line);
+            if (place_of(other, p.then, p.want) == 1) throw 3; press(other, VK_ESCAPE);      // (else there would be nothing to learn)
             const int before = place_of(other, p.first, p.chosen); if (before != 2) throw 10 + before; if (!pick_text(other, p.chosen)) throw 2; press(other, VK_RETURN); Sleep(100);
             RecordingHost new_one; PipeEngine line3(pipe, EngineLaunch{}); Composer third(new_one, line3);
             const int after = place_of(third, p.then, p.want); press(third, VK_ESCAPE); const int alone = place_of(third, p.keys, p.text); press(third, VK_ESCAPE);
